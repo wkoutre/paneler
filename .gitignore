@@ -1,0 +1,10 @@
+.build/
+dist/
+cli/node_modules/
+.swiftpm/
+*.xcodeproj/
+.DS_Store
+*.p12
+*.p8
+*.key
+TASKS.*.md
