@@ -117,9 +117,11 @@ try:
     check("not clamped", moved["clamped"] is False)
 
     # Cycling: a second frame for the same display; snapping again moves on.
+    # In the visible area: macOS keeps a window's top below the menu bar, so a
+    # frame at the full display's top edge would land lower than asked.
     perch("spots", "frame", "set", "left", "--display", "e2e", "--x", "0", "--y", "0",
-          "--w", "500", "--h", "300", "--append")
-    second = {"x": origin["x"], "y": origin["y"], "w": 500, "h": 300}
+          "--w", "500", "--h", "300", "--area", "visible", "--append")
+    second = {"x": vis["x"], "y": vis["y"], "w": 500, "h": 300}
     perch("snap", "left", "--window", str(wid))
     check("snapping again cycles to the next frame", close(window_frame(wid), second), json.dumps(window_frame(wid)))
     perch("snap", "left", "--window", str(wid))
