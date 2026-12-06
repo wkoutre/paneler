@@ -308,8 +308,8 @@ const login = Cli.create('login', { description: 'Whether Perch opens when you l
 
 const command = Cli.create('command', { description: 'The perch command itself' })
   .command('install', {
-    description: 'Link this command into ~/.local/bin, so `perch` works in any terminal. A non-link file there is left alone',
-    run: () => core('command.install'),
+    description: 'Link this command into ~/.local/bin, so `perch` works in any terminal. Another program called perch there is left alone. onPath says whether ~/.local/bin is on your PATH',
+    run: () => core('command.install', { path: process.env.PATH }),
   })
 
 export const cli = Cli.create('perch', {

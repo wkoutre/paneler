@@ -72,7 +72,7 @@ describe('perch CLI', () => {
       [['config', 'check', '--file', 'sub/perch.json'], 'config.check', { file: join(process.cwd(), 'sub/perch.json') }],
       [['sync', 'folder', 'Dropbox/Perch'], 'sync.folder.set', { path: join(process.cwd(), 'Dropbox/Perch') }],
       [['login', 'set', 'off'], 'login.set', { on: false }],
-      [['command', 'install'], 'command.install', {}],
+      [['command', 'install'], 'command.install', { path: process.env.PATH }],
       [['spots', 'capture', 'code', '--new'], 'spots.capture', { spot: 'code', new: true }],
     ]
     for (const [args, command, input] of cases) {

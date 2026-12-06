@@ -12,16 +12,18 @@ public protocol AgentHost: Sendable {
     func configChanged()
     /// Whether Perch opens at login; turns it on or off first when `set` is given.
     func openAtLogin(_ set: Bool?) throws -> Bool
-    /// Links the perch command inside the app into ~/.local/bin.
-    func installCommand() throws -> InstalledCommand
+    /// Links the perch command inside the app into ~/.local/bin. `shellPath`
+    /// is the caller's PATH (the CLI sends its own), to say whether that
+    /// folder is on it; the app's own PATH says nothing about your shell's.
+    func installCommand(shellPath: String?) throws -> InstalledCommand
 }
 
 public struct InstalledCommand: Encodable, Sendable {
     public var path: String
     public var target: String
-    /// ~/.local/bin is on the app's PATH; if not, add it to your shell's.
-    public var onPath: Bool
-    public init(path: String, target: String, onPath: Bool) {
+    /// ~/.local/bin is on the caller's PATH; nil when the caller didn't say.
+    public var onPath: Bool?
+    public init(path: String, target: String, onPath: Bool?) {
         self.path = path
         self.target = target
         self.onPath = onPath
@@ -37,10 +39,10 @@ public struct NoHost: AgentHost {
     }
     public func configChanged() {}
     public func openAtLogin(_ set: Bool?) throws -> Bool {
-        throw PerchError(.notAvailable, "Open at login needs the Perch app running.")
+        throw PerchError(.notAvailable, "Open at login needs the Perch app running.", hint: "Open Perch.app, then run `perch login set on`.")
     }
-    public func installCommand() throws -> InstalledCommand {
-        throw PerchError(.notAvailable, "Installing the command needs the Perch app running.")
+    public func installCommand(shellPath: String?) throws -> InstalledCommand {
+        throw PerchError(.notAvailable, "Installing the command needs the Perch app running.", hint: "Open Perch.app, then run `perch command install`.")
     }
 }
 
@@ -156,7 +158,7 @@ public final class Agent: @unchecked Sendable {
         case "login.set":
             guard let on = try input.bool("on") else { throw PerchError(.badInput, "on is required (true or false).") }
             return Login(openAtLogin: try host.openAtLogin(on))
-        case "command.install": return try host.installCommand()
+        case "command.install": return try host.installCommand(shellPath: try input.string("path"))
         default:
             throw PerchError(.unknownCommand, "There's no command \"\(command)\".", hint: "Run `perch --help`.")
         }
@@ -217,7 +219,7 @@ public final class Agent: @unchecked Sendable {
         let names = DisplayMatcher.assign(config.displays, to: displays)
         var views = arrangementOrder(displays).map { d in
             DisplayView(id: d.id, key: names[d.id], title: names[d.id].flatMap { config.displays[$0]?.title },
-                        connected: true, name: d.name, main: d.main, builtin: d.builtin, size: d.size,
+                        connected: true, name: d.displayName, main: d.main, builtin: d.builtin, size: d.size,
                         pixels: "\(d.pixelWidth)x\(d.pixelHeight)", scale: d.scale, frame: d.frame,
                         visibleFrame: d.visibleFrame, uuid: d.uuid, vendor: d.vendor, model: d.model, serial: d.serial)
         }

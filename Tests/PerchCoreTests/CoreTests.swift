@@ -32,6 +32,11 @@ import Testing
 }
 
 @Suite struct ShortcutTests {
+    @Test func everySystemShortcutParses() {
+        for text in Shortcut.systemShortcutList.keys { #expect((try? Shortcut(text)) != nil, "\(text)") }
+        #expect(Shortcut.systemShortcuts.count == Shortcut.systemShortcutList.count)
+    }
+
     @Test func parsesAndNormalizes() throws {
         #expect(try Shortcut("cmd+opt+ctrl+1").description == "ctrl+opt+cmd+1")
         #expect(try Shortcut("⌃+⌥+⌘+left").description == "ctrl+opt+cmd+left")

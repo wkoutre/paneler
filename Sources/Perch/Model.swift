@@ -60,14 +60,15 @@ final class Model: ObservableObject {
 
     /// Runs a command off the main thread, then calls back on it with the
     /// decoded envelope.
-    func run(_ command: String, _ input: [String: JSONValue] = [:], reload: Bool = true,
+    /// `showsErrors: false` when the caller shows a failure itself.
+    func run(_ command: String, _ input: [String: JSONValue] = [:], reload: Bool = true, showsErrors: Bool = true,
              then: ((Result<Any?, PerchFailure>) -> Void)? = nil) {
         let agent = self.agent
         queue.async {
             let data = agent.handle(command, Input(input))
             DispatchQueue.main.async {
                 let result = Model.decode(data)
-                if case .failure(let f) = result { self.lastError = f.text }
+                if showsErrors, case .failure(let f) = result { self.lastError = f.text }
                 then?(result)
                 if reload { self.reload() }
             }
@@ -190,25 +191,18 @@ final class Model: ObservableObject {
 
     /// The Open at Login toggle: the same `login.set` command the CLI runs.
     func setOpenAtLogin(_ on: Bool) {
-        run("login.set", ["on": .bool(on)], reload: false) { result in
-            if case .success(let any) = result, let d = any as? [String: Any], let now = d["openAtLogin"] as? Bool {
-                self.openAtLogin = now
-            } else {
-                self.openAtLogin = SMAppService.mainApp.status == .enabled
-            }
+        run("login.set", ["on": .bool(on)], reload: false) { _ in
+            self.openAtLogin = SMAppService.mainApp.status == .enabled
         }
     }
 
     /// Install the perch Command: the same `command.install` the CLI runs.
     func installCommand(then: @escaping (String) -> Void) {
-        run("command.install", reload: false) { result in
+        run("command.install", reload: false, showsErrors: false) { result in
             switch result {
             case .success(let any):
-                let d = any as? [String: Any]
-                let path = d?["path"] as? String ?? "~/.local/bin/perch"
-                then(d?["onPath"] as? Bool == true
-                    ? "Installed. Run `perch --help` in a new terminal."
-                    : "Installed at \(path). Add ~/.local/bin to your PATH: export PATH=\"$HOME/.local/bin:$PATH\"")
+                let path = (any as? [String: Any])?["path"] as? String ?? "~/.local/bin/perch"
+                then("Installed at \(path). Run `perch --help` in a new terminal. If it isn't found, add ~/.local/bin to your PATH: export PATH=\"$HOME/.local/bin:$PATH\"")
             case .failure(let f):
                 then(f.text)
             }

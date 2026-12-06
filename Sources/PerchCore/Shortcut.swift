@@ -135,12 +135,12 @@ public struct Shortcut: Equatable, Hashable, Sendable, CustomStringConvertible {
         "left": 0x7B, "right": 0x7C, "down": 0x7D, "up": 0x7E,
     ]
 
-    /// Shortcuts macOS itself uses for window tiling (macOS 15+) and other
-    /// system actions that would clash. Matched on canonical text.
     /// macOS shortcuts a spot shouldn't take, keyed by canonical spelling
-    /// (`description`), so any way of writing one matches.
+    /// (`description`), so any way of writing one matches. Every entry of
+    /// `systemShortcutList` must parse (ShortcutTests checks).
     public static let systemShortcuts: [String: String] = Dictionary(
-        uniqueKeysWithValues: systemShortcutList.map { (try! Shortcut($0.key).description, $0.value) })
+        systemShortcutList.compactMap { text, what in (try? Shortcut(text)).map { ($0.description, what) } },
+        uniquingKeysWith: { first, _ in first })
 
     static let systemShortcutList: [String: String] = [
         "ctrl+left": "Mission Control: move left a space",

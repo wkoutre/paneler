@@ -43,6 +43,11 @@ public struct DisplayInfo: Codable, Equatable, Sendable {
     }
 
     /// The resolution in points ("Looks like" in System Settings), e.g. "2560x1440".
+    /// The name to show. Some displays (a headless Mac's virtual one, some
+    /// adapters) report none; this says which one it is for now. Never
+    /// stored: the id in it changes across reboots.
+    public var displayName: String { !name.isEmpty ? name : builtin ? "Built-in Display" : "Display \(id)" }
+
     public var size: String { DisplaySize(width: Int(frame.w.rounded()), height: Int(frame.h.rounded())).description }
 }
 

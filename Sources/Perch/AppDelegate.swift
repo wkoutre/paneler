@@ -267,41 +267,47 @@ final class AppHost: AgentHost, @unchecked Sendable {
                 if set { try service.register() } else { try service.unregister() }
             } catch {
                 throw PerchError(.ioFailed, "macOS refused to change Open at Login: \(error.localizedDescription)",
-                                 hint: "Check System Settings › General › Login Items.")
+                                 hint: "Check System Settings › General › Login Items, then run `perch login set \(set ? "on" : "off")`.")
             }
-            let now = service.status == .enabled
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.openAtLogin = now } }
+            let now = service.status
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.openAtLogin = now == .enabled } }
+            if set, now == .requiresApproval {
+                throw PerchError(.notAvailable, "macOS wants you to allow Perch under Login Items first.",
+                                 hint: "Turn Perch on in System Settings › General › Login Items, then run `perch login status`.")
+            }
         }
         return service.status == .enabled
     }
 
-    /// Links Contents/Helpers/perch into ~/.local/bin. A file there that isn't
-    /// a link (another program's perch) is left alone.
-    func installCommand() throws -> InstalledCommand {
+    /// Links Contents/Helpers/perch into ~/.local/bin. Anything already there
+    /// that isn't a link to a Perch.app's command (another program called
+    /// perch) is left alone.
+    func installCommand(shellPath: String?) throws -> InstalledCommand {
         let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/perch")
-        guard FileManager.default.fileExists(atPath: helper.path) else {
-            throw PerchError(.notAvailable, "This copy of Perch has no perch command inside (a development build).")
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: helper.path) else {
+            throw PerchError(.notAvailable, "This copy of Perch has no perch command inside (a development build).",
+                             hint: "Run `make build`, open dist/Perch.app, then run `perch command install`.")
         }
         let bin = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".local/bin")
         let link = bin.appendingPathComponent("perch")
-        let fm = FileManager.default
+        let other = PerchError(.ioFailed, "\(link.path) belongs to another program, so Perch left it alone.",
+                               hint: "Move it away, then run `perch command install` again.")
         do {
             try fm.createDirectory(at: bin, withIntermediateDirectories: true)
-            if let type = try? fm.attributesOfItem(atPath: link.path)[.type] as? FileAttributeType {
-                guard type == .typeSymbolicLink else {
-                    throw PerchError(.ioFailed, "\(link.path) is another program, not a link to Perch.",
-                                     hint: "Move it away, then install again.")
-                }
+            if (try? fm.attributesOfItem(atPath: link.path)) != nil {
+                guard let dest = try? fm.destinationOfSymbolicLink(atPath: link.path),
+                      dest.hasSuffix(".app/Contents/Helpers/perch") else { throw other }
                 try fm.removeItem(at: link)
             }
             try fm.createSymbolicLink(at: link, withDestinationURL: helper)
         } catch let e as PerchError {
             throw e
         } catch {
-            throw PerchError(.ioFailed, "Couldn't link \(link.path): \(error.localizedDescription)")
+            throw PerchError(.ioFailed, "Couldn't link \(link.path): \(error.localizedDescription)",
+                             hint: "Check that ~/.local/bin is yours and writable, then run `perch command install`.")
         }
-        let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        return InstalledCommand(path: link.path, target: helper.path,
-                                onPath: path.split(separator: ":").contains(Substring(bin.path)))
+        let onPath = shellPath.map { $0.split(separator: ":").contains(Substring(bin.path)) }
+        return InstalledCommand(path: link.path, target: helper.path, onPath: onPath)
     }
 }
