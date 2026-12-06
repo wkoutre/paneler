@@ -368,7 +368,7 @@ struct GeneralPane: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Button("Install the perch Command") { commandMessage = model.installCommand() }
+                Button("Install the perch Command") { model.installCommand { commandMessage = $0 } }
                 if let m = commandMessage { Text(m).textSelection(.enabled).font(.caption) }
             } header: {
                 Text("Agents and the command line")

@@ -240,3 +240,46 @@ import Testing
         #expect(bad["ok"] as? Bool == false)
     }
 }
+
+/// Cases from the first review of PR 1.
+@Suite struct ReviewTests {
+    func code(_ r: [String: Any]) -> String? { (r["error"] as? [String: Any])?["code"] as? String }
+
+    @Test func aWindowIdOutOfRangeIsBadInputNotACrash() {
+        let (a, _) = agent()
+        for id in [-1.0, 5_000_000_000] {
+            #expect(code(call(a, "snap", ["spot": .string("code"), "window": .number(id)])) == "BAD_INPUT")
+        }
+        // A huge number where text belongs is text, not a crash.
+        #expect(code(call(a, "spots.show", ["spot": .number(1e20)])) == "UNKNOWN_SPOT")
+    }
+
+    @Test func snapDisplayTakesAnIdMainOrBuiltinAsWellAsAKey() {
+        for ref in ["laptop", "1", "main", "builtin"] {
+            let sys = FakeSystem()
+            let (a, _) = agent(sys)
+            let r = call(a, "snap", ["spot": .string("code"), "display": .string(ref)])
+            #expect(r["ok"] as? Bool == true, "\(ref): \(r)")
+            #expect(sys.moves.last?.1 == Rect(x: 0, y: 38, w: 1200, h: 900), "\(ref)")
+        }
+        // A connected display with no key yet says how to name it.
+        let sys = FakeSystem(displays: [Fixture.laptop, Fixture.studio, Fixture.twinA])
+        let (a, _) = agent(sys)
+        #expect(code(call(a, "snap", ["spot": .string("code"), "display": .string("3")])) == "NO_FRAME_FOR_DISPLAY")
+    }
+
+    @Test func captureAsANewSpotNeverOverwritesOne() {
+        let (a, _) = agent()
+        #expect(code(call(a, "spots.capture", ["spot": .string("code"), "name": .string("Code"), "new": .bool(true)])) == "SPOT_EXISTS")
+        let spots = call(a, "spots.show", ["spot": .string("code")])["data"] as! [String: Any]
+        #expect((spots["frames"] as! [[String: Any]]).count == 2)
+        #expect(call(a, "spots.capture", ["spot": .string("notes"), "new": .bool(true)])["ok"] as? Bool == true)
+    }
+
+    @Test func loginAndInstallNeedTheApp() {
+        let (a, _) = agent()
+        #expect(code(call(a, "login.set", ["on": .bool(true)])) == "NOT_AVAILABLE")
+        #expect(code(call(a, "login.set")) == "BAD_INPUT")
+        #expect(code(call(a, "command.install")) == "NOT_AVAILABLE")
+    }
+}

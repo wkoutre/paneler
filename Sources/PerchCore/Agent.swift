@@ -10,6 +10,22 @@ public protocol AgentHost: Sendable {
     func preview(_ placement: Placement) throws
     /// perch.json changed through a command: re-register shortcuts now.
     func configChanged()
+    /// Whether Perch opens at login; turns it on or off first when `set` is given.
+    func openAtLogin(_ set: Bool?) throws -> Bool
+    /// Links the perch command inside the app into ~/.local/bin.
+    func installCommand() throws -> InstalledCommand
+}
+
+public struct InstalledCommand: Encodable, Sendable {
+    public var path: String
+    public var target: String
+    /// ~/.local/bin is on the app's PATH; if not, add it to your shell's.
+    public var onPath: Bool
+    public init(path: String, target: String, onPath: Bool) {
+        self.path = path
+        self.target = target
+        self.onPath = onPath
+    }
 }
 
 public struct NoHost: AgentHost {
@@ -20,6 +36,12 @@ public struct NoHost: AgentHost {
         throw PerchError(.notAvailable, "Preview needs the Perch app running.")
     }
     public func configChanged() {}
+    public func openAtLogin(_ set: Bool?) throws -> Bool {
+        throw PerchError(.notAvailable, "Open at login needs the Perch app running.")
+    }
+    public func installCommand() throws -> InstalledCommand {
+        throw PerchError(.notAvailable, "Installing the command needs the Perch app running.")
+    }
 }
 
 /// The JSON every command answers with, on the socket and on stdout.
@@ -68,7 +90,16 @@ public final class Agent: @unchecked Sendable {
         self.host = host
     }
 
-    public var store: ConfigStore { ConfigStore(folder: locations.settings) }
+    /// One store per settings folder, so its lock orders every edit to that
+    /// perch.json. Replaced only when the settings folder changes.
+    public var store: ConfigStore {
+        storeLock.lock()
+        defer { storeLock.unlock() }
+        if cachedStore?.folder != locations.settings { cachedStore = ConfigStore(folder: locations.settings) }
+        return cachedStore!
+    }
+    private var cachedStore: ConfigStore?
+    private let storeLock = NSLock()
 
     public static let commands: [String] = [
         "status", "displays.list", "displays.name", "displays.forget",
@@ -78,6 +109,7 @@ public final class Agent: @unchecked Sendable {
         "snap", "move", "preview", "shortcuts.check",
         "config.path", "config.check", "config.show",
         "sync.status", "sync.folder.set", "sync.folder.reset",
+        "login.status", "login.set", "command.install",
     ]
 
     /// Runs a command and returns the envelope as JSON bytes. Never throws.
@@ -120,6 +152,11 @@ public final class Agent: @unchecked Sendable {
         case "sync.status": return syncStatus()
         case "sync.folder.set": return try syncFolderSet(input)
         case "sync.folder.reset": return try syncFolderReset()
+        case "login.status": return Login(openAtLogin: try host.openAtLogin(nil))
+        case "login.set":
+            guard let on = try input.bool("on") else { throw PerchError(.badInput, "on is required (true or false).") }
+            return Login(openAtLogin: try host.openAtLogin(on))
+        case "command.install": return try host.installCommand()
         default:
             throw PerchError(.unknownCommand, "There's no command \"\(command)\".", hint: "Run `perch --help`.")
         }
@@ -206,6 +243,19 @@ public final class Agent: @unchecked Sendable {
         }
         throw PerchError(.unknownDisplay, "No connected display is \"\(ref)\".",
                          hint: "Use an id, key, main or builtin from `perch displays list`.")
+    }
+
+    /// The key of a display named by key, id, "main" or "builtin", for
+    /// commands that look frames up by key.
+    func displayKey(_ ref: String?, _ config: PerchConfig, _ displays: [DisplayInfo]) throws -> String? {
+        guard let ref, !ref.isEmpty else { return nil }
+        if config.displays[ref] != nil { return ref }
+        let d = try connectedDisplay(ref, config, displays)
+        guard let key = DisplayMatcher.assign(config.displays, to: displays)[d.id] else {
+            throw PerchError(.noFrameForDisplay, "Display \(d.id) has no key yet, so no spot has a frame for it.",
+                             hint: "perch displays name \(d.id) --as <key>")
+        }
+        return key
     }
 
     public struct Named: Encodable { var key: String; var renamedFrom: String?; var display: DisplayView? }
@@ -460,6 +510,7 @@ public final class Agent: @unchecked Sendable {
         let perResolution = try input.bool("thisResolution") ?? false
         let area = try input.enumValue("area", Area.self)
         let append = try input.bool("append") ?? false
+        let onlyNew = try input.bool("new") ?? false
         var result: Captured?
         try changing { config in
             var namedDisplay = false
@@ -475,6 +526,10 @@ public final class Agent: @unchecked Sendable {
             var created = false
             let i: Int
             if let existing = try? self.spotIndex(ref, in: config) {
+                if onlyNew {
+                    throw PerchError(.spotExists, "There's already a spot \"\(config.spots[existing].name)\".",
+                                     hint: "Pick another name, or save into that spot.")
+                }
                 i = existing
             } else {
                 let name = try input.string("name") ?? ref
@@ -513,7 +568,12 @@ public final class Agent: @unchecked Sendable {
             throw PerchError(.noAccessibility, "Perch isn't allowed to move windows yet.",
                              hint: "Open System Settings › Privacy & Security › Accessibility and turn on Perch.")
         }
-        if let id = try input.int("window") { return try system.window(id: UInt32(id)) }
+        if let id = try input.int("window") {
+            guard let id = UInt32(exactly: id) else {
+                throw PerchError(.badInput, "window must be a window id from `perch windows list`.")
+            }
+            return try system.window(id: id)
+        }
         if let app = try input.string("app"), !app.isEmpty {
             let all = try system.windows(app: app).filter { !$0.minimized }
             guard let w = all.first else { throw PerchError(.noWindow, "\(app) has no open window.") }
@@ -538,8 +598,9 @@ public final class Agent: @unchecked Sendable {
         let config = try store.load()
         let s = try spot(try input.requireString("spot"), in: config)
         let window = try targetWindow(input)
-        let placement = try SpotResolver.resolve(spot: s, config: config, window: window, displays: try system.displays(),
-                                                 displayOverride: try input.string("display"))
+        let displays = try system.displays()
+        let placement = try SpotResolver.resolve(spot: s, config: config, window: window, displays: displays,
+                                                 displayOverride: try displayKey(try input.string("display"), config, displays))
         return try apply(placement.target, to: window, placement: placement, dryRun: try input.bool("dryRun") ?? false)
     }
 
@@ -617,6 +678,8 @@ public final class Agent: @unchecked Sendable {
             return Checked(file: url.path, ok: false, problems: [ValidationIssue(.error, "", e.message)])
         }
     }
+
+    public struct Login: Encodable { var openAtLogin: Bool }
 
     public struct SyncStatus: Encodable { var settingsFolder: String; var local: Bool; var conflicts: [String] }
 

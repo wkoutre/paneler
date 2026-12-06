@@ -227,6 +227,15 @@ import Testing
         #expect(Validation.check(Fixture.config()).filter { $0.severity == .error }.isEmpty)
     }
 
+    @Test func warnsAboutMacOSShortcutsHoweverTheyAreWritten() {
+        for text in ["cmd+shift+4", "shift+cmd+4", "command+shift+4"] {
+            var c = Fixture.config()
+            c.spots[0].shortcut = text
+            let warnings = Validation.check(c).filter { $0.severity == .warning }.map(\.message)
+            #expect(warnings.contains { $0.contains("Screenshot") }, "\(text): \(warnings)")
+        }
+    }
+
     @Test func findsProblems() {
         var c = Fixture.config()
         c.spots.append(Spot(id: "code", name: "Again", shortcut: "cmd+opt+ctrl+1", frames: [

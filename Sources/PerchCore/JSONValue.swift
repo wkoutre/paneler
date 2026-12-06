@@ -59,7 +59,7 @@ public struct Input: Sendable {
         switch values[key] {
         case nil, .null?: return nil
         case .string(let s)?: return s
-        case .number(let n)?: return n == n.rounded() ? String(Int(n)) : String(n)
+        case .number(let n)?: return n == n.rounded() && abs(n) < 1e15 ? String(Int(n)) : String(n)
         case .bool(let b)?: return String(b)
         default: throw PerchError(.badInput, "\(key) must be text.")
         }

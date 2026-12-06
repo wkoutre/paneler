@@ -41,10 +41,15 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
             let scale = mode.map { $0.width > 0 ? Double($0.pixelWidth) / Double($0.width) : 1 } ?? 1
             let uuid = CGDisplayCreateUUIDFromDisplayID(id)
                 .flatMap { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String? }
+            // Some displays (a headless Mac's virtual one, some adapters)
+            // report no name; say which display it is instead of nothing.
+            let builtin = CGDisplayIsBuiltin(id) != 0
+            let reported = screen?.name ?? ""
+            let name = !reported.isEmpty ? reported : builtin ? "Built-in Display" : "Display \(id)"
             return DisplayInfo(
                 id: id, uuid: uuid, vendor: CGDisplayVendorNumber(id), model: CGDisplayModelNumber(id),
-                serial: CGDisplaySerialNumber(id), builtin: CGDisplayIsBuiltin(id) != 0, main: CGDisplayIsMain(id) != 0,
-                name: screen?.name ?? "", frame: frame, visibleFrame: visible,
+                serial: CGDisplaySerialNumber(id), builtin: builtin, main: CGDisplayIsMain(id) != 0,
+                name: name, frame: frame, visibleFrame: visible,
                 pixelWidth: pixelWidth, pixelHeight: pixelHeight, scale: scale
             )
         }

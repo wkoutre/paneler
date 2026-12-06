@@ -1,6 +1,7 @@
 import AppKit
 import PerchCore
 import PerchSystem
+import ServiceManagement
 import SwiftUI
 
 @MainActor
@@ -26,7 +27,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         host.model = model
         model.onSettingsFolderChange = { [weak self] folder in self?.watch(folder) }
 
-        let server = AgentServer(path: locations.socket.path) { command, input in agent.handle(command, input) }
+        // CLI requests run on the same serial agent queue as the menu, Settings
+        // and shortcuts, so commands never run at the same time. The socket
+        // threads are never the main thread, so waiting on the queue is safe.
+        let queue = model.queue
+        let server = AgentServer(path: locations.socket.path) { command, input in queue.sync { agent.handle(command, input) } }
         do { try server.start() } catch { model.lastError = "\(error)" }
         self.server = server
 
@@ -161,6 +166,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.informativeText = "Perch remembers exactly where the window is now, on this display. Snap it back with the spot's shortcut."
         let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 260, height: 26))
         picker.addItem(withTitle: "New spot")
+        // perch.json can change while the dialog is open (a CLI edit, a sync),
+        // so the choice is kept as the ids the picker showed, not an index.
+        let ids = model.config.spots.map(\.id)
         for spot in model.config.spots { picker.addItem(withTitle: spot.name) }
         let name = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         name.placeholderString = "Name, e.g. Code"
@@ -178,9 +186,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if index == 0 {
             let text = name.stringValue.trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty else { return }
-            model.capture(into: Validation.slug(from: text), name: text)
-        } else {
-            model.capture(into: model.config.spots[index - 1].id)
+            model.capture(into: Validation.slug(from: text), name: text, new: true)
+        } else if ids.indices.contains(index - 1) {
+            model.capture(into: ids[index - 1])
         }
     }
 
@@ -250,5 +258,50 @@ final class AppHost: AgentHost, @unchecked Sendable {
         // The file watcher sees the write too; this makes a CLI change take
         // effect before the command returns to the agent.
         DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.reload() } }
+    }
+
+    func openAtLogin(_ set: Bool?) throws -> Bool {
+        let service = SMAppService.mainApp
+        if let set {
+            do {
+                if set { try service.register() } else { try service.unregister() }
+            } catch {
+                throw PerchError(.ioFailed, "macOS refused to change Open at Login: \(error.localizedDescription)",
+                                 hint: "Check System Settings › General › Login Items.")
+            }
+            let now = service.status == .enabled
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.openAtLogin = now } }
+        }
+        return service.status == .enabled
+    }
+
+    /// Links Contents/Helpers/perch into ~/.local/bin. A file there that isn't
+    /// a link (another program's perch) is left alone.
+    func installCommand() throws -> InstalledCommand {
+        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/perch")
+        guard FileManager.default.fileExists(atPath: helper.path) else {
+            throw PerchError(.notAvailable, "This copy of Perch has no perch command inside (a development build).")
+        }
+        let bin = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".local/bin")
+        let link = bin.appendingPathComponent("perch")
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+            if let type = try? fm.attributesOfItem(atPath: link.path)[.type] as? FileAttributeType {
+                guard type == .typeSymbolicLink else {
+                    throw PerchError(.ioFailed, "\(link.path) is another program, not a link to Perch.",
+                                     hint: "Move it away, then install again.")
+                }
+                try fm.removeItem(at: link)
+            }
+            try fm.createSymbolicLink(at: link, withDestinationURL: helper)
+        } catch let e as PerchError {
+            throw e
+        } catch {
+            throw PerchError(.ioFailed, "Couldn't link \(link.path): \(error.localizedDescription)")
+        }
+        let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
+        return InstalledCommand(path: link.path, target: helper.path,
+                                onPath: path.split(separator: ":").contains(Substring(bin.path)))
     }
 }

@@ -155,9 +155,10 @@ final class Model: ObservableObject {
         return ["app": .string(app.bundleIdentifier ?? app.localizedName ?? "")]
     }
 
-    func capture(into spot: String, name: String? = nil, append: Bool = false, thisResolution: Bool = false) {
+    func capture(into spot: String, name: String? = nil, new: Bool = false, append: Bool = false, thisResolution: Bool = false) {
         var input = targetInput
         input["spot"] = .string(spot)
+        if new { input["new"] = .bool(true) }
         if let name { input["name"] = .string(name) }
         if append { input["append"] = .bool(true) }
         if thisResolution { input["thisResolution"] = .bool(true) }
@@ -187,33 +188,30 @@ final class Model: ObservableObject {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
+    /// The Open at Login toggle: the same `login.set` command the CLI runs.
     func setOpenAtLogin(_ on: Bool) {
-        do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-        } catch {
-            lastError = "Couldn't change Open at Login: \(error.localizedDescription)"
+        run("login.set", ["on": .bool(on)], reload: false) { result in
+            if case .success(let any) = result, let d = any as? [String: Any], let now = d["openAtLogin"] as? Bool {
+                self.openAtLogin = now
+            } else {
+                self.openAtLogin = SMAppService.mainApp.status == .enabled
+            }
         }
-        openAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    /// Links the `perch` command inside the app into ~/.local/bin.
-    func installCommand() -> String {
-        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/perch")
-        guard FileManager.default.fileExists(atPath: helper.path) else {
-            return "This copy of Perch has no perch command inside (a development build)."
+    /// Install the perch Command: the same `command.install` the CLI runs.
+    func installCommand(then: @escaping (String) -> Void) {
+        run("command.install", reload: false) { result in
+            switch result {
+            case .success(let any):
+                let d = any as? [String: Any]
+                let path = d?["path"] as? String ?? "~/.local/bin/perch"
+                then(d?["onPath"] as? Bool == true
+                    ? "Installed. Run `perch --help` in a new terminal."
+                    : "Installed at \(path). Add ~/.local/bin to your PATH: export PATH=\"$HOME/.local/bin:$PATH\"")
+            case .failure(let f):
+                then(f.text)
+            }
         }
-        let bin = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".local/bin")
-        let link = bin.appendingPathComponent("perch")
-        do {
-            try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
-            try? FileManager.default.removeItem(at: link)
-            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: helper)
-        } catch {
-            return "Couldn't link \(link.path): \(error.localizedDescription)"
-        }
-        let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        return path.split(separator: ":").contains(Substring(bin.path))
-            ? "Installed. Run `perch --help` in a new terminal."
-            : "Installed at \(link.path). Add ~/.local/bin to your PATH: export PATH=\"$HOME/.local/bin:$PATH\""
     }
 }

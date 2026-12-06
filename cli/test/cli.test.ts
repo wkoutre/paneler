@@ -69,6 +69,11 @@ describe('perch CLI', () => {
       [['config', 'check'], 'config.check', {}],
       [['sync', 'folder', '~/Dropbox/Perch'], 'sync.folder.set', { path: '~/Dropbox/Perch' }],
       [['shortcuts', 'check'], 'shortcuts.check', {}],
+      [['config', 'check', '--file', 'sub/perch.json'], 'config.check', { file: join(process.cwd(), 'sub/perch.json') }],
+      [['sync', 'folder', 'Dropbox/Perch'], 'sync.folder.set', { path: join(process.cwd(), 'Dropbox/Perch') }],
+      [['login', 'set', 'off'], 'login.set', { on: false }],
+      [['command', 'install'], 'command.install', {}],
+      [['spots', 'capture', 'code', '--new'], 'spots.capture', { spot: 'code', new: true }],
     ]
     for (const [args, command, input] of cases) {
       const r = await run(args)
@@ -93,7 +98,7 @@ describe('perch CLI', () => {
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'snap', 'move', 'preview', 'spots capture', 'spots frame set', 'spots frame remove', 'spots shortcut set',
-      'spots shortcut clear', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset']) {
+      'spots shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset']) {
       expect(r.stdout).toContain(`perch ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')

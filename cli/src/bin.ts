@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { Cli, Errors, z } from 'incur'
 
 /** Where the app listens: PERCH_SOCKET, else PERCH_HOME/perch.sock, else the
@@ -22,6 +22,14 @@ export function socketPath(env: NodeJS.ProcessEnv = process.env): string {
   if (env.PERCH_SOCKET) return env.PERCH_SOCKET
   if (env.PERCH_HOME) return join(env.PERCH_HOME.replace(/^~(?=$|\/)/, homedir()), 'perch.sock')
   return join(homedir(), 'Library', 'Application Support', 'Perch', 'perch.sock')
+}
+
+/** A path the user typed, made absolute against their shell's folder: the app
+ *  runs elsewhere, so a relative path would mean something else there.
+ *  ~ is left for the app to expand. */
+export function absolute(p: string | undefined): string | undefined {
+  if (p === undefined || p === '' || p.startsWith('~') || isAbsolute(p)) return p
+  return resolve(process.cwd(), p)
 }
 
 type Envelope = { version: number; ok: boolean; data?: unknown; error?: { code: string; message: string; hint?: string } }
@@ -229,6 +237,7 @@ const spots = Cli.create('spots', {
     options: z.object({
       ...target,
       name: z.string().optional().describe('Name for a new spot (default: the spot argument)'),
+      new: z.boolean().optional().describe('Only create a new spot; refuse (SPOT_EXISTS) if one with this id or name exists'),
       'this-resolution': z.boolean().optional().describe('Only use this frame at the display\'s current resolution'),
       area,
       append: z.boolean().optional().describe('Add another frame for this display to cycle through, instead of replacing'),
@@ -238,6 +247,7 @@ const spots = Cli.create('spots', {
       window: c.options.window,
       app: c.options.app,
       name: c.options.name,
+      new: c.options.new,
       thisResolution: c.options['this-resolution'],
       area: c.options.area,
       append: c.options.append,
@@ -273,7 +283,7 @@ const config = Cli.create('config', { description: 'perch.json, the one file tha
   .command('check', {
     description: 'Check perch.json (or another file) for problems, without changing anything',
     options: z.object({ file: z.string().optional().describe('Another file to check') }),
-    run: (c) => core('config.check', c.options),
+    run: (c) => core('config.check', { file: absolute(c.options.file) }),
   })
   .command('show', { description: 'The whole of perch.json', run: () => core('config.show') })
 
@@ -284,9 +294,23 @@ const sync = Cli.create('sync', {
   .command('folder', {
     description: 'Use this folder for perch.json. If it already has one (from another Mac), this Mac uses it; else this Mac\'s file is copied there',
     args: z.object({ path: z.string().describe('A folder, e.g. "~/Library/Mobile Documents/com~apple~CloudDocs/Perch"') }),
-    run: (c) => core('sync.folder.set', { path: c.args.path }),
+    run: (c) => core('sync.folder.set', { path: absolute(c.args.path) }),
   })
   .command('reset', { description: 'Keep perch.json on this Mac only again', run: () => core('sync.folder.reset') })
+
+const login = Cli.create('login', { description: 'Whether Perch opens when you log in' })
+  .command('status', { description: 'Whether Perch opens at login', run: () => core('login.status') })
+  .command('set', {
+    description: 'Turn Open at Login on or off (macOS lists it under System Settings › General › Login Items)',
+    args: z.object({ state: z.enum(['on', 'off']) }),
+    run: (c) => core('login.set', { on: c.args.state === 'on' }),
+  })
+
+const command = Cli.create('command', { description: 'The perch command itself' })
+  .command('install', {
+    description: 'Link this command into ~/.local/bin, so `perch` works in any terminal. A non-link file there is left alone',
+    run: () => core('command.install'),
+  })
 
 export const cli = Cli.create('perch', {
   description:
@@ -345,5 +369,7 @@ export const cli = Cli.create('perch', {
   .command(shortcuts)
   .command(config)
   .command(sync)
+  .command(login)
+  .command(command)
 
 if (import.meta.main) cli.serve()

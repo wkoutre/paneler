@@ -27,7 +27,7 @@ Or download `Perch-macos.zip` from the [latest release](https://github.com/wkout
 
 ## The command
 
-Perch.app includes the `perch` command. **Settings › General › Install Command** links it into `~/.local/bin` (Homebrew links it for you).
+Perch.app includes the `perch` command. **Settings › General › Install the perch Command** (or `perch command install` from inside the app's bundle) links it into `~/.local/bin`. Homebrew links it for you.
 
 ```sh
 perch status
@@ -41,6 +41,8 @@ perch move --x 100 --y 80 --w 1200 --h 800 --display studio
 perch spots capture chat          # where the focused window is now
 perch config check
 perch sync folder "~/Library/Mobile Documents/com~apple~CloudDocs/Perch"
+perch login set on                # open Perch at login
+perch command install             # link perch into ~/.local/bin
 ```
 
 Every command takes `--json`, and `perch --llms` prints the whole command reference for an agent. To give your agent the commands as tools:
