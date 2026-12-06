@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/wkoutre/perch/main/schema/perch.schema.json",
+  "title": "perch.json",
+  "description": "Perch's settings: the displays it knows and the spots windows snap into. Perch writes this file; `perch config check` validates it.",
+  "type": "object",
+  "required": ["version"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "displays": {
+      "description": "Known displays by key (e.g. studio, laptop). A key is lowercase letters, digits and dashes.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+      "additionalProperties": { "$ref": "#/$defs/display" }
+    },
+    "spots": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/spot" }
+    }
+  },
+  "$defs": {
+    "display": {
+      "type": "object",
+      "required": ["match"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "description": "A friendly name shown in Perch." },
+        "match": {
+          "description": "How Perch recognizes the display: UUID first, then vendor, model and serial, then built-in, then arrangement order for identical twins.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "uuid": { "type": "string" },
+            "vendor": { "type": "integer", "minimum": 0 },
+            "model": { "type": "integer", "minimum": 0 },
+            "serial": { "type": "integer", "minimum": 0 },
+            "builtin": { "type": "boolean" },
+            "order": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "lastSize": { "$ref": "#/$defs/size", "description": "Its resolution in points when last seen." }
+      }
+    },
+    "spot": {
+      "type": "object",
+      "required": ["id", "name", "frames"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "name": { "type": "string", "minLength": 1 },
+        "shortcut": { "type": "string", "description": "Modifiers then one key, joined by +, e.g. ctrl+opt+cmd+1." },
+        "display": { "type": "string", "description": "Always snap onto this display key, wherever the window is." },
+        "fallback": { "enum": ["none", "scale"], "description": "On a display with no frame: none (say so) or scale another display's frame." },
+        "frames": { "type": "array", "items": { "$ref": "#/$defs/frame" } }
+      }
+    },
+    "frame": {
+      "description": "Where a window goes on one display, in points. Several frames for the same display cycle on each press.",
+      "type": "object",
+      "required": ["display", "x", "y", "w", "h"],
+      "additionalProperties": false,
+      "properties": {
+        "display": { "type": "string" },
+        "size": { "$ref": "#/$defs/size", "description": "Only at this resolution; omit for any resolution." },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number", "exclusiveMinimum": 0 },
+        "h": { "type": "number", "exclusiveMinimum": 0 },
+        "area": { "enum": ["full", "visible"], "description": "full (default): from the display's top-left. visible: from below the menu bar and beside the Dock." },
+        "anchor": { "enum": ["top-left", "top-right", "bottom-left", "bottom-right", "center"], "description": "Which corner x and y are measured from (default top-left)." }
+      }
+    },
+    "size": { "type": "string", "pattern": "^[0-9]+x[0-9]+$" }
+  }
+}

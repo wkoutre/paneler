@@ -1,0 +1,101 @@
+// Runs the CLI as an agent would, against a stand-in for the app's socket:
+// what matters here is that every command sends the right request and turns
+// the app's answer (or its absence) into the right output and exit code. The
+// app's own handling of each request is tested in Swift (Tests/PerchCoreTests).
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer, type Server } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const bin = join(import.meta.dir, '..', 'src', 'bin.ts')
+const dir = mkdtempSync(join(tmpdir(), 'perch-cli-'))
+const socket = join(dir, 'perch.sock')
+let server: Server
+let last: { command: string; input: Record<string, unknown> } | undefined
+
+beforeAll(async () => {
+  server = createServer((c) => {
+    let buf = ''
+    c.setEncoding('utf8')
+    c.on('data', (d) => {
+      buf += d
+      if (!buf.includes('\n')) return
+      last = JSON.parse(buf)
+      const answer = last!.command === 'spots.show' && last!.input.spot === 'nope'
+        ? { version: 1, ok: false, error: { code: 'UNKNOWN_SPOT', message: 'No spot nope.', hint: 'perch spots list' } }
+        : { version: 1, ok: true, data: { echo: last } }
+      c.end(JSON.stringify(answer))
+    })
+  })
+  await new Promise<void>((r) => server.listen(socket, r))
+})
+
+afterAll(() => {
+  server.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+/** Runs perch asynchronously, so the in-process server can answer. */
+function run(args: string[], env: Record<string, string> = { PERCH_SOCKET: socket }) {
+  return new Promise<{ code: number | null; json: any; stdout: string; stderr: string }>((resolve) => {
+    const p = spawn('bun', [bin, ...args, '--json'], { env: { ...process.env, PERCH_NO_LAUNCH: '1', ...env } })
+    let stdout = ''
+    let stderr = ''
+    p.stdout.on('data', (d) => (stdout += d))
+    p.stderr.on('data', (d) => (stderr += d))
+    p.on('close', (code) => {
+      let json: any
+      try { json = JSON.parse(stdout) } catch {}
+      resolve({ code, json, stdout, stderr })
+    })
+  })
+}
+
+describe('perch CLI', () => {
+  test('sends each command to the app with its inputs', async () => {
+    const cases: [string[], string, Record<string, unknown>][] = [
+      [['status'], 'status', {}],
+      [['snap', 'code', '--dry-run', '--app', 'Safari'], 'snap', { spot: 'code', app: 'Safari', dryRun: true }],
+      [['move', '--x', '10', '--y', '20', '--w', '800', '--h', '600', '--anchor', 'center'], 'move', { x: 10, y: 20, w: 800, h: 600, anchor: 'center' }],
+      [['spots', 'add', '--name', 'Code', '--shortcut', 'ctrl+opt+cmd+1'], 'spots.add', { name: 'Code', shortcut: 'ctrl+opt+cmd+1' }],
+      [['spots', 'capture', 'chat', '--this-resolution'], 'spots.capture', { spot: 'chat', thisResolution: true }],
+      [['spots', 'frame', 'set', 'code', '--display', 'studio', '--x', '0', '--y', '0', '--w', '1280', '--h', '1440', '--append'],
+        'spots.frame.set', { spot: 'code', display: 'studio', x: 0, y: 0, w: 1280, h: 1440, append: true }],
+      [['spots', 'shortcut', 'set', 'code', 'cmd+shift+left'], 'spots.shortcut.set', { spot: 'code', shortcut: 'cmd+shift+left' }],
+      [['displays', 'name', '2', '--as', 'studio'], 'displays.name', { display: '2', as: 'studio' }],
+      [['windows', 'list', '--app', 'Safari'], 'windows.list', { app: 'Safari' }],
+      [['config', 'check'], 'config.check', {}],
+      [['sync', 'folder', '~/Dropbox/Perch'], 'sync.folder.set', { path: '~/Dropbox/Perch' }],
+      [['shortcuts', 'check'], 'shortcuts.check', {}],
+    ]
+    for (const [args, command, input] of cases) {
+      const r = await run(args)
+      expect(r.code, `${args.join(' ')}: ${r.stderr}${r.stdout}`).toBe(0)
+      expect(last).toEqual({ command, input })
+    }
+  })
+
+  test('an error from the app keeps its code and hint, and exits non-zero', async () => {
+    const r = await run(['spots', 'show', 'nope'])
+    expect(r.code).not.toBe(0)
+    expect(r.stdout + r.stderr).toContain('UNKNOWN_SPOT')
+    expect(r.stdout + r.stderr).toContain('perch spots list')
+  })
+
+  test('says so when the app is not running', async () => {
+    const r = await run(['status'], { PERCH_SOCKET: join(dir, 'missing.sock') })
+    expect(r.code).not.toBe(0)
+    expect(r.stdout + r.stderr).toContain('APP_NOT_RUNNING')
+  })
+
+  test('lists every command for agents, with no update command', () => {
+    const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
+    for (const c of ['status', 'snap', 'move', 'preview', 'spots capture', 'spots frame set', 'spots frame remove', 'spots shortcut set',
+      'spots shortcut clear', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset']) {
+      expect(r.stdout).toContain(`perch ${c}`)
+    }
+    expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')
+  })
+})
