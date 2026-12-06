@@ -28,7 +28,7 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
         let screens = Self.screens()
         let mainHeight = CGDisplayBounds(CGMainDisplayID()).height
 
-        return ids.prefix(Int(count)).compactMap { id in
+        return ids.prefix(Int(count)).compactMap { id -> DisplayInfo? in
             // A mirror shows another display's picture: windows can't be put on it.
             if CGDisplayIsInMirrorSet(id) != 0, CGDisplayMirrorsDisplay(id) != kCGNullDirectDisplay { return nil }
             let bounds = CGDisplayBounds(id)
@@ -39,8 +39,8 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
             let pixelWidth = mode?.pixelWidth ?? Int(bounds.width)
             let pixelHeight = mode?.pixelHeight ?? Int(bounds.height)
             let scale = mode.map { $0.width > 0 ? Double($0.pixelWidth) / Double($0.width) : 1 } ?? 1
-            let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue()
-                .flatMap { CFUUIDCreateString(nil, $0) as String? }
+            let uuid = CGDisplayCreateUUIDFromDisplayID(id)
+                .flatMap { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String? }
             return DisplayInfo(
                 id: id, uuid: uuid, vendor: CGDisplayVendorNumber(id), model: CGDisplayModelNumber(id),
                 serial: CGDisplaySerialNumber(id), builtin: CGDisplayIsBuiltin(id) != 0, main: CGDisplayIsMain(id) != 0,
@@ -143,10 +143,15 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
         return AXUIElementCopyAttributeValue(el, attribute as CFString, &v) == .success ? v : nil
     }
 
-    func set<T>(_ el: AXUIElement, _ attribute: String, _ value: T) -> AXError {
+    func set(_ el: AXUIElement, _ attribute: String, _ value: CGSize) -> AXError {
         var v = value
-        let type: AXValueType = T.self == CGSize.self ? .cgSize : .cgPoint
-        guard let ax = AXValueCreate(type, &v) else { return .failure }
+        guard let ax = AXValueCreate(.cgSize, &v) else { return .failure }
+        return AXUIElementSetAttributeValue(el, attribute as CFString, ax)
+    }
+
+    func set(_ el: AXUIElement, _ attribute: String, _ value: CGPoint) -> AXError {
+        var v = value
+        guard let ax = AXValueCreate(.cgPoint, &v) else { return .failure }
         return AXUIElementSetAttributeValue(el, attribute as CFString, ax)
     }
 
@@ -247,7 +252,7 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
     }
 
     private typealias GetWindow = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
-    nonisolated(unsafe) private static let getWindow: GetWindow? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow")
+    private static let getWindow: GetWindow? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow")
         .map { unsafeBitCast($0, to: GetWindow.self) }
 }
 
