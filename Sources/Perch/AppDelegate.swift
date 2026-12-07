@@ -133,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         if !model.accessibility {
-            menu.addItem(item("Allow Perch to Move Windows…", #selector(openAccessibility)))
+            menu.addItem(item("Allow Perch to Move Windows…", #selector(openAccessibility), symbol: "lock.open"))
             menu.addItem(.separator())
         }
         if let error = model.configError {
@@ -144,25 +144,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(bad)
             menu.addItem(.separator())
         }
+        menu.addItem(.sectionHeader(title: "Positions"))
         if model.config.positions.isEmpty {
             let none = NSMenuItem(title: "No positions yet", action: nil, keyEquivalent: "")
             none.isEnabled = false
             menu.addItem(none)
         }
+        let main = model.screens.first { $0.main } ?? model.screens.first
         for position in model.config.positions {
             let i = item(position.name, #selector(snapPosition(_:)))
             i.representedObject = position.id
+            if let main {
+                let place = PositionResolver.places(of: position, config: model.config, on: main, displays: model.screens).places.first
+                i.image = AppDelegate.placeGlyph(display: main.frame, place: place)
+            }
             if let text = position.shortcut, let s = try? Shortcut(text) { i.setShortcut(s) }
             if let problem = model.shortcutProblems[position.id] { i.toolTip = problem }
             menu.addItem(i)
         }
         if !model.config.layouts.isEmpty {
             menu.addItem(.separator())
-            let header = NSMenuItem(title: "Layouts", action: nil, keyEquivalent: "")
-            header.isEnabled = false
-            menu.addItem(header)
+            menu.addItem(.sectionHeader(title: "Layouts"))
             for layout in model.config.layouts {
-                let i = item("Put Back \(layout.name)", #selector(applyLayoutAction(_:)))
+                let i = item("Put Back \(layout.name)", #selector(applyLayoutAction(_:)), symbol: "rectangle.3.group")
                 i.representedObject = layout.id
                 if let text = layout.shortcut, let s = try? Shortcut(text) { i.setShortcut(s) }
                 if let problem = model.shortcutProblems[Model.layoutPrefix + layout.id] { i.toolTip = problem }
@@ -170,26 +174,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         menu.addItem(.separator())
-        menu.addItem(item("New Position From a Window…", #selector(newPositionAction)))
-        menu.addItem(item("Ready-Made Positions…", #selector(showPositions)))
-        menu.addItem(item("Save Windows as a Layout…", #selector(showLayouts)))
+        menu.addItem(item("New Position From a Window…", #selector(newPositionAction), symbol: "macwindow.badge.plus"))
+        menu.addItem(item("Ready-Made Positions…", #selector(showPositions), symbol: "rectangle.split.2x1"))
+        menu.addItem(item("Save Windows as a Layout…", #selector(showLayouts), symbol: "square.and.arrow.down"))
         menu.addItem(.separator())
         let updater = Updater.shared
         if let version = updater.readyVersion {
-            menu.addItem(item("Restart to Update to Perch \(version)", #selector(restartToUpdate)))
+            menu.addItem(item("Restart to Update to Perch \(version)", #selector(restartToUpdate), symbol: "arrow.clockwise.circle"))
         } else if let version = updater.foundVersion {
-            menu.addItem(item("Update to Perch \(version)…", #selector(checkForUpdates)))
+            menu.addItem(item("Update to Perch \(version)…", #selector(checkForUpdates), symbol: "arrow.down.circle"))
         } else if updater.isAvailable {
-            menu.addItem(item("Check for Updates…", #selector(checkForUpdates)))
+            menu.addItem(item("Check for Updates…", #selector(checkForUpdates), symbol: "arrow.triangle.2.circlepath"))
         }
-        menu.addItem(item("Settings…", #selector(showSettingsAction), key: ","))
+        menu.addItem(item("Settings…", #selector(showSettingsAction), key: ",", symbol: "gearshape"))
         menu.addItem(item("Quit Perch", #selector(quit), key: "q"))
     }
 
-    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+    private func item(_ title: String, _ action: Selector, key: String = "", symbol: String? = nil) -> NSMenuItem {
         let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
         i.target = self
+        if let symbol { i.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
         return i
+    }
+
+    /// A position's place on the main display as a 16 pt template glyph: the
+    /// display's outline with the place filled in, FrameMap at menu size. The
+    /// menu tints it, so it reads in light and dark.
+    static func placeGlyph(display: Rect, place: Rect?) -> NSImage {
+        let size = NSSize(width: 18, height: 14)
+        let image = NSImage(size: size, flipped: true) { bounds in
+            let screen = bounds.insetBy(dx: 1, dy: 1.5)
+            let outline = NSBezierPath(roundedRect: screen, xRadius: 2, yRadius: 2)
+            outline.lineWidth = 1.2
+            NSColor.black.setStroke()
+            outline.stroke()
+            guard let place else { return true }
+            let sx = screen.width / max(display.w, 1), sy = screen.height / max(display.h, 1)
+            let r = NSRect(x: screen.minX + (place.x - display.x) * sx, y: screen.minY + (place.y - display.y) * sy,
+                           width: place.w * sx, height: place.h * sy)
+                .intersection(screen).insetBy(dx: 1.6, dy: 1.6)
+            guard r.width > 0, r.height > 0 else { return true }
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: r, xRadius: 1, yRadius: 1).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     // The same `updates.check` and `updates.install` commands the CLI runs.
@@ -240,9 +270,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 620),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 880, height: 640),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
             window.title = "Perch"
+            // The navigation column and the page run up under the traffic
+            // lights, like System Settings and betterlink.
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: SettingsView(model: model, actions: actions))
             window.center()
@@ -258,9 +293,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func showWelcome() {
         if welcomeWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 520),
-                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: WelcomeView.size),
+                                  styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
             window.title = "Welcome to Perch"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: WelcomeView(model: model, actions: actions) { [weak self] in
                 self?.welcomeWindow?.close()
