@@ -23,8 +23,8 @@ beforeAll(async () => {
       buf += d
       if (!buf.includes('\n')) return
       last = JSON.parse(buf)
-      const answer = last!.command === 'spots.show' && last!.input.spot === 'nope'
-        ? { version: 1, ok: false, error: { code: 'UNKNOWN_SPOT', message: 'No spot nope.', hint: 'perch spots list' } }
+      const answer = last!.command === 'positions.show' && last!.input.position === 'nope'
+        ? { version: 1, ok: false, error: { code: 'UNKNOWN_POSITION', message: 'No position nope.', hint: 'perch positions list' } }
         : { version: 1, ok: true, data: { echo: last } }
       c.end(JSON.stringify(answer))
     })
@@ -58,13 +58,13 @@ describe('perch CLI', () => {
     const cases: [string[], string, Record<string, unknown>][] = [
       [['status'], 'status', {}],
       [['doctor'], 'doctor', { path: process.env.PATH }],
-      [['snap', 'code', '--dry-run', '--app', 'Safari'], 'snap', { spot: 'code', app: 'Safari', dryRun: true }],
+      [['snap', 'code', '--dry-run', '--app', 'Safari'], 'snap', { position: 'code', app: 'Safari', dryRun: true }],
       [['move', '--x', '10', '--y', '20', '--w', '800', '--h', '600', '--anchor', 'center'], 'move', { x: 10, y: 20, w: 800, h: 600, anchor: 'center' }],
-      [['spots', 'add', '--name', 'Code', '--shortcut', 'ctrl+opt+cmd+1'], 'spots.add', { name: 'Code', shortcut: 'ctrl+opt+cmd+1' }],
-      [['spots', 'capture', 'chat', '--this-resolution'], 'spots.capture', { spot: 'chat', thisResolution: true }],
-      [['spots', 'frame', 'set', 'code', '--display', 'studio', '--x', '0', '--y', '0', '--w', '1280', '--h', '1440', '--append'],
-        'spots.frame.set', { spot: 'code', display: 'studio', x: 0, y: 0, w: 1280, h: 1440, append: true }],
-      [['spots', 'shortcut', 'set', 'code', 'cmd+shift+left'], 'spots.shortcut.set', { spot: 'code', shortcut: 'cmd+shift+left' }],
+      [['positions', 'add', '--name', 'Code', '--shortcut', 'ctrl+opt+cmd+1'], 'positions.add', { name: 'Code', shortcut: 'ctrl+opt+cmd+1' }],
+      [['positions', 'capture', 'chat', '--this-resolution'], 'positions.capture', { position: 'chat', thisResolution: true }],
+      [['positions', 'frame', 'set', 'code', '--display', 'studio', '--x', '0', '--y', '0', '--w', '1280', '--h', '1440', '--append'],
+        'positions.frame.set', { position: 'code', display: 'studio', x: 0, y: 0, w: 1280, h: 1440, append: true }],
+      [['positions', 'shortcut', 'set', 'code', 'cmd+shift+left'], 'positions.shortcut.set', { position: 'code', shortcut: 'cmd+shift+left' }],
       [['displays', 'name', '2', '--as', 'studio'], 'displays.name', { display: '2', as: 'studio' }],
       [['windows', 'list', '--app', 'Safari'], 'windows.list', { app: 'Safari' }],
       [['config', 'check'], 'config.check', {}],
@@ -74,7 +74,7 @@ describe('perch CLI', () => {
       [['sync', 'folder', 'Dropbox/Perch'], 'sync.folder.set', { path: join(process.cwd(), 'Dropbox/Perch') }],
       [['login', 'set', 'off'], 'login.set', { on: false }],
       [['command', 'install'], 'command.install', { path: process.env.PATH }],
-      [['spots', 'capture', 'code', '--new'], 'spots.capture', { spot: 'code', new: true }],
+      [['positions', 'capture', 'code', '--new'], 'positions.capture', { position: 'code', new: true }],
     ]
     for (const [args, command, input] of cases) {
       const r = await run(args)
@@ -130,10 +130,10 @@ describe('perch CLI', () => {
   })
 
   test('an error from the app keeps its code and hint, and exits non-zero', async () => {
-    const r = await run(['spots', 'show', 'nope'])
+    const r = await run(['positions', 'show', 'nope'])
     expect(r.code).not.toBe(0)
-    expect(r.stdout + r.stderr).toContain('UNKNOWN_SPOT')
-    expect(r.stdout + r.stderr).toContain('perch spots list')
+    expect(r.stdout + r.stderr).toContain('UNKNOWN_POSITION')
+    expect(r.stdout + r.stderr).toContain('perch positions list')
   })
 
   test('says so when the app is not running', async () => {
@@ -144,8 +144,8 @@ describe('perch CLI', () => {
 
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
-    for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'spots capture', 'spots frame set', 'spots frame remove', 'spots shortcut set',
-      'spots shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset', 'import btt']) {
+    for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'positions capture', 'positions frame set', 'positions frame remove', 'positions shortcut set',
+      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset', 'import btt']) {
       expect(r.stdout).toContain(`perch ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')

@@ -38,7 +38,7 @@ private func status(_ out: [String: Any], _ id: String) -> [String] {
 @Suite struct DoctorTests {
     @Test func healthySetupIsAllOK() {
         var config = Fixture.config()
-        config.spots[1].fallback = .scale
+        config.positions[1].fallback = .scale
         let out = doctor(config: config)
         let data = out["data"] as! [String: Any]
         #expect(data["ok"] as? Bool == true)
@@ -77,23 +77,23 @@ private func status(_ out: [String: Any], _ id: String) -> [String] {
         #expect(checks(out, "displays")[0]["command"] as? String == "perch displays name 3 --as <key>")
     }
 
-    @Test func spotWithNoFrameOnAConnectedDisplayWarns() {
+    @Test func positionWithNoFrameOnAConnectedDisplayWarns() {
         // Chat has a studio frame only and no fallback; the laptop is connected and named.
         let gaps = checks(doctor(), "frames")
         #expect(gaps.count == 1)
         #expect(gaps[0]["status"] as? String == "warn")
-        #expect(gaps[0]["command"] as? String == "perch spots capture chat")
+        #expect(gaps[0]["command"] as? String == "perch positions capture chat")
     }
 
     @Test func scaleFallbackCoversTheGap() {
         var config = Fixture.config()
-        config.spots[1].fallback = .scale
+        config.positions[1].fallback = .scale
         #expect(status(doctor(config: config), "frames") == ["ok"])
     }
 
-    @Test func pinnedSpotIsOnlyCheckedOnItsDisplay() {
+    @Test func pinnedPositionIsOnlyCheckedOnItsDisplay() {
         var config = Fixture.config()
-        config.spots[1].display = "studio"
+        config.positions[1].display = "studio"
         #expect(status(doctor(config: config), "frames") == ["ok"])
     }
 

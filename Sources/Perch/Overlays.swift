@@ -60,7 +60,7 @@ enum Overlays {
         }
     }
 
-    /// Outlines where a spot would put a window, for a moment.
+    /// Outlines where a position would put a window, for a moment.
     static func preview(_ target: Rect) {
         let mainHeight = CGDisplayBounds(CGMainDisplayID()).height
         let cocoa = Coordinates.cocoa(fromTopLeft: target, mainHeight: mainHeight)

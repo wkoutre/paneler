@@ -33,7 +33,7 @@ dist/Perch.app/Contents/Helpers/perch status
 
 ## The live test
 
-`make test-live` builds the app, starts it under a temporary `PERCH_HOME`, opens a window of its own (`scripts/e2e-window.swift`) and drives it only through `perch`: naming a display, adding spots and frames, snapping, cycling, anchors, minimum sizes, capture, hot key registration, file permissions, and an edit to `perch.json` reaching the app. Every move is checked by reading the window back.
+`make test-live` builds the app, starts it under a temporary `PERCH_HOME`, opens a window of its own (`scripts/e2e-window.swift`) and drives it only through `perch`: naming a display, adding positions and frames, snapping, cycling, anchors, minimum sizes, capture, hot key registration, file permissions, and an edit to `perch.json` reaching the app. Every move is checked by reading the window back.
 
 It needs a logged-in session and Accessibility allowed for `dist/Perch.app`. If the permission is missing it stops with exit code 2 and says where to allow it. Runners can't grant that permission, so this runs on a test Mac, not in CI.
 

@@ -3,7 +3,7 @@ import Foundation
 public struct ValidationIssue: Codable, Equatable, Sendable, CustomStringConvertible {
     public enum Severity: String, Codable, Sendable { case error, warning }
     public var severity: Severity
-    /// Where in perch.json, e.g. "spots[code].frames[1].w".
+    /// Where in perch.json, e.g. "positions[code].frames[1].w".
     public var path: String
     public var message: String
 
@@ -40,7 +40,7 @@ public enum Validation {
             }
         }
         while out.hasSuffix("-") { out.removeLast() }
-        return out.isEmpty ? "spot" : String(out.prefix(64))
+        return out.isEmpty ? "position" : String(out.prefix(64))
     }
 
     public static func check(_ config: PerchConfig) -> [ValidationIssue] {
@@ -68,18 +68,18 @@ public enum Validation {
 
         var ids = Set<String>()
         var shortcuts: [Shortcut: String] = [:]
-        for spot in config.spots {
-            let p = "spots[\(spot.id)]"
-            if !isSlug(spot.id) { error("\(p).id", "Spot ids use lowercase letters, digits and dashes.") }
-            if !ids.insert(spot.id).inserted { error("\(p).id", "Two spots have the id \"\(spot.id)\".") }
-            if spot.name.trimmingCharacters(in: .whitespaces).isEmpty { error("\(p).name", "A spot needs a name.") }
-            if let text = spot.shortcut {
+        for position in config.positions {
+            let p = "positions[\(position.id)]"
+            if !isSlug(position.id) { error("\(p).id", "Position ids use lowercase letters, digits and dashes.") }
+            if !ids.insert(position.id).inserted { error("\(p).id", "Two positions have the id \"\(position.id)\".") }
+            if position.name.trimmingCharacters(in: .whitespaces).isEmpty { error("\(p).name", "A position needs a name.") }
+            if let text = position.shortcut {
                 do {
                     let s = try Shortcut(text)
                     if let other = shortcuts[s] {
                         error("\(p).shortcut", "\(s) is already the shortcut for \(other).")
                     } else {
-                        shortcuts[s] = spot.id
+                        shortcuts[s] = position.id
                     }
                     if let what = Shortcut.systemShortcuts[s.description] {
                         warn("\(p).shortcut", "\(s) is macOS's shortcut for \(what).")
@@ -88,11 +88,11 @@ public enum Validation {
                     error("\(p).shortcut", e.message)
                 } catch {}
             }
-            if let pin = spot.display, config.displays[pin] == nil {
+            if let pin = position.display, config.displays[pin] == nil {
                 error("\(p).display", "No display is named \"\(pin)\".")
             }
-            if spot.frames.isEmpty { warn("\(p).frames", "No frames yet, so the shortcut does nothing.") }
-            for (i, f) in spot.frames.enumerated() {
+            if position.frames.isEmpty { warn("\(p).frames", "No frames yet, so the shortcut does nothing.") }
+            for (i, f) in position.frames.enumerated() {
                 let fp = "\(p).frames[\(i)]"
                 if config.displays[f.display] == nil { error("\(fp).display", "No display is named \"\(f.display)\".") }
                 if let s = f.size, DisplaySize(s) == nil { error("\(fp).size", "\"\(s)\" isn't a size like 2560x1440.") }

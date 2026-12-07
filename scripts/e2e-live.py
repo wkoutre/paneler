@@ -100,19 +100,19 @@ try:
     origin = main["frame"]
     vis = main["visibleFrame"]
 
-    # perch doctor: a working setup passes; a spot with no frame here is named with its fix.
+    # perch doctor: a working setup passes; a position with no frame here is named with its fix.
     doc = perch("doctor")
     core = {c["id"]: c["status"] for c in doc["checks"] if c["id"] in ("accessibility", "config", "validation")}
     check("doctor passes a working setup", doc["ok"] and core == {"accessibility": "ok", "config": "ok", "validation": "ok"}, doc)
-    perch("spots", "add", "--name", "Doctor Gap", "--id", "doctor-gap")
+    perch("positions", "add", "--name", "Doctor Gap", "--id", "doctor-gap")
     gaps = [c for c in perch("doctor")["checks"] if c["id"] == "frames" and c["status"] == "warn"]
-    check("doctor names a spot with no frame on a connected display",
-          any(c.get("command") == "perch spots capture doctor-gap" for c in gaps), gaps)
-    perch("spots", "remove", "doctor-gap")
+    check("doctor names a position with no frame on a connected display",
+          any(c.get("command") == "perch positions capture doctor-gap" for c in gaps), gaps)
+    perch("positions", "remove", "doctor-gap")
 
-    # A spot with one frame, measured from the visible area's top-left.
-    perch("spots", "add", "--name", "E2E Left", "--id", "left", "--shortcut", "ctrl+opt+cmd+f18")
-    perch("spots", "frame", "set", "left", "--display", "e2e", "--x", "40", "--y", "30",
+    # A position with one frame, measured from the visible area's top-left.
+    perch("positions", "add", "--name", "E2E Left", "--id", "left", "--shortcut", "ctrl+opt+cmd+f18")
+    perch("positions", "frame", "set", "left", "--display", "e2e", "--x", "40", "--y", "30",
           "--w", "700", "--h", "450", "--area", "visible")
     want = {"x": vis["x"] + 40, "y": vis["y"] + 30, "w": 700, "h": 450}
 
@@ -129,7 +129,7 @@ try:
     # Cycling: a second frame for the same display; snapping again moves on.
     # In the visible area: macOS keeps a window's top below the menu bar, so a
     # frame at the full display's top edge would land lower than asked.
-    perch("spots", "frame", "set", "left", "--display", "e2e", "--x", "0", "--y", "0",
+    perch("positions", "frame", "set", "left", "--display", "e2e", "--x", "0", "--y", "0",
           "--w", "500", "--h", "300", "--area", "visible", "--append")
     second = {"x": vis["x"], "y": vis["y"], "w": 500, "h": 300}
     perch("snap", "left", "--window", str(wid))
@@ -147,41 +147,41 @@ try:
     clamped = perch("move", "--window", str(wid), "--x", "50", "--y", "50", "--w", "100", "--h", "80", "--display", "e2e")
     check("a frame below the window's minimum size is reported as clamped", clamped["clamped"] is True, json.dumps(clamped))
 
-    # Capture: where the window is now becomes a new spot's frame.
+    # Capture: where the window is now becomes a new position's frame.
     perch("move", "--window", str(wid), "--x", "123", "--y", "77", "--w", "640", "--h", "420", "--display", "e2e")
-    perch("spots", "capture", "captured", "--window", str(wid), "--name", "Captured")
+    perch("positions", "capture", "captured", "--window", str(wid), "--name", "Captured")
     perch("move", "--window", str(wid), "--x", "0", "--y", "0", "--w", "300", "--h", "300", "--display", "e2e")
     perch("snap", "captured", "--window", str(wid))
-    check("a captured spot puts the window back", close(window_frame(wid),
+    check("a captured position puts the window back", close(window_frame(wid),
           {"x": origin["x"] + 123, "y": origin["y"] + 77, "w": 640, "h": 420}), json.dumps(window_frame(wid)))
 
     # Hot keys registered with macOS.
     time.sleep(0.5)  # the app re-registers hot keys after each change to perch.json
-    left = next(c for c in perch("shortcuts", "check") if c["spot"] == "left")
-    check("the spot's shortcut registered with macOS", left["problems"] == [] and left["keys"] == "⌃⌥⌘F18", json.dumps(left))
+    left = next(c for c in perch("shortcuts", "check") if c["position"] == "left")
+    check("the position's shortcut registered with macOS", left["problems"] == [] and left["keys"] == "⌃⌥⌘F18", json.dumps(left))
 
     # Errors keep their codes.
     code, text = perch("snap", "nope", "--window", str(wid), ok=False)
-    check("an unknown spot fails with UNKNOWN_SPOT", code != 0 and "UNKNOWN_SPOT" in text, text)
+    check("an unknown position fails with UNKNOWN_POSITION", code != 0 and "UNKNOWN_POSITION" in text, text)
 
     # The file: written by the app only, private, and valid.
     cfg = home / "perch.json"
     mode = cfg.stat().st_mode & 0o777
     check("perch.json is readable only by you", mode == 0o600, oct(mode))
     data = json.loads(cfg.read_text())
-    check("perch.json holds both spots and the display",
-          {s["id"] for s in data["spots"]} == {"left", "captured"} and "e2e" in data["displays"])
+    check("perch.json holds both positions and the display",
+          {s["id"] for s in data["positions"]} == {"left", "captured"} and "e2e" in data["displays"])
     checked = perch("config", "check")
     check("config check finds no problems", checked["ok"] and checked["problems"] == [], json.dumps(checked))
 
     # An edit to the file shows up in the app without a restart.
-    data["spots"] = [s for s in data["spots"] if s["id"] != "captured"]
+    data["positions"] = [s for s in data["positions"] if s["id"] != "captured"]
     tmp = cfg.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2))
     os.chmod(tmp, 0o600)
     tmp.replace(cfg)
     time.sleep(1)
-    check("an edit to perch.json reaches the app", [s["id"] for s in perch("spots", "list")] == ["left"])
+    check("an edit to perch.json reaches the app", [s["id"] for s in perch("positions", "list")] == ["left"])
 
     # Preview draws and goes away by itself; it must not move the window.
     before = window_frame(wid)
@@ -209,14 +209,14 @@ try:
     ]}]}
     preset_file = home / "e2e.bttpreset"
     preset_file.write_text(json.dumps(preset))
-    spots_before = [s["id"] for s in perch("spots", "list")]
+    positions_before = [s["id"] for s in perch("positions", "list")]
     dry = perch("import", "btt", str(preset_file), "--dry-run")
-    check("BTT import dry run finds 3 spots and skips 1, writing nothing",
-          len(dry["imported"]) == 3 and len(dry["skipped"]) == 1 and [s["id"] for s in perch("spots", "list")] == spots_before,
+    check("BTT import dry run finds 3 positions and skips 1, writing nothing",
+          len(dry["imported"]) == 3 and len(dry["skipped"]) == 1 and [s["id"] for s in perch("positions", "list")] == positions_before,
           json.dumps(dry))
     done = perch("import", "btt", str(preset_file))
-    ids = {i["spot"]["id"]: i["spot"] for i in done["imported"]}
-    check("BTT import adds the spots with their shortcuts",
+    ids = {i["position"]["id"]: i["position"] for i in done["imported"]}
+    check("BTT import adds the positions with their shortcuts",
           ids.get("btt-exact", {}).get("shortcut") == "ctrl+opt+cmd+f17" and set(ids) == {"btt-exact", "btt-left", "btt-thirds"},
           json.dumps(done))
     perch("snap", "btt-exact", "--window", str(wid))
@@ -231,7 +231,7 @@ try:
     two = {"x": vis["x"], "y": vis["y"], "w": round(vis["w"] * 2 / 3), "h": vis["h"]}
     check("and cycles to its next cell", close(window_frame(wid), two), json.dumps(window_frame(wid)))
     time.sleep(0.5)
-    imported_keys = [c for c in perch("shortcuts", "check") if c["spot"].startswith("btt-")]
+    imported_keys = [c for c in perch("shortcuts", "check") if c["position"].startswith("btt-")]
     check("imported shortcuts register with macOS", len(imported_keys) == 3 and all(c["problems"] == [] for c in imported_keys),
           json.dumps(imported_keys))
 finally:

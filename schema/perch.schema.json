@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/wkoutre/perch/main/schema/perch.schema.json",
   "title": "perch.json",
-  "description": "Perch's settings: the displays it knows and the spots windows snap into. Perch writes this file; `perch config check` validates it.",
+  "description": "Perch's settings: the displays it knows and the positions windows snap into. Perch writes this file; `perch config check` validates it.",
   "type": "object",
   "required": ["version"],
   "additionalProperties": false,
@@ -15,9 +15,9 @@
       "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
       "additionalProperties": { "$ref": "#/$defs/display" }
     },
-    "spots": {
+    "positions": {
       "type": "array",
-      "items": { "$ref": "#/$defs/spot" }
+      "items": { "$ref": "#/$defs/position" }
     }
   },
   "$defs": {
@@ -43,7 +43,7 @@
         "lastSize": { "$ref": "#/$defs/size", "description": "Its resolution in points when last seen." }
       }
     },
-    "spot": {
+    "position": {
       "type": "object",
       "required": ["id", "name", "frames"],
       "additionalProperties": false,

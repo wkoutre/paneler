@@ -2,7 +2,7 @@ import Carbon.HIToolbox
 import Foundation
 import PerchCore
 
-/// Every spot's shortcut, registered with Carbon's RegisterEventHotKey.
+/// Every position's shortcut, registered with Carbon's RegisterEventHotKey.
 ///
 /// A registered hot key needs no permission and no event tap. Event taps are
 /// what macOS switches off when an app is slow to answer
@@ -12,45 +12,45 @@ import PerchCore
 public final class HotKeys {
     public init() {}
 
-    /// Called with the spot id when its shortcut is pressed.
+    /// Called with the position id when its shortcut is pressed.
     public var onPress: ((String) -> Void)?
 
-    /// Spot id → why its shortcut isn't working.
+    /// Position id → why its shortcut isn't working.
     public private(set) var problems: [String: String] = [:]
 
     private var refs: [UInt32: EventHotKeyRef] = [:]
-    private var spotByNumber: [UInt32: String] = [:]
+    private var positionByNumber: [UInt32: String] = [:]
     private var handler: EventHandlerRef?
     private var registered: [String: Shortcut] = [:]
     private static let signature = OSType(0x7065_7263) // "perc"
 
-    /// Makes the registered shortcuts exactly the spots' shortcuts. Unchanged
+    /// Makes the registered shortcuts exactly the positions' shortcuts. Unchanged
     /// ones stay registered, so a press during a reload isn't lost.
-    public func apply(_ spots: [Spot]) {
+    public func apply(_ positions: [Position]) {
         installHandler()
         var wanted: [String: Shortcut] = [:]
         var newProblems: [String: String] = [:]
-        for spot in spots {
-            guard let text = spot.shortcut else { continue }
-            do { wanted[spot.id] = try Shortcut(text) } catch let e as PerchError {
-                newProblems[spot.id] = e.message
+        for position in positions {
+            guard let text = position.shortcut else { continue }
+            do { wanted[position.id] = try Shortcut(text) } catch let e as PerchError {
+                newProblems[position.id] = e.message
             } catch {}
         }
         // Drop what changed or went away.
-        for (number, id) in spotByNumber where registered[id] != wanted[id] {
+        for (number, id) in positionByNumber where registered[id] != wanted[id] {
             if let ref = refs.removeValue(forKey: number) { UnregisterEventHotKey(ref) }
-            spotByNumber[number] = nil
+            positionByNumber[number] = nil
             registered[id] = nil
         }
         // Register what's new.
-        var number = (spotByNumber.keys.max() ?? 0) + 1
+        var number = (positionByNumber.keys.max() ?? 0) + 1
         for (id, shortcut) in wanted.sorted(by: { $0.key < $1.key }) where registered[id] == nil {
             var ref: EventHotKeyRef?
             let status = RegisterEventHotKey(shortcut.keyCode, shortcut.carbonFlags, EventHotKeyID(signature: Self.signature, id: number),
                                              GetApplicationEventTarget(), 0, &ref)
             if status == noErr, let ref {
                 refs[number] = ref
-                spotByNumber[number] = id
+                positionByNumber[number] = id
                 registered[id] = shortcut
                 number += 1
             } else if status == eventHotKeyExistsErr {
@@ -74,7 +74,7 @@ public final class HotKeys {
             guard read == noErr, pressed.signature == HotKeys.signature else { return OSStatus(eventNotHandledErr) }
             let keys = Unmanaged<HotKeys>.fromOpaque(refcon).takeUnretainedValue()
             MainActor.assumeIsolated {
-                if let id = keys.spotByNumber[pressed.id] { keys.onPress?(id) }
+                if let id = keys.positionByNumber[pressed.id] { keys.onPress?(id) }
             }
             return noErr
         }, 1, &spec, me, &handler)

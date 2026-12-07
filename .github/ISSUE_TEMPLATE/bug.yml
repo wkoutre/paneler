@@ -16,7 +16,7 @@ body:
     id: status
     attributes:
       label: perch status
-      description: The output of `perch status`, and for a misplaced window `perch snap <spot> --dry-run --json`. Replace anything private.
+      description: The output of `perch status`, and for a misplaced window `perch snap <position> --dry-run --json`. Replace anything private.
       render: text
   - type: input
     id: version

@@ -134,76 +134,76 @@ import Testing
     func window(at r: Rect) -> WindowInfo { WindowInfo(id: 1, app: "Code", frame: r) }
 
     @Test func usesTheWindowsDisplay() throws {
-        let code = config.spot("code")!
-        let onStudio = try SpotResolver.resolve(spot: code, config: config, window: window(at: Rect(x: -2000, y: 0, w: 500, h: 500)), displays: displays)
+        let code = config.position("code")!
+        let onStudio = try PositionResolver.resolve(position: code, config: config, window: window(at: Rect(x: -2000, y: 0, w: 500, h: 500)), displays: displays)
         #expect(onStudio.display == "studio")
         #expect(onStudio.target == Rect(x: -2560, y: -458, w: 1700, h: 1440))
         #expect(onStudio.targetOnDisplay == Rect(x: 0, y: 0, w: 1700, h: 1440))
 
-        let onLaptop = try SpotResolver.resolve(spot: code, config: config, window: window(at: Rect(x: 10, y: 10, w: 500, h: 500)), displays: displays)
+        let onLaptop = try PositionResolver.resolve(position: code, config: config, window: window(at: Rect(x: 10, y: 10, w: 500, h: 500)), displays: displays)
         #expect(onLaptop.display == "laptop")
         // Measured from the visible area (below the menu bar).
         #expect(onLaptop.target == Rect(x: 0, y: 38, w: 1200, h: 900))
     }
 
     @Test func anchoredToTheRightEdge() throws {
-        let p = try SpotResolver.resolve(spot: config.spot("chat")!, config: config,
+        let p = try PositionResolver.resolve(position: config.position("chat")!, config: config,
                                          window: window(at: Rect(x: -2000, y: 0, w: 500, h: 500)), displays: displays)
         #expect(p.target == Rect(x: -860, y: -458, w: 860, h: 1440))
     }
 
     @Test func resolutionSpecificFrameWins() throws {
-        var spot = config.spot("code")!
-        spot.frames.append(FrameSpec(display: "studio", size: "2560x1440", x: 5, y: 5, w: 100, h: 100))
-        spot.frames.append(FrameSpec(display: "studio", size: "3008x1692", x: 9, y: 9, w: 100, h: 100))
-        let p = try SpotResolver.resolve(spot: spot, config: config, window: window(at: Rect(x: -2000, y: 0, w: 1, h: 1)), displays: displays)
+        var position = config.position("code")!
+        position.frames.append(FrameSpec(display: "studio", size: "2560x1440", x: 5, y: 5, w: 100, h: 100))
+        position.frames.append(FrameSpec(display: "studio", size: "3008x1692", x: 9, y: 9, w: 100, h: 100))
+        let p = try PositionResolver.resolve(position: position, config: config, window: window(at: Rect(x: -2000, y: 0, w: 1, h: 1)), displays: displays)
         #expect(p.frameIndex == 2)
         // At a resolution with no specific frame, the any-resolution frame applies.
         var bigger = Fixture.studio
         bigger.frame = Rect(x: -3200, y: -818, w: 3200, h: 1800)
-        let q = try SpotResolver.resolve(spot: spot, config: config, window: window(at: Rect(x: -2000, y: 0, w: 1, h: 1)),
+        let q = try PositionResolver.resolve(position: position, config: config, window: window(at: Rect(x: -2000, y: 0, w: 1, h: 1)),
                                          displays: [Fixture.laptop, bigger])
         #expect(q.frameIndex == 0)
     }
 
     @Test func pressingAgainCycles() throws {
-        var spot = config.spot("code")!
-        spot.frames = [
+        var position = config.position("code")!
+        position.frames = [
             FrameSpec(display: "laptop", x: 0, y: 0, w: 756, h: 982),
             FrameSpec(display: "laptop", x: 756, y: 0, w: 756, h: 982),
         ]
-        let first = try SpotResolver.resolve(spot: spot, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: displays)
+        let first = try PositionResolver.resolve(position: position, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: displays)
         #expect(first.frameIndex == 0)
-        let second = try SpotResolver.resolve(spot: spot, config: config, window: window(at: first.target), displays: displays)
+        let second = try PositionResolver.resolve(position: position, config: config, window: window(at: first.target), displays: displays)
         #expect(second.frameIndex == 1)
-        let third = try SpotResolver.resolve(spot: spot, config: config, window: window(at: second.target), displays: displays)
+        let third = try PositionResolver.resolve(position: position, config: config, window: window(at: second.target), displays: displays)
         #expect(third.frameIndex == 0)
     }
 
     @Test func pinnedDisplay() throws {
-        var spot = config.spot("code")!
-        spot.display = "studio"
-        let p = try SpotResolver.resolve(spot: spot, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: displays)
+        var position = config.position("code")!
+        position.display = "studio"
+        let p = try PositionResolver.resolve(position: position, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: displays)
         #expect(p.display == "studio")
         #expect(throws: PerchError.self) {
-            try SpotResolver.resolve(spot: spot, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: [Fixture.laptop])
+            try PositionResolver.resolve(position: position, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: [Fixture.laptop])
         }
     }
 
     @Test func noFrameSaysSo() {
-        let chat = config.spot("chat")!
+        let chat = config.position("chat")!
         do {
-            _ = try SpotResolver.resolve(spot: chat, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: displays)
+            _ = try PositionResolver.resolve(position: chat, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: displays)
             Issue.record("expected an error")
         } catch let e as PerchError {
             #expect(e.code == .noFrameForDisplay)
-            #expect(e.hint?.contains("perch spots capture chat") == true)
+            #expect(e.hint?.contains("perch positions capture chat") == true)
         } catch { Issue.record("\(error)") }
     }
 
     @Test func unnamedDisplay() {
         do {
-            _ = try SpotResolver.resolve(spot: config.spot("code")!, config: config,
+            _ = try PositionResolver.resolve(position: config.position("code")!, config: config,
                                          window: window(at: Rect(x: 2000, y: 10, w: 5, h: 5)), displays: [Fixture.laptop, Fixture.twinA])
             Issue.record("expected an error")
         } catch let e as PerchError {
@@ -213,16 +213,16 @@ import Testing
     }
 
     @Test func scaleFallback() throws {
-        var spot = config.spot("chat")!
-        spot.fallback = .scale
+        var position = config.position("chat")!
+        position.fallback = .scale
         // studio 2560x1440 → laptop 1512x982, anchored top-right.
-        let p = try SpotResolver.resolve(spot: spot, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: displays)
+        let p = try PositionResolver.resolve(position: position, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: displays)
         #expect(p.scaledFrom == "studio")
         #expect(p.frameIndex == nil)
         let w = (860 * 1512 / 2560.0).rounded()
         #expect(p.target == Rect(x: 1512 - w, y: 0, w: w, h: 982))
         // Works while the source display is disconnected, from its lastSize.
-        let q = try SpotResolver.resolve(spot: spot, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: [Fixture.laptop])
+        let q = try PositionResolver.resolve(position: position, config: config, window: window(at: Rect(x: 10, y: 10, w: 5, h: 5)), displays: [Fixture.laptop])
         #expect(q.target == p.target)
     }
 }
@@ -235,7 +235,7 @@ import Testing
     @Test func warnsAboutMacOSShortcutsHoweverTheyAreWritten() {
         for text in ["cmd+shift+4", "shift+cmd+4", "command+shift+4"] {
             var c = Fixture.config()
-            c.spots[0].shortcut = text
+            c.positions[0].shortcut = text
             let warnings = Validation.check(c).filter { $0.severity == .warning }.map(\.message)
             #expect(warnings.contains { $0.contains("Screenshot") }, "\(text): \(warnings)")
         }
@@ -243,20 +243,20 @@ import Testing
 
     @Test func findsProblems() {
         var c = Fixture.config()
-        c.spots.append(Spot(id: "code", name: "Again", shortcut: "cmd+opt+ctrl+1", frames: [
+        c.positions.append(Position(id: "code", name: "Again", shortcut: "cmd+opt+ctrl+1", frames: [
             FrameSpec(display: "moon", size: "big", x: 0, y: 0, w: 0, h: 10),
         ]))
-        c.spots.append(Spot(id: "Bad Id", name: " ", shortcut: "opt+k", display: "nowhere"))
+        c.positions.append(Position(id: "Bad Id", name: " ", shortcut: "opt+k", display: "nowhere"))
         c.displays["bad key"] = DisplayEntry(match: DisplayMatch(vendor: 1))
         let messages = Validation.check(c).filter { $0.severity == .error }.map(\.description)
         let all = messages.joined(separator: "\n")
-        #expect(all.contains("Two spots have the id \"code\""))
+        #expect(all.contains("Two positions have the id \"code\""))
         #expect(all.contains("already the shortcut for code"))
         #expect(all.contains("No display is named \"moon\""))
         #expect(all.contains("\"big\" isn't a size"))
         #expect(all.contains("Width must be more than 0"))
-        #expect(all.contains("spots[Bad Id].id"))
-        #expect(all.contains("A spot needs a name"))
+        #expect(all.contains("positions[Bad Id].id"))
+        #expect(all.contains("A position needs a name"))
         #expect(all.contains("only opt and shift"))
         #expect(all.contains("No display is named \"nowhere\""))
         #expect(all.contains("displays.bad key"))
@@ -271,7 +271,7 @@ import Testing
 
     @Test func warnsAboutMacOSShortcuts() {
         var c = Fixture.config()
-        c.spots[0].shortcut = "ctrl+left"
+        c.positions[0].shortcut = "ctrl+left"
         let w = Validation.check(c).filter { $0.severity == .warning }
         #expect(w.contains { $0.message.contains("Mission Control") })
     }
@@ -280,7 +280,7 @@ import Testing
         #expect(Validation.slug(from: "Code editor") == "code-editor")
         #expect(Validation.slug(from: "  Zoom / Meet!! ") == "zoom-meet")
         #expect(Validation.slug(from: "Café") == "cafe")
-        #expect(Validation.slug(from: "!!!") == "spot")
+        #expect(Validation.slug(from: "!!!") == "position")
         #expect(Validation.isSlug("studio-2"))
         #expect(!Validation.isSlug("-x"))
         #expect(!Validation.isSlug("Studio"))
@@ -288,6 +288,19 @@ import Testing
 }
 
 @Suite struct StoreTests {
+    @Test func readsPerch01FilesThatCalledPositionsSpots() throws {
+        let home = tempHome()
+        let store = ConfigStore(folder: home)
+        let old = #"{"version":1,"displays":{},"spots":[{"id":"left","name":"Left","frames":[]}]}"#
+        try Data(old.utf8).write(to: store.file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: store.file.path)
+        let loaded = try store.load()
+        #expect(loaded.positions.map(\.id) == ["left"])
+        try store.save(loaded)
+        let text = try String(contentsOf: store.file, encoding: .utf8)
+        #expect(text.contains("\"positions\"") && !text.contains("\"spots\""))
+    }
+
     @Test func roundTripsAtomicallyAndPrivately() throws {
         let home = tempHome()
         let store = ConfigStore(folder: home)
@@ -316,24 +329,24 @@ import Testing
     @Test func refusesToSaveInvalidConfig() throws {
         let store = ConfigStore(folder: tempHome())
         var c = Fixture.config()
-        c.spots[0].frames[0].w = -1
+        c.positions[0].frames[0].w = -1
         #expect(throws: PerchError.self) { try store.save(c) }
         #expect(!FileManager.default.fileExists(atPath: store.file.path))
     }
 
     @Test func explainsBadJSON() throws {
         do {
-            _ = try ConfigStore.decode(Data(#"{"spots": [{"name": "x"}]}"#.utf8))
+            _ = try ConfigStore.decode(Data(#"{"positions": [{"name": "x"}]}"#.utf8))
             Issue.record("expected an error")
         } catch let e as PerchError {
             #expect(e.code == .badConfig)
             #expect(e.message.contains("\"id\""))
         }
         // Missing optional parts are fine.
-        #expect(try ConfigStore.decode(Data(#"{"spots": [{"id": "x"}]}"#.utf8)).spots[0].name == "x")
+        #expect(try ConfigStore.decode(Data(#"{"positions": [{"id": "x"}]}"#.utf8)).positions[0].name == "x")
     }
 
-    @Test func spotsConflictCopies() {
+    @Test func positionsConflictCopies() {
         for yes in ["perch (1).json", "perch 2.json", "perch (Nick's conflicted copy 2026-12-06).json", "perch-2.json", "perch_conflict.json"] {
             #expect(ConfigStore.isConflictCopy(yes), "\(yes)")
         }
@@ -377,11 +390,11 @@ import Testing
         var config = Fixture.config()
         config.displays["studio"]?.title = "Studio"
         config.displays["studio"]?.lastSize = "2560x1440"
-        config.spots[0].display = "studio"
-        config.spots[0].fallback = .scale
-        config.spots[0].frames[0].size = "2560x1440"
-        config.spots[0].frames[0].area = .visible
-        config.spots[0].frames[0].anchor = .center
+        config.positions[0].display = "studio"
+        config.positions[0].fallback = .scale
+        config.positions[0].frames[0].size = "2560x1440"
+        config.positions[0].frames[0].area = .visible
+        config.positions[0].frames[0].anchor = .center
         let written = try JSONSerialization.jsonObject(with: Files.encoder.encode(config)) as! [String: Any]
 
         #expect(Set(written.keys).isSubset(of: properties(schema)))
@@ -391,9 +404,9 @@ import Testing
             let match = properties((defs["display"] as! [String: Any])["properties"].flatMap { ($0 as! [String: Any])["match"] })
             #expect(Set((d["match"] as! [String: Any]).keys).isSubset(of: match))
         }
-        for spot in written["spots"] as! [[String: Any]] {
-            #expect(Set(spot.keys).isSubset(of: properties(defs["spot"])))
-            for frame in spot["frames"] as! [[String: Any]] {
+        for position in written["positions"] as! [[String: Any]] {
+            #expect(Set(position.keys).isSubset(of: properties(defs["position"])))
+            for frame in position["frames"] as! [[String: Any]] {
                 #expect(Set(frame.keys).isSubset(of: properties(defs["frame"])))
             }
         }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The whole of perch.json: the one file that holds your displays and spots.
+/// The whole of perch.json: the one file that holds your displays and positions.
 /// It syncs as is, so nothing in it may describe only one Mac.
 public struct PerchConfig: Codable, Equatable, Sendable {
     public static let currentVersion = 1
@@ -9,19 +9,19 @@ public struct PerchConfig: Codable, Equatable, Sendable {
     public var version: Int
     /// Your names for displays, keyed by a short key ("studio", "laptop").
     public var displays: [String: DisplayEntry]
-    public var spots: [Spot]
+    public var positions: [Position]
 
-    public init(displays: [String: DisplayEntry] = [:], spots: [Spot] = []) {
+    public init(displays: [String: DisplayEntry] = [:], positions: [Position] = []) {
         self.schema = PerchConfig.schemaURL
         self.version = PerchConfig.currentVersion
         self.displays = displays
-        self.spots = spots
+        self.positions = positions
     }
 
     public static let schemaURL = "https://raw.githubusercontent.com/wkoutre/perch/main/schema/perch.schema.json"
 
     enum CodingKeys: String, CodingKey {
-        case schema = "$schema", version, displays, spots
+        case schema = "$schema", version, displays, positions
     }
 
     public init(from decoder: Decoder) throws {
@@ -29,18 +29,23 @@ public struct PerchConfig: Codable, Equatable, Sendable {
         schema = try c.decodeIfPresent(String.self, forKey: .schema)
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? PerchConfig.currentVersion
         displays = try c.decodeIfPresent([String: DisplayEntry].self, forKey: .displays) ?? [:]
-        spots = try c.decodeIfPresent([Spot].self, forKey: .spots) ?? []
+        // Perch 0.1 called positions "spots"; the next write saves them as "positions".
+        let legacy = try decoder.container(keyedBy: Legacy.self)
+        positions = try c.decodeIfPresent([Position].self, forKey: .positions)
+            ?? legacy.decodeIfPresent([Position].self, forKey: .spots) ?? []
     }
 
-    public func spot(_ id: String) -> Spot? { spots.first { $0.id == id } }
-    public func spotIndex(_ id: String) -> Int? { spots.firstIndex { $0.id == id } }
+    private enum Legacy: String, CodingKey { case spots }
+
+    public func position(_ id: String) -> Position? { positions.first { $0.id == id } }
+    public func positionIndex(_ id: String) -> Int? { positions.firstIndex { $0.id == id } }
 }
 
 /// How Perch recognizes one display, and what you call it.
 public struct DisplayEntry: Codable, Equatable, Sendable {
     public var title: String?
     public var match: DisplayMatch
-    /// The display's resolution when last seen, so a spot can scale from it
+    /// The display's resolution when last seen, so a position can scale from it
     /// while the display isn't connected.
     public var lastSize: String?
 
@@ -80,14 +85,14 @@ public struct DisplayMatch: Codable, Equatable, Sendable {
 }
 
 /// A named place for a window, with a frame per display.
-public struct Spot: Codable, Equatable, Sendable {
+public struct Position: Codable, Equatable, Sendable {
     public var id: String
     public var name: String
     /// e.g. "ctrl+opt+cmd+1". See Shortcut.
     public var shortcut: String?
     /// Always snap onto this display (a key in `displays`), wherever the window is.
     public var display: String?
-    /// What to do on a display with no frame for this spot.
+    /// What to do on a display with no frame for this position.
     public var fallback: Fallback?
     public var frames: [FrameSpec]
 
@@ -139,7 +144,7 @@ public enum Anchor: String, Codable, Sendable, CaseIterable {
     case center
 }
 
-/// One frame of a spot: where the window goes on one display.
+/// One frame of a position: where the window goes on one display.
 public struct FrameSpec: Codable, Equatable, Sendable {
     /// A key in `displays`.
     public var display: String
