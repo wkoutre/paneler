@@ -16,6 +16,13 @@ public protocol AgentHost: Sendable {
     /// is the caller's PATH (the CLI sends its own), to say whether that
     /// folder is on it; the app's own PATH says nothing about your shell's.
     func installCommand(shellPath: String?) throws -> InstalledCommand
+    /// Where ~/.local/bin/perch points, for `doctor`; nil when this copy of
+    /// Perch has no command to link (a development build, or no app).
+    func commandLink(shellPath: String?) -> CommandLink?
+}
+
+extension AgentHost {
+    public func commandLink(shellPath: String?) -> CommandLink? { nil }
 }
 
 public struct InstalledCommand: Encodable, Sendable {
@@ -104,7 +111,7 @@ public final class Agent: @unchecked Sendable {
     private let storeLock = NSLock()
 
     public static let commands: [String] = [
-        "status", "displays.list", "displays.name", "displays.forget",
+        "status", "doctor", "displays.list", "displays.name", "displays.forget",
         "windows.list", "windows.focused",
         "spots.list", "spots.show", "spots.add", "spots.rename", "spots.remove", "spots.set",
         "spots.shortcut.set", "spots.shortcut.clear", "spots.frame.set", "spots.frame.remove", "spots.capture",
@@ -129,6 +136,7 @@ public final class Agent: @unchecked Sendable {
     public func run(_ command: String, _ input: Input) throws -> any Encodable {
         switch command {
         case "status": return try status()
+        case "doctor": return try doctor(input)
         case "displays.list": return try displaysList()
         case "displays.name": return try displaysName(input)
         case "displays.forget": return try displaysForget(input)
