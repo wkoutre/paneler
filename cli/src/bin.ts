@@ -309,6 +309,9 @@ const login = Cli.create('login', { description: 'Whether Perch opens when you l
 /** BetterTouchTool's triggers: from a file, else straight from BetterTouchTool
  *  (`get_triggers` over AppleScript; macOS asks once to let this terminal
  *  control BetterTouchTool). */
+/** How long to wait for BetterTouchTool, including macOS's permission prompt. */
+export const BTT_TIMEOUT_MS = 60_000
+
 export function bttTriggers(file: string | undefined, run = spawnSync): string {
   if (file) {
     const path = file.replace(/^~(?=$|\/)/, homedir())
@@ -327,12 +330,30 @@ export function bttTriggers(file: string | undefined, run = spawnSync): string {
       throw new Errors.IncurError({ code: 'BAD_INPUT', message: `Couldn't read ${file}: ${(e as Error).message}` })
     }
   }
-  const r = run('osascript', ['-e', 'tell application "BetterTouchTool" to get_triggers'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  // macOS asks once whether this terminal may control BetterTouchTool, and
+  // osascript waits on that prompt. Give a person time to answer it, but
+  // never hang an agent that can't.
+  const r = run('osascript', ['-e', 'tell application "BetterTouchTool" to get_triggers'], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: BTT_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+  })
+  const allow =
+    'Allow it in System Settings › Privacy & Security › Automation (BetterTouchTool under your terminal), ' +
+    'or export a preset (BetterTouchTool › Presets › Export) and pass its file.'
+  if (r.error && (r.error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
+    throw new Errors.IncurError({
+      code: 'BTT_UNAVAILABLE',
+      message: `BetterTouchTool didn't answer within ${BTT_TIMEOUT_MS / 1000} seconds. macOS may be asking whether this terminal can control it.`,
+      hint: allow,
+    })
+  }
   if (r.status !== 0 || !String(r.stdout ?? '').trim()) {
     throw new Errors.IncurError({
       code: 'BTT_UNAVAILABLE',
       message: `Couldn't read BetterTouchTool's triggers: ${String(r.stderr ?? '').trim() || 'it gave nothing back'}.`,
-      hint: 'Open BetterTouchTool and allow this terminal to control it, or export a preset (BetterTouchTool › Presets › Export) and pass its file.',
+      hint: `Open BetterTouchTool. ${allow}`,
     })
   }
   return String(r.stdout)

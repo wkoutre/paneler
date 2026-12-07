@@ -104,6 +104,19 @@ describe('perch CLI', () => {
     expect(() => bttTriggers(undefined, fake(false))).toThrow(/BetterTouchTool/)
   })
 
+  test('import btt gives up instead of hanging on a permission prompt nobody answers', async () => {
+    const { bttTriggers, BTT_TIMEOUT_MS } = await import('../src/bin')
+    let options: any
+    const waiting = ((_cmd: string, _args: string[], o: any) => {
+      options = o
+      const error = Object.assign(new Error('spawnSync osascript ETIMEDOUT'), { code: 'ETIMEDOUT' })
+      return { status: null, signal: 'SIGKILL', stdout: '', stderr: '', error }
+    }) as any
+    expect(() => bttTriggers(undefined, waiting)).toThrow(/didn't answer within 60 seconds/)
+    expect(options.timeout).toBe(BTT_TIMEOUT_MS)
+    expect(options.killSignal).toBe('SIGKILL')
+  })
+
   test('an error from the app keeps its code and hint, and exits non-zero', async () => {
     const r = await run(['spots', 'show', 'nope'])
     expect(r.code).not.toBe(0)

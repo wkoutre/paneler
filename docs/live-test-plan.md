@@ -13,11 +13,14 @@ never touches real Perch settings: every step uses a fresh `PERCH_HOME`
    home=$(mktemp -d); chmod 700 "$home"
    PERCH_HOME="$home" dist/Perch.app/Contents/MacOS/Perch & app=$!
    sleep 3
-   PERCH_HOME="$home" PERCH_NO_LAUNCH=1 dist/Perch.app/Contents/Helpers/perch import btt --dry-run --json
+   time PERCH_HOME="$home" PERCH_NO_LAUNCH=1 dist/Perch.app/Contents/Helpers/perch import btt --dry-run --json
    kill $app; rm -rf "$home"
    ```
    Record how many spots it would import and every skipped item with its
    reason. A macOS prompt asking whether the terminal may control
-   BetterTouchTool is expected the first time; if nobody can answer it, note
-   that and move on. If BetterTouchTool isn't installed, say so.
+   BetterTouchTool is expected the first time; leave it unanswered. With the
+   prompt open the command must give up on its own after about 60 seconds
+   with BTT_UNAVAILABLE and a hint naming Privacy & Security › Automation,
+   and no `osascript` may be left running afterwards (`pgrep -x osascript`).
+   If BetterTouchTool isn't installed, say so.
 4. Report pass or fail per step, with the output of anything that failed.
