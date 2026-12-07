@@ -4,6 +4,8 @@ import SwiftUI
 
 /// First run, and General › Show the Welcome Again: what Perch is, the one
 /// permission, ready-made positions, your own position, and your AI agent.
+/// Laid out like betterlink's tour: a heading with Skip, one centred step
+/// (tile, title, what it is for, the card to act in), then dots and buttons.
 struct WelcomeView: View {
     @ObservedObject var model: Model
     let actions: AppActions
@@ -15,79 +17,153 @@ struct WelcomeView: View {
     @State private var commandMessage: String?
 
     static let steps = ["Welcome", "Permission", "Ready-made", "Your own", "Your agent"]
+    static let size = CGSize(width: 640, height: 580)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.space4) {
-            HStack(spacing: DS.space2) {
-                ForEach(Array(WelcomeView.steps.enumerated()), id: \.offset) { i, title in
-                    Text(title)
-                        .font(DS.caption.weight(i == step ? .semibold : .regular))
-                        .foregroundStyle(i == step ? DS.accent : DS.muted)
-                    if i < WelcomeView.steps.count - 1 { Text("·").foregroundStyle(DS.muted) }
-                }
+        VStack(spacing: 0) {
+            header
+            ViewThatFits(in: .vertical) {
+                page
+                ScrollView { page }
             }
-            Group {
-                switch step {
-                case 0: intro
-                case 1: permission
-                case 2: readyMade
-                case 3: yourOwn
-                default: agent
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .id(step)
+            .transition(.opacity)
+            footer
+        }
+        .frame(width: WelcomeView.size.width, height: WelcomeView.size.height)
+        .background(DS.Palette.canvas)
+        .dsDefaults()
+        .onAppear { step = initialStep }
+    }
+
+    private var header: some View {
+        ZStack {
+            Text("Welcome to Perch")
+                .font(DS.TextStyle.headline)
+                .foregroundStyle(DS.Palette.textTertiary)
+                .accessibilityAddTraits(.isHeader)
             HStack {
-                if step > 0 { Button("Back") { step -= 1 } }
                 Spacer()
                 if step < WelcomeView.steps.count - 1 {
-                    Button(step == 0 ? "Get Started" : "Next") { step += 1 }
-                        .buttonStyle(.perchPrimary)
+                    Button("Skip") { close() }
+                        .buttonStyle(.dsGhost)
+                        .keyboardShortcut(.cancelAction)
+                        .help("Show the welcome again any time from General.")
+                }
+            }
+            .padding(.horizontal, DS.Space.space4)
+        }
+        .frame(height: 52)
+    }
+
+    private var footer: some View {
+        ZStack {
+            HStack(spacing: 6) {
+                ForEach(0..<WelcomeView.steps.count, id: \.self) { i in
+                    Capsule()
+                        .fill(i == step ? DS.Palette.accent : DS.Palette.border)
+                        .frame(width: i == step ? 16 : 6, height: 6)
+                }
+            }
+            .animation(DS.Motion.fast, value: step)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Step \(step + 1) of \(WelcomeView.steps.count): \(WelcomeView.steps[step])")
+            HStack {
+                if step > 0 {
+                    Button("Back") { go(step - 1) }.buttonStyle(.dsSecondaryLarge)
+                }
+                Spacer()
+                if step < WelcomeView.steps.count - 1 {
+                    Button(step == 0 ? "Get Started" : "Continue") { go(step + 1) }
+                        .buttonStyle(.dsPrimaryLarge)
                         .keyboardShortcut(.defaultAction)
                 } else {
                     Button("Done") { close() }
-                        .buttonStyle(.perchPrimary)
+                        .buttonStyle(.dsPrimaryLarge)
                         .keyboardShortcut(.defaultAction)
                 }
             }
         }
-        .padding(DS.space6)
-        .frame(width: 600, height: 520)
-        .background(DS.ground)
-        .onAppear { step = initialStep }
+        .padding(.horizontal, DS.Space.space8)
+        .frame(height: 72)
+    }
+
+    private func go(_ to: Int) {
+        withAnimation(DS.Motion.fast) { step = to }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch step {
+        case 0: intro
+        case 1: permission
+        case 2: readyMade
+        case 3: yourOwn
+        default: agent
+        }
+    }
+
+    /// Tile (or the app icon), title, what the step is for, then its card.
+    private func stepPage<Control: View>(symbol: String?, tile: Color, title: String, text: String,
+                                         @ViewBuilder control: () -> Control) -> some View {
+        VStack(spacing: DS.Space.space3) {
+            if let symbol {
+                NavTile(symbol: symbol, color: tile, size: 44).padding(.bottom, DS.Space.space1)
+            } else {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64).accessibilityHidden(true)
+            }
+            Text(title)
+                .font(DS.TextStyle.title1).tracking(DS.TextStyle.title1Tracking)
+                .foregroundStyle(DS.Palette.text)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(text)
+                .font(DS.TextStyle.body)
+                .foregroundStyle(DS.Palette.textSecondary)
+                .lineSpacing(4)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 480)
+            control()
+                .padding(.top, DS.Space.space2)
+        }
+        .padding(.horizontal, DS.Space.space8)
+        .padding(.vertical, DS.Space.space2)
+        .frame(maxWidth: .infinity)
     }
 
     var intro: some View {
-        VStack(alignment: .leading, spacing: DS.space4) {
-            Text("Windows exactly where you want them").font(.system(size: 26, weight: .bold)).foregroundStyle(DS.ink)
-            Text("Perch moves the window you're using to a place you chose, with a keyboard shortcut.")
-                .font(DS.body).foregroundStyle(DS.muted)
-            HStack(alignment: .top, spacing: DS.space4) {
-                idea("Positions", "A place for a window, like the left half or your browser's corner, with a shortcut.",
+        stepPage(symbol: nil, tile: .clear, title: "Windows exactly where you want them",
+                 text: "Perch moves the window you're using to a place you chose, with a keyboard shortcut.") {
+            HStack(alignment: .top, spacing: DS.Space.space3) {
+                idea("Positions", "A place for a window, like the left half, with a shortcut.",
                      [Rect(x: 0, y: 0, w: 80, h: 100)])
-                idea("Per display", "Each position knows where to go on each of your displays, at any resolution.",
+                idea("Per display", "Each position knows where to go on each display, at any resolution.",
                      [Rect(x: 100, y: 0, w: 60, h: 100)])
-                idea("Press again", "A position can hold more than one place. Press its shortcut again to move to the next.",
+                idea("Press again", "Press a shortcut again to move to its next place.",
                      [Rect(x: 0, y: 0, w: 107, h: 100), Rect(x: 0, y: 0, w: 53, h: 100)])
             }
         }
     }
 
     func idea(_ title: String, _ text: String, _ frames: [Rect]) -> some View {
-        Card {
-            FrameMap(display: Rect(x: 0, y: 0, w: 160, h: 100), frames: frames, width: 140)
-            Text(title).font(DS.headline)
-            Text(text).font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: DS.Space.space2) {
+            FrameMap(display: Rect(x: 0, y: 0, w: 160, h: 100), frames: frames, width: 146)
+            Text(title).font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
+            Text(text).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
         }
+        .padding(DS.Space.space3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .panelCard()
     }
 
     var permission: some View {
-        VStack(alignment: .leading, spacing: DS.space4) {
-            Text("Allow Perch to move windows").font(DS.paneTitle).foregroundStyle(DS.ink)
-            Text("macOS asks once. Perch uses this permission to see and move other apps' windows, and asks for nothing else: no screen recording, no keystrokes, no network.")
-                .font(DS.body).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
+        stepPage(symbol: "lock.open.fill", tile: DS.Palette.tileRose, title: "Allow Perch to move windows",
+                 text: "macOS asks once. Perch uses this permission to see and move other apps' windows, and asks for nothing else: no screen recording, no keystrokes, no network.") {
             Card {
                 HStack {
-                    Text("Move windows").font(DS.headline)
+                    Text("Move windows").font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text)
                     Spacer()
                     if model.accessibility {
                         StatusBadge(.ok, "Allowed")
@@ -97,51 +173,58 @@ struct WelcomeView: View {
                 }
                 if !model.accessibility {
                     Text("In System Settings › Privacy & Security › Accessibility, turn on Perch. This page updates by itself.")
-                        .font(DS.callout).foregroundStyle(DS.muted)
+                        .font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
                     Button("Open Accessibility Settings") {
                         model.promptForAccessibility()
                         model.openAccessibilitySettings()
                     }
-                    .buttonStyle(.perchPrimary)
+                    .buttonStyle(.dsPrimary)
                 }
             }
+            .frame(maxWidth: 440)
         }
     }
 
     var readyMade: some View {
-        VStack(alignment: .leading, spacing: DS.space3) {
-            Text("Start with ready-made positions").font(DS.paneTitle).foregroundStyle(DS.ink)
-            Text("They work on every display. Change or remove any of them later.").font(DS.body).foregroundStyle(DS.muted)
-            ForEach(Presets.all, id: \.id) { set in
-                let have = hasAll(set)
-                Toggle(isOn: Binding(get: { have || chosen.contains(set.id) },
-                                     set: { if $0 { chosen.insert(set.id) } else { chosen.remove(set.id) } })) {
-                    HStack(spacing: DS.space3) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(set.name).font(DS.headline).foregroundStyle(DS.ink)
-                            Text(set.summary).font(DS.caption).foregroundStyle(DS.muted)
-                        }
-                        Spacer()
-                        if have { StatusBadge(.ok, "Added") }
-                        KeyCaps(shortcut: set.positions.first?.shortcut)
-                    }
-                }
-                .disabled(have)
-            }
-            HStack {
-                Button("Add These") {
-                    model.run("positions.presets.add", ["sets": .array(toAdd.map { .string($0) })], showsErrors: false) { result in
-                        switch result {
-                        case .success(let any):
-                            let n = ((any as? [String: Any])?["added"] as? [Any])?.count ?? 0
-                            added = n == 0 ? "You already have these." : "Added \(n) position\(n == 1 ? "" : "s"). Try one now: click any window and press its shortcut."
-                        case .failure(let f): added = f.text
+        stepPage(symbol: "rectangle.split.2x1.fill", tile: DS.Palette.tileSky, title: "Start with ready-made positions",
+                 text: "They work on every display. Change or remove any of them later.") {
+            VStack(alignment: .leading, spacing: DS.Space.space3) {
+                DSSection {
+                    ForEach(Presets.all, id: \.id) { set in
+                        let have = hasAll(set)
+                        HStack(spacing: DS.Space.space3) {
+                            Toggle(isOn: Binding(get: { have || chosen.contains(set.id) },
+                                                 set: { if $0 { chosen.insert(set.id) } else { chosen.remove(set.id) } })) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(set.name).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text)
+                                    Text(set.summary).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
+                                }
+                            }
+                            .toggleStyle(.dsCheckbox)
+                            .disabled(have)
+                            Spacer()
+                            if have { StatusBadge(.ok, "Added") }
+                            KeyCaps(shortcut: set.positions.first?.shortcut)
                         }
                     }
                 }
-                .disabled(toAdd.isEmpty)
-                if let added { Text(added).font(DS.callout).foregroundStyle(DS.ink) }
+                HStack(spacing: DS.Space.space3) {
+                    Button("Add These") {
+                        model.run("positions.presets.add", ["sets": .array(toAdd.map { .string($0) })], showsErrors: false) { result in
+                            switch result {
+                            case .success(let any):
+                                let n = ((any as? [String: Any])?["added"] as? [Any])?.count ?? 0
+                                added = n == 0 ? "You already have these." : "Added \(n) position\(n == 1 ? "" : "s"). Try one now: click any window and press its shortcut."
+                            case .failure(let f): added = f.guiText
+                            }
+                        }
+                    }
+                    .buttonStyle(.dsPrimary)
+                    .disabled(toAdd.isEmpty)
+                    if let added { Note(text: added) }
+                }
             }
+            .frame(maxWidth: 480)
         }
     }
 
@@ -153,43 +236,36 @@ struct WelcomeView: View {
     var toAdd: [String] { Presets.all.filter { chosen.contains($0.id) && !hasAll($0) }.map(\.id) }
 
     var yourOwn: some View {
-        VStack(alignment: .leading, spacing: DS.space4) {
-            Text("Save a window's place as your own position").font(DS.paneTitle).foregroundStyle(DS.ink)
-            Text("Put a window exactly where you like it, for example your browser on the left two thirds of your big display. Perch saves that exact place, and puts any window there with your shortcut.")
-                .font(DS.body).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
-            Card {
-                Text("A small panel shows which window it will save, live, as you click around. Nothing is saved until you press Save.")
-                    .font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
-                Button("New Position…", action: actions.newPosition).buttonStyle(.perchPrimary)
+        stepPage(symbol: "macwindow.badge.plus", tile: DS.Palette.tileTeal, title: "Save a window's place as your own",
+                 text: "Put a window exactly where you like it, for example your browser on the left two thirds of your big display. Perch saves that exact place, and puts any window there with your shortcut.") {
+            VStack(alignment: .leading, spacing: DS.Space.space3) {
+                Card {
+                    Text("A small panel shows which window it will save, live, as you click around. Nothing is saved until you press Save.")
+                        .font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    Button("New Position…", action: actions.newPosition).buttonStyle(.dsPrimary)
+                }
+                Card {
+                    Text("Bring back a whole desk").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
+                    Text("A layout remembers where all your apps go and puts every window back with one shortcut. Save one in Settings › Layouts.")
+                        .font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
-            Text("Later: New Position in Settings › Positions, or New Position From a Window in the menu bar.").font(DS.callout).foregroundStyle(DS.muted)
-            Card {
-                Text("Bring back a whole desk").font(DS.headline).foregroundStyle(DS.ink)
-                Text("A layout remembers where all your apps go, like your browser on the left and Messages on the right, and puts every window back with one shortcut. Save one in Settings › Layouts.")
-                    .font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
-            }
+            .frame(maxWidth: 480)
         }
     }
 
     var agent: some View {
-        VStack(alignment: .leading, spacing: DS.space4) {
-            Text("Or let your AI agent set it up").font(DS.paneTitle).foregroundStyle(DS.ink)
-            Text("Everything in Perch is also a `perch` command, so Claude Code, Codex or any agent can arrange your positions for you.")
-                .font(DS.body).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
+        stepPage(symbol: "terminal.fill", tile: DS.Palette.tileViolet, title: "Or let your AI agent set it up",
+                 text: "Everything in Perch is also a `perch` command, so Claude Code, Codex or any agent can arrange your positions for you.") {
             Card {
-                Text("1. Install the command").font(DS.headline)
+                Text("1. Install the command").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
                 Button("Install the perch Command") { model.installCommand { commandMessage = $0 } }
-                if let commandMessage { Text(commandMessage).font(DS.callout).textSelection(.enabled) }
-                Text("2. Give your agent this").font(DS.headline)
-                Text(GeneralPane.agentPrompt).font(DS.body).textSelection(.enabled)
-                    .padding(DS.space3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: DS.radiusMd).fill(DS.cardRaised))
-                Button("Copy Prompt") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(GeneralPane.agentPrompt, forType: .string)
-                }
+                if let commandMessage { Note(text: commandMessage) }
+                Text("2. Give your agent this").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
+                Quote(text: GeneralPane.agentPrompt)
+                Button("Copy Prompt") { copyToPasteboard(GeneralPane.agentPrompt) }.buttonStyle(.dsPrimary)
             }
+            .frame(maxWidth: 480)
         }
     }
 }

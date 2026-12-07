@@ -2,67 +2,149 @@ import AppKit
 import PerchCore
 import SwiftUI
 
-/// The one window: a sidebar of pages, each a title, one line, then cards.
-/// Every change is an agent command, the same one the CLI runs.
+/// The one window: a column of pages, like System Settings, and the open
+/// page. Every change is an agent command, the same one the CLI runs.
 struct SettingsView: View {
     @ObservedObject var model: Model
     let actions: AppActions
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(model: model)
-            Divider().overlay(DS.hairline)
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.space4) {
-                    Banners(model: model)
-                    switch model.page {
-                    case .positions: PositionsPane(model: model, actions: actions)
-                    case .layouts: LayoutsPane(model: model)
-                    case .displays: DisplaysPane(model: model)
-                    case .health: HealthPane(model: model, actions: actions)
-                    case .general: GeneralPane(model: model, actions: actions)
-                    }
+            NavColumn(model: model)
+                .frame(width: DS.Size.sizeSidebar)
+                .background(DS.Palette.sidebar)
+            Rectangle().fill(DS.Palette.borderSubtle).frame(width: 1)
+            PageForm {
+                Banners(model: model)
+                switch model.page {
+                case .positions: PositionsPane(model: model, actions: actions)
+                case .layouts: LayoutsPane(model: model)
+                case .displays: DisplaysPane(model: model)
+                case .health: HealthPane(model: model, actions: actions)
+                case .general: GeneralPane(model: model, actions: actions)
                 }
-                .padding(DS.space6)
-                .frame(maxWidth: 760, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(DS.ground)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: 720, minHeight: 520)
+        .ignoresSafeArea()
+        .dsDefaults()
+        .frame(minWidth: 780, minHeight: 540)
         .onAppear { model.checkHealth() }
     }
 }
 
-/// The pages, as SidebarItems: symbol in accent, the selected one on accent-tint.
-struct Sidebar: View {
+extension View {
+    /// What every Perch window starts from: the design system's controls and
+    /// body text for anything without a style of its own.
+    func dsDefaults() -> some View {
+        buttonStyle(.dsSecondary)
+            .toggleStyle(.ds)
+            .tint(DS.Palette.accent)
+            .font(DS.TextStyle.body)
+            .foregroundStyle(DS.Palette.text)
+    }
+}
+
+extension Page {
+    /// The tile colour behind the page's symbol, System Settings style.
+    var tile: Color {
+        switch self {
+        case .positions: DS.Palette.tileSky
+        case .layouts: DS.Palette.tileTeal
+        case .displays: DS.Palette.tileViolet
+        case .health: DS.Palette.tileRose
+        case .general: DS.Palette.tileNeutral
+        }
+    }
+}
+
+/// The navigation column: the app and whether it is ready, then the pages as
+/// size-row rows with tiles.
+struct NavColumn: View {
     @ObservedObject var model: Model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(Page.allCases) { page in
-                Button { model.page = page } label: {
-                    HStack(spacing: DS.space2) {
-                        Image(systemName: page.symbol).foregroundStyle(DS.accent).frame(width: 18)
-                        Text(page.title).font(DS.body).foregroundStyle(DS.ink)
-                        Spacer()
-                        if page == .health, let health = model.health, health.worst != .ok {
-                            StatusBadge(health.worst, "\(health.needsFixing)")
-                        }
-                    }
-                    .padding(.horizontal, DS.space2)
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
-                    .background(RoundedRectangle(cornerRadius: DS.radiusMd).fill(model.page == page ? DS.accentTint : Color.clear))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(model.page == page ? .isSelected : [])
+        VStack(alignment: .leading, spacing: DS.Space.space4) {
+            NavHeader(model: model)
+            VStack(alignment: .leading, spacing: DS.Space.space1) {
+                ForEach([Page.positions, .layouts, .displays]) { NavRow(model: model, page: $0) }
             }
-            Spacer()
+            VStack(alignment: .leading, spacing: DS.Space.space1) {
+                ForEach([Page.health, .general]) { NavRow(model: model, page: $0) }
+            }
+            Spacer(minLength: 0)
         }
-        .padding(DS.space3)
-        .frame(width: 200)
-        .background(DS.card)
+        .padding(.horizontal, DS.Space.space3)
+        // Clear the window's traffic lights.
+        .padding(.top, 44)
+        .padding(.bottom, DS.Space.space4)
+    }
+}
+
+private struct NavRow: View {
+    @ObservedObject var model: Model
+    let page: Page
+    @State private var hovering = false
+
+    var body: some View {
+        let selected = model.page == page
+        Button { model.page = page } label: {
+            HStack(spacing: DS.Space.space2) {
+                NavTile(symbol: page.symbol, color: page.tile)
+                Text(page.title)
+                    .font(selected ? DS.TextStyle.bodyStrong : DS.TextStyle.body)
+                    .foregroundStyle(DS.Palette.text)
+                Spacer(minLength: 0)
+                if page == .health, let health = model.health, health.worst != .ok {
+                    Text("\(health.needsFixing)")
+                        .font(DS.TextStyle.caption.weight(.semibold))
+                        .foregroundStyle(health.worst.color)
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(Capsule().fill(health.worst.tint))
+                        .accessibilityLabel("\(health.needsFixing) to fix")
+                }
+            }
+            .padding(.horizontal, DS.Space.space2)
+            .frame(height: DS.Size.sizeRow)
+            .background(RoundedRectangle(cornerRadius: DS.Radius.radiusSm + 1, style: .continuous)
+                .fill(selected ? DS.Palette.selected : hovering ? DS.Palette.hover : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(DS.Motion.fast, value: hovering)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}
+
+/// App icon, name, and whether Perch can move windows.
+private struct NavHeader: View {
+    @ObservedObject var model: Model
+
+    var body: some View {
+        let state = headerState
+        HStack(spacing: DS.Space.space3) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 36, height: 36)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Perch").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
+                HStack(spacing: DS.Space.space1) {
+                    Circle().fill(state.0.color).frame(width: 6, height: 6)
+                    Text(state.1)
+                }
+                .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary).lineLimit(1)
+                .accessibilityElement(children: .combine)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, DS.Space.space2)
+    }
+
+    var headerState: (Status, String) {
+        if !model.accessibility { return (.fail, "Can't move windows yet") }
+        if model.configError != nil { return (.fail, "perch.json has a problem") }
+        let n = model.config.positions.count
+        return (.ok, n == 0 ? "Ready" : "\(n) position\(n == 1 ? "" : "s")")
     }
 }
 
@@ -78,24 +160,27 @@ struct Banners: View {
     @ObservedObject var model: Model
 
     var body: some View {
-        VStack(spacing: DS.space2) {
-            if !model.accessibility {
-                Banner(status: .fail, text: "Perch needs permission to move windows. Nothing snaps until it's allowed.",
-                       button: "Open Accessibility Settings") {
-                    model.promptForAccessibility()
-                    model.openAccessibilitySettings()
+        let any = !model.accessibility || model.configError != nil || !model.conflicts.isEmpty
+        if any {
+            VStack(spacing: DS.Space.space2) {
+                if !model.accessibility {
+                    Banner(status: .fail, text: "Perch needs permission to move windows. Nothing snaps until it's allowed.",
+                           button: "Open Accessibility Settings") {
+                        model.promptForAccessibility()
+                        model.openAccessibilitySettings()
+                    }
                 }
-            }
-            if let e = model.configError {
-                Banner(status: .fail, text: "perch.json has a problem, so Perch is using the last version that worked: \(e)", button: "Show File") {
-                    NSWorkspace.shared.activateFileViewerSelecting([model.settingsFolder.appendingPathComponent("perch.json")])
+                if let e = model.configError {
+                    Banner(status: .fail, text: "perch.json has a problem, so Perch is using the last version that worked: \(e)", button: "Show File") {
+                        NSWorkspace.shared.activateFileViewerSelecting([model.settingsFolder.appendingPathComponent("perch.json")])
+                    }
                 }
-            }
-            if !model.conflicts.isEmpty {
-                Banner(status: .warn,
-                       text: "Your sync service left a conflicting copy: \(model.conflicts.joined(separator: ", ")). Open both, keep what you want in perch.json, and delete the copy.",
-                       button: "Show Files") {
-                    NSWorkspace.shared.activateFileViewerSelecting(model.conflicts.map { model.settingsFolder.appendingPathComponent($0) })
+                if !model.conflicts.isEmpty {
+                    Banner(status: .warn,
+                           text: "Your sync service left a conflicting copy: \(model.conflicts.joined(separator: ", ")). Open both, keep what you want in perch.json, and delete the copy.",
+                           button: "Show Files") {
+                        NSWorkspace.shared.activateFileViewerSelecting(model.conflicts.map { model.settingsFolder.appendingPathComponent($0) })
+                    }
                 }
             }
         }
@@ -111,29 +196,25 @@ struct PositionsPane: View {
     @State private var importMessage: String?
 
     var body: some View {
-        PaneHeader(title: "Positions",
-                   subtitle: "A position is a place for a window, with a keyboard shortcut. Press the shortcut and the window you're using moves there, on whichever display it's on.")
-        HStack(spacing: DS.space2) {
-            Button("New Position…", action: actions.newPosition).buttonStyle(.perchPrimary)
-            Button("Ready-Made Positions…") { showPresets = true }
-            Button("Import from BetterTouchTool…", action: importBTT)
-                .help("Turns the window actions in a BetterTouchTool preset into positions, with their shortcuts. Same as `perch import btt`.")
-        }
-        if let m = importMessage {
-            Text(m).font(DS.callout).foregroundStyle(DS.ink).textSelection(.enabled)
-        }
-        if let e = model.lastError {
-            Text(e).font(DS.callout).foregroundStyle(DS.fail).textSelection(.enabled)
+        VStack(alignment: .leading, spacing: DS.Space.space4) {
+            PageHeader(title: "Positions",
+                       subtitle: "A position is a place for a window, with a keyboard shortcut. Press the shortcut and the window you're using moves there, on whichever display it's on.")
+            HStack(spacing: DS.Space.space2) {
+                Button("New Position…", action: actions.newPosition).buttonStyle(.dsPrimary)
+                Button("Ready-Made Positions…") { showPresets = true }
+                Spacer(minLength: 0)
+                Button("Import from BetterTouchTool…", action: importBTT)
+                    .buttonStyle(.dsGhost)
+                    .help("Turns the window actions in a BetterTouchTool preset into positions, with their shortcuts. Same as `perch import btt`.")
+            }
+            if let m = importMessage { Note(text: m) }
+            if let e = model.lastError { Note(text: e, isError: true) }
         }
         if model.config.positions.isEmpty {
-            Card {
-                Text("No positions yet").font(DS.headline)
-                Text("Start with ready-made halves, thirds and quarters, or put a window where you want it and save that place as a position.")
-                    .font(DS.body).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button("Ready-Made Positions…") { showPresets = true }
-                    Button("New Position…", action: actions.newPosition)
-                }
+            EmptyState(symbol: Page.positions.symbol, tile: Page.positions.tile, title: "No positions yet",
+                       text: "Start with ready-made halves, thirds and quarters, or put a window where you want it and save that place as a position.") {
+                Button("Ready-Made Positions…") { showPresets = true }.buttonStyle(.dsPrimary)
+                Button("New Position…", action: actions.newPosition)
             }
         }
         ForEach(model.config.positions, id: \.id) { position in
@@ -162,7 +243,7 @@ struct PositionsPane: View {
             case .success(let any):
                 importMessage = PositionsPane.summary(any as? [String: Any] ?? [:])
             case .failure(let f):
-                importMessage = f.text
+                importMessage = f.guiText
             }
         }
     }
@@ -179,6 +260,36 @@ struct PositionsPane: View {
     }
 }
 
+/// A name that is edited where it is shown: plain until hovered or focused.
+struct InlineName: View {
+    let prompt: String
+    @Binding var text: String
+    let commit: () -> Void
+    @FocusState private var focused: Bool
+    @State private var hovering = false
+
+    var body: some View {
+        TextField(prompt, text: $text)
+            .textFieldStyle(.plain)
+            .font(DS.TextStyle.headline)
+            .foregroundStyle(DS.Palette.text)
+            .focused($focused)
+            .onSubmit(commit)
+            .onChange(of: focused) { _, now in if !now { commit() } }
+            .padding(.horizontal, 6)
+            .frame(height: DS.Size.sizeControl)
+            .background(RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous)
+                .fill(focused ? DS.Palette.canvas : hovering ? DS.Palette.hover : .clear))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous)
+                .strokeBorder(focused ? DS.Palette.focusRing : .clear, lineWidth: 1.5))
+            .padding(.leading, -6)
+            .onHover { hovering = $0 }
+            .animation(DS.Motion.fast, value: hovering)
+            .frame(maxWidth: 260, alignment: .leading)
+            .help("Click to rename")
+    }
+}
+
 /// One position: name, shortcut, and where it puts a window on each display.
 struct PositionCard: View {
     @ObservedObject var model: Model
@@ -189,42 +300,52 @@ struct PositionCard: View {
 
     var body: some View {
         Card {
-            HStack(spacing: DS.space2) {
-                TextField("Name", text: $name)
-                    .textFieldStyle(.plain)
-                    .font(DS.headline)
-                    .frame(maxWidth: 240)
-                    .onSubmit { model.run("positions.rename", ["position": .string(position.id), "name": .string(name)]) }
-                    .onAppear { name = position.name }
-                    .onChange(of: position.name) { _, new in name = new }
+            HStack(spacing: DS.Space.space2) {
+                InlineName(prompt: "Name", text: $name) {
+                    if name != position.name {
+                        model.run("positions.rename", ["position": .string(position.id), "name": .string(name)])
+                    }
+                }
+                .onAppear { name = position.name }
+                .onChange(of: position.name) { _, new in name = new }
                 Spacer()
                 ShortcutRecorder(model: model, position: position)
             }
-            HStack(alignment: .top, spacing: DS.space4) {
+            HStack(alignment: .top, spacing: DS.Space.space4) {
                 ForEach(model.screens, id: \.id) { screen in
                     let shown = PositionResolver.places(of: position, config: model.config, on: screen, displays: model.screens)
-                    VStack(alignment: .leading, spacing: DS.space1) {
+                    VStack(alignment: .leading, spacing: DS.Space.space1) {
                         Button { if !shown.places.isEmpty { model.previewPlace(shown.places[0]) } } label: {
                             FrameMap(display: screen.frame, frames: shown.places)
                         }
                         .buttonStyle(.plain)
                         .help(shown.places.isEmpty ? "No place on this display yet." : "Show where it goes on this display")
-                        Text(label(screen)).font(DS.caption).foregroundStyle(DS.muted)
+                        Text(label(screen)).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
                         if shown.places.count > 1 {
-                            Text("Press again: \(shown.places.count) places").font(DS.caption).foregroundStyle(DS.muted)
+                            Text("Press again: \(shown.places.count) places").font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
                         } else if shown.scaled {
-                            Text("Scaled from another display").font(DS.caption).foregroundStyle(DS.muted)
+                            Text("Scaled from another display").font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
                         }
                     }
                 }
                 Spacer()
             }
-            DisclosureGroup(isExpanded: $expanded) {
-                PositionDetails(model: model, position: position, actions: actions)
-                    .padding(.top, DS.space2)
+            Button {
+                withAnimation(DS.Motion.fast) { expanded.toggle() }
             } label: {
-                Text("Edit places").font(DS.callout).foregroundStyle(DS.accent)
-                    .onTapGesture { withAnimation { expanded.toggle() } }
+                HStack(spacing: DS.Space.space1) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                    Text(expanded ? "Hide Places" : "Edit Places")
+                }
+            }
+            .buttonStyle(.dsGhost)
+            .padding(.leading, -10)
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            if expanded {
+                Rectangle().fill(DS.Palette.borderSubtle).frame(height: 1)
+                PositionDetails(model: model, position: position, actions: actions)
             }
         }
     }
@@ -242,40 +363,40 @@ struct PositionDetails: View {
     let actions: AppActions
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.space3) {
+        VStack(alignment: .leading, spacing: DS.Space.space3) {
             if position.frames.isEmpty {
                 Text("No places yet. Add one by putting a window where this position should be.")
-                    .font(DS.body).foregroundStyle(DS.muted)
+                    .font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary)
             }
             ForEach(Array(position.frames.enumerated()), id: \.offset) { index, frame in
                 FrameRow(model: model, position: position, index: index, frame: frame)
             }
-            HStack(spacing: DS.space2) {
+            HStack(spacing: DS.Space.space2) {
                 Button("Set From a Window…") { actions.addPlace(position.id, false) }
                     .help("Put a window where this position should be on its display, then save. Replaces the place on that display.")
                 Button("Add Another Place…") { actions.addPlace(position.id, true) }
                     .help("Adds a second place on the same display. Pressing the shortcut again moves the window there.")
             }
-            HStack(spacing: DS.space3) {
-                Picker("Display", selection: Binding(
+            HStack(spacing: DS.Space.space3) {
+                Text("Display").foregroundStyle(DS.Palette.textSecondary)
+                DSPicker(accessibility: "Display", selection: Binding(
                     get: { position.display ?? "" },
                     set: { model.run("positions.set", ["position": .string(position.id), "display": .string($0.isEmpty ? "none" : $0)]) }
-                )) {
-                    Text("The window's own display").tag("")
-                    ForEach(model.displays.compactMap(\.key), id: \.self) { key in
-                        Text("Always \(model.displays.first { $0.key == key }?.label ?? key)").tag(key)
-                    }
+                ), options: [""] + model.displays.compactMap(\.key)) { key in
+                    key.isEmpty ? "The window's own display" : "Always \(model.displays.first { $0.key == key }?.label ?? key)"
                 }
-                .frame(maxWidth: 280)
-                Toggle("On other displays, scale a place to fit", isOn: Binding(
-                    get: { position.fallback == .scale },
-                    set: { model.run("positions.set", ["position": .string(position.id), "fallback": .string($0 ? "scale" : "none")]) }
-                ))
+                .frame(width: 260)
+                Spacer(minLength: 0)
             }
+            Toggle("On other displays, scale a place to fit", isOn: Binding(
+                get: { position.fallback == .scale },
+                set: { model.run("positions.set", ["position": .string(position.id), "fallback": .string($0 ? "scale" : "none")]) }
+            ))
             HStack {
+                CommandHint(command: "perch positions show \(position.id)")
                 Spacer()
-                Button("Remove Position", role: .destructive) { model.run("positions.remove", ["position": .string(position.id)]) }
-                    .foregroundStyle(DS.fail)
+                Button("Remove Position") { model.run("positions.remove", ["position": .string(position.id)]) }
+                    .buttonStyle(.dsDestructive)
             }
         }
     }
@@ -294,55 +415,51 @@ struct FrameRow: View {
     var percent: Bool { frame.unit == .percent }
 
     var body: some View {
-        HStack(spacing: DS.space2) {
+        HStack(spacing: DS.Space.space2) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(frame.display == FrameSpec.anyDisplay ? "Every display" : (model.displays.first { $0.key == frame.display }?.label ?? frame.display))
-                    .font(DS.headline)
+                    .font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text)
                 Text([frame.size ?? "any resolution", percent ? "percent" : "points"].joined(separator: " · "))
-                    .font(DS.caption).foregroundStyle(DS.muted)
+                    .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
             }
-            .frame(width: 130, alignment: .leading)
+            .frame(width: 124, alignment: .leading)
             field("x", $x)
             field("y", $y)
             field("w", $w)
             field("h", $h)
-            Picker("", selection: Binding(get: { frame.effectiveArea }, set: { save(area: $0) })) {
-                Text("Whole display").tag(Area.full)
-                Text("Below the menu bar").tag(Area.visible)
-            }
-            .frame(width: 160)
-            .help("Whole display measures from the display's corner. Below the menu bar measures from under the menu bar and beside the Dock.")
-            Button { model.preview(position.id, display: frame.display) } label: { Image(systemName: "eye") }
-                .help("Show where this place is")
+            DSPicker(accessibility: "Measured from", selection: Binding(get: { frame.effectiveArea }, set: { save(area: $0) }),
+                     options: [Area.full, Area.visible]) { $0 == .full ? "Whole display" : "Below the menu bar" }
+                .frame(width: 158)
+                .help("Whole display measures from the display's corner. Below the menu bar measures from under the menu bar and beside the Dock.")
+            DSIconButton(symbol: "eye", label: "Show where this place is") { model.preview(position.id, display: frame.display) }
                 .disabled(frame.display == FrameSpec.anyDisplay)
-            Button { model.run("positions.frame.remove", ["position": .string(position.id), "index": .number(Double(index))]) } label: {
-                Image(systemName: "minus.circle")
+            DSIconButton(symbol: "minus", label: "Remove this place", destructive: true) {
+                model.run("positions.frame.remove", ["position": .string(position.id), "index": .number(Double(index))])
             }
-            .help("Remove this place")
         }
         .onAppear(perform: fill)
         .onChange(of: frame) { _, _ in fill() }
     }
 
     func field(_ label: String, _ value: Binding<String>) -> some View {
-        TextField(label, text: value)
-            .font(DS.coordinate)
-            .frame(width: 58)
-            .multilineTextAlignment(.trailing)
-            .onSubmit { save(area: frame.effectiveArea) }
+        DSTextField(label: label, text: value, prompt: label, monospaced: true, alignment: .trailing) {
+            save(area: frame.effectiveArea)
+        }
+        .frame(width: 60)
     }
 
     func fill() {
         x = fmtNumber(frame.x); y = fmtNumber(frame.y); w = fmtNumber(frame.w); h = fmtNumber(frame.h)
     }
 
-    /// Replaces this frame in place.
+    /// Replaces this frame in place, when a number changed.
     func save(area: Area) {
         guard let nx = Double(x), let ny = Double(y), let nw = Double(w), let nh = Double(h) else {
             model.lastError = "x, y, w and h must be numbers."
             fill()
             return
         }
+        if nx == frame.x, ny == frame.y, nw == frame.w, nh == frame.h, area == frame.effectiveArea { return }
         var input: [String: JSONValue] = [
             "position": .string(position.id), "display": .string(frame.display),
             "x": .number(nx), "y": .number(ny), "w": .number(nw), "h": .number(nh), "area": .string(area.rawValue),
@@ -367,7 +484,7 @@ struct ShortcutRecorder: View {
 
     var body: some View {
         let problem = model.shortcutProblems[position.id]
-        HStack(spacing: DS.space1) {
+        HStack(spacing: DS.Space.space2) {
             if problem != nil { StatusBadge(.warn, "Taken") }
             KeyRecorder(shortcut: position.shortcut, recording: $recording) { result in
                 switch result {
@@ -389,11 +506,19 @@ struct KeyRecorder: View {
     @Binding var recording: Bool
     let done: (Result) -> Void
     @State private var monitor: Any?
+    @State private var hovering = false
 
     var body: some View {
-        Button { recording ? stop() : start() } label: { KeyCaps(shortcut: shortcut, recording: recording) }
-            .buttonStyle(.plain)
-            .onDisappear(perform: stop)
+        Button { recording ? stop() : start() } label: {
+            KeyCaps(shortcut: shortcut, recording: recording)
+                .padding(3)
+                .background(RoundedRectangle(cornerRadius: DS.Radius.radiusSm + 2, style: .continuous)
+                    .fill(hovering && !recording ? DS.Palette.hover : .clear))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(DS.Motion.fast, value: hovering)
+        .onDisappear(perform: stop)
     }
 
     func start() {
@@ -435,43 +560,52 @@ struct PresetsSheet: View {
     @State private var message: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.space4) {
-            PaneHeader(title: "Ready-made positions",
+        VStack(alignment: .leading, spacing: DS.Space.space4) {
+            PageHeader(title: "Ready-made positions",
                        subtitle: "Each works on every display, measured below the menu bar. Change any of them later.")
-            ForEach(Presets.all, id: \.id) { set in
-                let added = set.positions.filter { model.config.position($0.id) != nil }.count
-                Card {
-                    HStack {
-                        Text(set.name).font(DS.headline)
-                        Spacer()
-                        if added == set.positions.count {
-                            StatusBadge(.ok, "Added")
-                        } else {
-                            Button(added == 0 ? "Add" : "Add the Rest") { add(set.id) }
-                        }
-                    }
-                    Text(set.summary).font(DS.callout).foregroundStyle(DS.muted)
-                    HStack(spacing: DS.space3) {
-                        ForEach(set.positions, id: \.id) { p in
-                            VStack(alignment: .leading, spacing: DS.space1) {
-                                FrameMap(display: Rect(x: 0, y: 0, w: 160, h: 100),
-                                         frames: p.frames.prefix(1).map { $0.absolute(in: Rect(x: 0, y: 0, w: 160, h: 100)) }, width: 64)
-                                Text(p.name).font(DS.caption)
-                                KeyCaps(shortcut: p.shortcut).scaleEffect(0.85, anchor: .leading)
+            ScrollView {
+                VStack(alignment: .leading, spacing: DS.Space.space3) {
+                    ForEach(Presets.all, id: \.id) { set in
+                        let added = set.positions.filter { model.config.position($0.id) != nil }.count
+                        Card {
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(set.name).font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
+                                    Text(set.summary).font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary)
+                                }
+                                Spacer()
+                                if added == set.positions.count {
+                                    StatusBadge(.ok, "Added")
+                                } else {
+                                    Button(added == 0 ? "Add" : "Add the Rest") { add(set.id) }
+                                }
+                            }
+                            HStack(alignment: .top, spacing: DS.Space.space4) {
+                                ForEach(set.positions, id: \.id) { p in
+                                    VStack(alignment: .leading, spacing: DS.Space.space1) {
+                                        FrameMap(display: Rect(x: 0, y: 0, w: 160, h: 100),
+                                                 frames: p.frames.prefix(1).map { $0.absolute(in: Rect(x: 0, y: 0, w: 160, h: 100)) }, width: 64)
+                                        Text(p.name).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textSecondary)
+                                        KeyCaps(shortcut: p.shortcut).scaleEffect(0.85, anchor: .leading)
+                                    }
+                                }
                             }
                         }
                     }
                 }
+                .padding(.vertical, DS.Space.space1)
             }
-            if let message { Text(message).font(DS.callout).textSelection(.enabled) }
+            if let message { Note(text: message) }
             HStack {
+                CommandHint(command: "perch positions presets list")
                 Spacer()
-                Button("Done", action: close).keyboardShortcut(.defaultAction)
+                Button("Done", action: close).buttonStyle(.dsPrimaryLarge).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(DS.space6)
-        .frame(width: 640)
-        .background(DS.ground)
+        .padding(DS.Space.space8)
+        .frame(width: 660, height: 720)
+        .background(DS.Palette.canvas)
+        .dsDefaults()
     }
 
     func add(_ id: String) {
@@ -481,7 +615,7 @@ struct PresetsSheet: View {
                 let notes = ((any as? [String: Any])?["notes"] as? [String]) ?? []
                 message = notes.isEmpty ? nil : notes.joined(separator: "\n")
             case .failure(let f):
-                message = f.text
+                message = f.guiText
             }
         }
     }
@@ -493,14 +627,14 @@ struct DisplaysPane: View {
     @ObservedObject var model: Model
 
     var body: some View {
-        PaneHeader(title: "Displays",
+        PageHeader(title: "Displays",
                    subtitle: "Name a display once and its positions follow it across docks, restarts and other Macs. Perch knows it by its id and serial number.")
-        Card(padding: 0) {
-            ForEach(Array(model.displays.enumerated()), id: \.element.id) { i, row in
+        DSSection(nil) {
+            ForEach(model.displays) { row in
                 DisplayRowView(model: model, row: row)
-                    .padding(DS.space3)
-                if i < model.displays.count - 1 { Divider().overlay(DS.hairline) }
             }
+        } footer: {
+            Text("A short name is how perch.json and the `perch` command refer to a display, for example `perch snap <position> --display studio`.")
         }
     }
 }
@@ -511,29 +645,35 @@ struct DisplayRowView: View {
     @State private var key = ""
 
     var body: some View {
-        HStack(spacing: DS.space3) {
-            if let screen = model.screens.first(where: { $0.id == row.displayID }) {
-                FrameMap(display: screen.frame, frames: [], width: 56).opacity(0.9)
-            } else {
-                Image(systemName: row.builtin == true ? "laptopcomputer" : "display").font(.title2).foregroundStyle(DS.muted).frame(width: 56)
+        HStack(spacing: DS.Space.space3) {
+            Group {
+                if let screen = model.screens.first(where: { $0.id == row.displayID }) {
+                    FrameMap(display: screen.frame, frames: [], width: 56)
+                } else {
+                    Image(systemName: row.builtin == true ? "laptopcomputer" : "display")
+                        .font(.system(size: 22)).foregroundStyle(DS.Palette.textTertiary)
+                }
             }
+            .frame(width: 56)
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.label).font(DS.headline).foregroundStyle(row.connected ? DS.ink : DS.muted)
+                Text(row.label).font(DS.TextStyle.bodyStrong).foregroundStyle(row.connected ? DS.Palette.text : DS.Palette.textTertiary)
                 Text([row.size, row.connected ? (row.main == true ? "main" : nil) : "not connected"].compactMap { $0 }.joined(separator: " · "))
-                    .font(DS.caption).foregroundStyle(DS.muted)
+                    .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
             }
             Spacer()
-            TextField("short name, e.g. studio", text: $key)
-                .font(DS.coordinate)
-                .frame(width: 220)
-                .onSubmit(save)
-                .onAppear { key = row.key ?? "" }
+            DSTextField(label: "Short name", text: $key, prompt: "Short name, e.g. studio", monospaced: true) {
+                if !key.isEmpty, key != row.key { save() }
+            }
+                .frame(width: 200)
                 .disabled(!row.connected && row.key == nil)
+                .onAppear { key = row.key ?? "" }
             if row.connected {
                 Button(row.key == nil ? "Name" : "Rename", action: save)
+                    .disabled(key.isEmpty || key == row.key)
             }
             if let k = row.key {
                 Button("Forget") { model.run("displays.forget", ["display": .string(k), "force": .bool(true)]) }
+                    .buttonStyle(.dsDestructive)
                     .help("Forget this display and remove its places from every position.")
             }
         }
@@ -552,18 +692,17 @@ struct HealthPane: View {
     let actions: AppActions
 
     var body: some View {
-        PaneHeader(title: "Health",
-                   subtitle: "Everything that can stop a shortcut from working, and how to fix it. The same checks as `perch doctor`.")
-        HStack {
+        PageHeader(title: "Health",
+                   subtitle: "Everything that can stop a shortcut from working, and how to fix it. The same checks as `perch doctor`.") {
             Button("Check Again") { model.checkHealth() }
-            Spacer()
         }
         if let health = model.health {
-            Card(padding: 0) {
-                ForEach(Array(health.checks.enumerated()), id: \.offset) { i, check in
-                    HealthRow(model: model, check: check, actions: actions).padding(DS.space3)
-                    if i < health.checks.count - 1 { Divider().overlay(DS.hairline) }
+            DSSection(health.worst == .ok ? "Everything works" : "\(health.needsFixing) to look at") {
+                ForEach(Array(health.checks.enumerated()), id: \.offset) { _, check in
+                    HealthRow(model: model, check: check, actions: actions)
                 }
+            } footer: {
+                CommandHint(command: "perch doctor")
             }
         } else {
             ProgressView().controlSize(.small)
@@ -577,24 +716,22 @@ struct HealthRow: View {
     let actions: AppActions
 
     var body: some View {
-        HStack(alignment: .top, spacing: DS.space3) {
-            VStack(alignment: .leading, spacing: DS.space1) {
-                Text(check.title).font(DS.headline)
-                Text(check.summary).font(DS.body).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        HStack(alignment: .firstTextBaseline, spacing: DS.Space.space3) {
+            Image(systemName: check.status.symbol).foregroundStyle(check.status.color)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: DS.Space.space1) {
+                Text(check.title).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text)
+                Text(check.summary).font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 if let fix = check.fix, check.status != .ok {
-                    Text(fix).font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
+                    Text(fix).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary).fixedSize(horizontal: false, vertical: true)
                 }
-                if check.status != .ok {
-                    HStack(spacing: DS.space2) {
+                if check.status != .ok, fixButton != nil || check.command != nil {
+                    HStack(spacing: DS.Space.space3) {
                         if let fixIt = fixButton { Button(fixIt.0, action: fixIt.1) }
-                        if let command = check.command {
-                            Text(command).font(DS.coordinate).textSelection(.enabled)
-                            Button("Copy") {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(command, forType: .string)
-                            }
-                        }
+                        if let command = check.command { CommandHint(command: command) }
                     }
+                    .padding(.top, DS.Space.space1)
                 }
             }
             Spacer()
@@ -628,46 +765,45 @@ struct GeneralPane: View {
     """
 
     var body: some View {
-        PaneHeader(title: "General", subtitle: "Startup, sync between Macs, and your AI agent.")
-        Card {
-            Text("Startup").font(DS.headline)
+        PageHeader(title: "General", subtitle: "Startup, sync between Macs, and your AI agent.")
+        DSSection("Startup") {
             Toggle("Open Perch at login", isOn: Binding(get: { model.openAtLogin }, set: { model.setOpenAtLogin($0) }))
-            Text("Shortcuts only work while Perch is open.").font(DS.callout).foregroundStyle(DS.muted)
+        } footer: {
+            Text("Shortcuts only work while Perch is open.")
         }
-        Card {
-            Text("Sync between Macs").font(DS.headline)
-            Text("Pick a folder your sync service keeps (iCloud Drive, Dropbox, Google Drive, Box). perch.json moves there, and every Mac that picks the same folder shares your positions.")
-                .font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Text(model.settingsFolder.path).font(DS.coordinate).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
-                Spacer()
-                Button("Choose Folder…", action: chooseFolder)
-                Button("This Mac Only") { model.run("sync.folder.reset") }
-            }
-        }
-        Card {
-            Text("Your AI agent").font(DS.headline)
-            Text("Everything here is also a `perch` command, so an agent like Claude Code or Codex can set Perch up for you. Install the command, then give your agent this:")
-                .font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
-            Text(GeneralPane.agentPrompt)
-                .font(DS.body).textSelection(.enabled)
-                .padding(DS.space3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: DS.radiusMd).fill(DS.cardRaised))
-            HStack {
-                Button("Install the perch Command") { model.installCommand { commandMessage = $0 } }
-                Button("Copy Prompt") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(GeneralPane.agentPrompt, forType: .string)
+        DSSection("Sync between Macs") {
+            VStack(alignment: .leading, spacing: DS.Space.space2) {
+                Text("Settings folder").foregroundStyle(DS.Palette.textSecondary)
+                HStack(spacing: DS.Space.space2) {
+                    Text(model.settingsFolder.path).font(DS.TextStyle.code).foregroundStyle(DS.Palette.text)
+                        .textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Button("Choose Folder…", action: chooseFolder)
+                    Button("This Mac Only") { model.run("sync.folder.reset") }
                 }
             }
-            if let m = commandMessage { Text(m).textSelection(.enabled).font(DS.callout) }
-            Text("Also: `perch skills add` installs Perch's skills for your agent, and `perch mcp add` adds Perch as an MCP server.")
-                .font(DS.callout).foregroundStyle(DS.muted).textSelection(.enabled)
+        } footer: {
+            Text("Pick a folder your sync service keeps (iCloud Drive, Dropbox, Google Drive, Box). perch.json moves there, and every Mac that picks the same folder shares your positions.")
         }
-        Card {
-            Text("Getting started").font(DS.headline)
-            Button("Show the Welcome Again", action: actions.showWelcome)
+        DSSection("Your AI agent") {
+            VStack(alignment: .leading, spacing: DS.Space.space3) {
+                Text("Everything here is also a `perch` command, so an agent like Claude Code or Codex can set Perch up for you. Install the command, then give your agent this:")
+                    .foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+                Quote(text: GeneralPane.agentPrompt)
+                HStack(spacing: DS.Space.space2) {
+                    Button("Install the perch Command") { model.installCommand { commandMessage = $0 } }
+                    Button("Copy Prompt") { copyToPasteboard(GeneralPane.agentPrompt) }.buttonStyle(.dsPrimary)
+                }
+                if let m = commandMessage { Note(text: m) }
+            }
+        } footer: {
+            Text("Also: `perch skills add` installs Perch's skills for your agent, and `perch mcp add` adds Perch as an MCP server.")
+                .textSelection(.enabled)
+        }
+        DSSection("Getting started") {
+            SettingRow(title: "Welcome", detail: "What Perch does, the permission it needs, and ready-made positions.") {
+                Button("Show the Welcome Again", action: actions.showWelcome)
+            }
         }
     }
 

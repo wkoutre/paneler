@@ -29,7 +29,11 @@ final class CapturePanel {
         panel.becomesKeyOnlyIfNeeded = true
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.contentView = NSHostingView(rootView: CaptureView(model: model, mode: mode) { [weak self] in self?.close() })
+        panel.titlebarAppearsTransparent = true
+        panel.backgroundColor = NSColor(DS.Palette.canvas)
+        let host = NSHostingView(rootView: CaptureView(model: model, mode: mode) { [weak self] in self?.close() })
+        panel.contentView = host
+        panel.setContentSize(host.fittingSize)
         if let screen = NSScreen.main {
             let v = screen.visibleFrame
             panel.setFrameTopLeftPoint(NSPoint(x: v.maxX - 400, y: v.maxY - 20))
@@ -62,7 +66,7 @@ struct CaptureView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.space3) {
+        VStack(alignment: .leading, spacing: DS.Space.space3) {
             if !model.accessibility {
                 Banner(status: .fail, text: "Perch needs permission to see and move windows.", button: "Allow") {
                     model.promptForAccessibility()
@@ -70,59 +74,72 @@ struct CaptureView: View {
                 }
             }
             steps
-            Card {
+            Card(padding: DS.Space.space3) {
                 if let w = window, let screen = displayOf(w) {
-                    HStack(spacing: DS.space2) {
+                    HStack(spacing: DS.Space.space2) {
                         if let icon = NSRunningApplication(processIdentifier: w.pid)?.icon {
-                            Image(nsImage: icon).resizable().frame(width: 24, height: 24)
+                            Image(nsImage: icon).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
                         }
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(w.app).font(DS.headline)
-                            Text(w.title.isEmpty ? "Untitled window" : w.title).font(DS.caption).foregroundStyle(DS.muted).lineLimit(1)
+                            Text(w.app).font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
+                            Text(w.title.isEmpty ? "Untitled window" : w.title).font(DS.TextStyle.caption)
+                                .foregroundStyle(DS.Palette.textTertiary).lineLimit(1)
                         }
+                        Spacer(minLength: 0)
+                        StatusBadge(.ok, "Following")
                     }
-                    FrameMap(display: screen.frame, frames: [w.frame], width: 320)
+                    FrameMap(display: screen.frame, frames: [w.frame], width: 324)
                     let r = w.frame.relative(to: screen.frame)
                     Text("x \(fmtNumber(r.x)) · y \(fmtNumber(r.y)) · \(fmtNumber(r.w)) × \(fmtNumber(r.h)) on \(label(screen))")
-                        .font(DS.coordinate).foregroundStyle(DS.muted)
+                        .font(DS.TextStyle.code).foregroundStyle(DS.Palette.textTertiary)
+                        .lineLimit(1).truncationMode(.middle)
                 } else {
-                    Text("Click any window to pick it.").font(DS.body).foregroundStyle(DS.muted)
-                        .frame(maxWidth: .infinity, minHeight: 120)
+                    VStack(spacing: DS.Space.space2) {
+                        Image(systemName: "cursorarrow.click.2").font(.system(size: 22)).foregroundStyle(DS.Palette.textTertiary)
+                        Text("Click any window to pick it.").foregroundStyle(DS.Palette.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 140)
                 }
             }
             if mode == .new {
-                TextField("Name, e.g. Browser left", text: $name).textFieldStyle(.roundedBorder)
-                HStack {
-                    Text("Shortcut").font(DS.body)
-                    Spacer()
-                    KeyRecorder(shortcut: shortcut, recording: $recording) { result in
-                        switch result {
-                        case .set(let s): shortcut = s
-                        case .clear: shortcut = nil
-                        case .invalid(let m): error = m
+                DSSection {
+                    HStack(spacing: DS.Space.space3) {
+                        Text("Name").foregroundStyle(DS.Palette.text)
+                        DSTextField(label: "Name", text: $name, prompt: "e.g. Browser left")
+                    }
+                    HStack {
+                        Text("Shortcut").foregroundStyle(DS.Palette.text)
+                        Spacer()
+                        KeyRecorder(shortcut: shortcut, recording: $recording) { result in
+                            switch result {
+                            case .set(let s): shortcut = s
+                            case .clear: shortcut = nil
+                            case .invalid(let m): error = m
+                            }
                         }
                     }
                 }
             }
-            if let error { Text(error).font(DS.callout).foregroundStyle(DS.fail).fixedSize(horizontal: false, vertical: true) }
+            if let error { Note(text: error, isError: true) }
             HStack {
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+                Button("Cancel", action: close).buttonStyle(.dsSecondaryLarge).keyboardShortcut(.cancelAction)
                 Spacer()
                 Button(mode == .new ? "Save Position" : "Save Place", action: save)
-                    .buttonStyle(.perchPrimary)
+                    .buttonStyle(.dsPrimaryLarge)
                     .keyboardShortcut(.defaultAction)
                     .disabled(window == nil || (mode == .new && name.trimmingCharacters(in: .whitespaces).isEmpty))
             }
         }
-        .padding(DS.space4)
+        .padding(DS.Space.space4)
         .frame(width: 380)
-        .background(DS.ground)
+        .background(DS.Palette.canvas)
+        .dsDefaults()
         .onAppear(perform: track)
         .onDisappear { timer?.invalidate() }
     }
 
     var steps: some View {
-        VStack(alignment: .leading, spacing: DS.space1) {
+        VStack(alignment: .leading, spacing: DS.Space.space2) {
             step(1, "Click the window you want, in any app.")
             step(2, "Move and size it to where it should go.")
             step(3, mode == .new ? "Name it, pick a shortcut, and save." : "Save. \(positionName) will put windows there on that display.")
@@ -130,10 +147,10 @@ struct CaptureView: View {
     }
 
     func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: DS.space2) {
-            Text("\(n)").font(DS.caption.weight(.bold)).foregroundStyle(DS.onAccent)
-                .frame(width: 18, height: 18).background(Circle().fill(DS.accentFill))
-            Text(text).font(DS.body).fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: DS.Space.space2) {
+            Text("\(n)").font(DS.TextStyle.caption.weight(.bold)).foregroundStyle(DS.Palette.accentText)
+                .frame(width: 18, height: 18).background(Circle().fill(DS.Palette.accentTint))
+            Text(text).font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -174,12 +191,12 @@ struct CaptureView: View {
         model.run("positions.capture", input, showsErrors: false) { result in
             switch result {
             case .failure(let f):
-                error = f.text
+                error = f.guiText
             case .success:
                 if let shortcut {
                     model.run("positions.shortcut.set", ["position": .string(positionID), "shortcut": .string(shortcut)], showsErrors: false) { r in
                         if case .failure(let f) = r {
-                            error = "Saved, but the shortcut wasn't: \(f.text)"
+                            error = "Saved, but the shortcut wasn't: \(f.guiText)"
                         } else {
                             done()
                         }

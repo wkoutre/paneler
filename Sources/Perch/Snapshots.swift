@@ -20,15 +20,19 @@ enum Snapshots {
         for step in 0..<WelcomeView.steps.count {
             shots.append(("welcome-\(step)", {
                 NSHostingView(rootView: WelcomeView(model: model, actions: actions, close: {}, initialStep: step))
-            }, NSSize(width: 600, height: 520)))
+            }, WelcomeView.size))
         }
-        shots.append(("capture", { NSHostingView(rootView: CaptureView(model: model, mode: .new, close: {})) }, NSSize(width: 380, height: 460)))
+        shots.append(("capture", { NSHostingView(rootView: CaptureView(model: model, mode: .new, close: {})) }, NSSize(width: 380, height: 560)))
         shots.append(("save-layout", { NSHostingView(rootView: SaveLayoutSheet(model: model, close: {}, sample: [
             WindowInfo(id: 1, app: "Chrome", bundleID: "com.google.Chrome", title: "Perch on GitHub", frame: Rect(x: 0, y: 0, w: 1100, h: 1000), desktop: 1),
             WindowInfo(id: 2, app: "Messages", bundleID: "com.apple.MobileSMS", title: "Messages", frame: Rect(x: 1100, y: 0, w: 500, h: 1000), desktop: 1),
             WindowInfo(id: 3, app: "Notes", bundleID: "com.apple.Notes", title: "Groceries", frame: Rect(x: 400, y: 200, w: 600, h: 500), desktop: 2),
-        ])) }, NSSize(width: 560, height: 640)))
-        shots.append(("presets", { NSHostingView(rootView: PresetsSheet(model: model, close: {})) }, NSSize(width: 640, height: 760)))
+        ])) }, NSSize(width: 580, height: 640)))
+        shots.append(("toast", { NSHostingView(rootView: VStack(spacing: 0) {
+            ToastView(text: "Saved Browser left.", status: .ok)
+            ToastView(text: "Perch doesn't snap or save its own windows. Click the window you want, then press the shortcut again.", status: .warn)
+        }.background(DS.Palette.canvas)) }, NSSize(width: 520, height: 220)))
+        shots.append(("presets", { NSHostingView(rootView: PresetsSheet(model: model, close: {})) }, NSSize(width: 660, height: 720)))
 
         var queue = [(String, NSAppearance.Name)]()
         for (name, _, _) in shots { for a in [NSAppearance.Name.aqua, .darkAqua] { queue.append((name, a)) } }
@@ -38,7 +42,8 @@ enum Snapshots {
             guard i < queue.count else { NSApp.terminate(nil); return }
             let (name, appearance) = queue[i]
             let (_, make, size) = shots.first { $0.0 == name }!
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+            window.titlebarAppearsTransparent = true
             window.appearance = NSAppearance(named: appearance)
             window.contentView = make()
             window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
