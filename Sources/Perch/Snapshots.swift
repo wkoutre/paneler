@@ -22,6 +22,7 @@ enum Snapshots {
             }, NSSize(width: 600, height: 520)))
         }
         shots.append(("capture", { NSHostingView(rootView: CaptureView(model: model, mode: .new, close: {})) }, NSSize(width: 380, height: 460)))
+        shots.append(("save-layout", { NSHostingView(rootView: SaveLayoutSheet(model: model, close: {})) }, NSSize(width: 560, height: 640)))
         shots.append(("presets", { NSHostingView(rootView: PresetsSheet(model: model, close: {})) }, NSSize(width: 640, height: 760)))
 
         var queue = [(String, NSAppearance.Name)]()

@@ -59,6 +59,11 @@ describe('perch CLI', () => {
       [['status'], 'status', {}],
       [['doctor'], 'doctor', { path: process.env.PATH }],
       [['positions', 'presets', 'add', 'halves,thirds'], 'positions.presets.add', { sets: 'halves,thirds' }],
+      [['layouts', 'save', 'Desk', '--shortcut', 'ctrl+opt+cmd+l', '--auto'], 'layouts.save', { layout: 'Desk', shortcut: 'ctrl+opt+cmd+l', auto: true }],
+      [['layouts', 'apply', 'desk', '--dry-run'], 'layouts.apply', { layout: 'desk', dryRun: true }],
+      [['layouts', 'auto', 'desk', 'off'], 'layouts.auto', { layout: 'desk', on: false }],
+      [['layouts', 'forget', 'desk', 'Code'], 'layouts.forget', { layout: 'desk', app: 'Code' }],
+      [['layouts', 'shortcut', 'set', 'desk', 'ctrl+opt+cmd+l'], 'layouts.shortcut.set', { layout: 'desk', shortcut: 'ctrl+opt+cmd+l' }],
       [['positions', 'frame', 'set', 'left', '--display', '*', '--x', '0', '--y', '0', '--w', '50', '--h', '100', '--unit', 'percent'],
         'positions.frame.set', { position: 'left', display: '*', x: 0, y: 0, w: 50, h: 100, unit: 'percent' }],
       [['snap', 'code', '--dry-run', '--app', 'Safari'], 'snap', { position: 'code', app: 'Safari', dryRun: true }],
@@ -148,7 +153,7 @@ describe('perch CLI', () => {
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'positions capture', 'positions frame set', 'positions frame remove', 'positions shortcut set',
-      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list']) {
+      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set']) {
       expect(r.stdout).toContain(`perch ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')

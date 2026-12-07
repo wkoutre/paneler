@@ -213,6 +213,44 @@ struct FrameMap: View {
     }
 }
 
+/// A display with a layout's windows on it, each labelled with its app.
+struct LayoutMap: View {
+    struct Item { var frame: Rect; var app: String }
+    let display: Rect
+    let windows: [Item]
+    var width: CGFloat = 200
+
+    var body: some View {
+        let scale = width / max(display.w, 1)
+        let height = max(display.h * scale, 40)
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: DS.radiusSm).fill(DS.cardRaised)
+            RoundedRectangle(cornerRadius: DS.radiusSm).strokeBorder(DS.controlBorder)
+            ForEach(Array(windows.enumerated()), id: \.offset) { _, item in
+                let r = CGRect(x: item.frame.x * scale, y: item.frame.y * scale, width: item.frame.w * scale, height: item.frame.h * scale)
+                    .intersection(CGRect(x: 0, y: 0, width: width, height: height))
+                if !r.isNull {
+                    RoundedRectangle(cornerRadius: min(DS.radiusSm, r.width / 4, r.height / 4))
+                        .fill(DS.accentTint)
+                        .overlay(RoundedRectangle(cornerRadius: min(DS.radiusSm, r.width / 4, r.height / 4)).strokeBorder(DS.accent, lineWidth: 1))
+                        .overlay(alignment: .topLeading) {
+                            if r.width > 28, r.height > 14 {
+                                Text(item.app).font(.system(size: 9, weight: .medium)).foregroundStyle(DS.ink)
+                                    .lineLimit(1).padding(.horizontal, 3).padding(.top, 2)
+                            }
+                        }
+                        .frame(width: r.width, height: r.height)
+                        .offset(x: r.minX, y: r.minY)
+                }
+            }
+        }
+        .frame(width: width, height: height)
+        .clipped()
+        .accessibilityElement()
+        .accessibilityLabel(windows.isEmpty ? "No windows on this display" : "Windows: " + windows.map(\.app).joined(separator: ", "))
+    }
+}
+
 /// The primary button of a pane: `accent-fill` with `on-accent` text.
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

@@ -163,6 +163,11 @@ struct WelcomeView: View {
                 Button("New Position…", action: actions.newPosition).buttonStyle(.perchPrimary)
             }
             Text("Later: New Position in Settings › Positions, or New Position From a Window in the menu bar.").font(DS.callout).foregroundStyle(DS.muted)
+            Card {
+                Text("Bring back a whole desk").font(DS.headline).foregroundStyle(DS.ink)
+                Text("A layout remembers where all your apps go, like your browser on the left and Messages on the right, and puts every window back with one shortcut. Save one in Settings › Layouts.")
+                    .font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

@@ -182,6 +182,14 @@ extension Agent {
                 used.insert(w.id)
             }
         }
+        // Then the app's windows on the Desktop it was saved on, when macOS
+        // says, so pressing the shortcut on each Desktop fills that Desktop's.
+        for (i, s) in saved.enumerated() where result[i] == nil && s.desktop != nil {
+            if let w = live.first(where: { !used.contains($0.id) && sameApp(s, $0) && $0.desktop == s.desktop }) {
+                result[i] = w
+                used.insert(w.id)
+            }
+        }
         for (i, s) in saved.enumerated() where result[i] == nil {
             if let w = live.first(where: { !used.contains($0.id) && sameApp(s, $0) }) {
                 result[i] = w

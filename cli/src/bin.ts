@@ -285,7 +285,64 @@ const positions = Cli.create('positions', {
   .command(presets)
   .command(shortcut)
 
-const shortcuts = Cli.create('shortcuts', { description: 'Every position\'s shortcut' })
+const layoutArg = z.object({ layout: z.string().describe('Layout id or name') })
+
+const layoutShortcut = Cli.create('shortcut', { description: 'A layout\'s global keyboard shortcut, which puts every window of the layout back' })
+  .command('set', {
+    description: 'Set the shortcut, e.g. ctrl+opt+cmd+l. Positions and layouts can\'t share one',
+    args: z.object({ layout: z.string().describe('Layout id or name'), shortcut: z.string().describe('e.g. ctrl+opt+cmd+l') }),
+    run: (c) => core('layouts.shortcut.set', c.args),
+  })
+  .command('clear', { description: 'Remove the shortcut', args: layoutArg, run: (c) => core('layouts.shortcut.clear', c.args) })
+
+const layouts = Cli.create('layouts', {
+  description:
+    'Layouts: where each of your apps goes for one set of displays (browser on the left of the studio, Messages on the right of the laptop). ' +
+    'Save one from the windows as they are now, then put every window back with its shortcut, with `perch layouts apply`, ' +
+    'or by itself when those displays connect (auto). Windows match by app, then title. Windows on other Desktops (Spaces) ' +
+    'can\'t be reached until you switch to that Desktop; apply reports them with the Desktop they were on',
+})
+  .command('list', { description: 'Every layout: its shortcut, displays, auto, and apps', run: () => core('layouts.list') })
+  .command('show', { description: 'One layout with every window\'s app, title, display and frame', args: layoutArg, run: (c) => core('layouts.show', c.args) })
+  .command('save', {
+    description:
+      'Save where every window is now (minimized, full-screen and Perch\'s own windows are left out) as a layout. ' +
+      'Saving to an existing layout replaces its windows. Names displays that have no key yet',
+    args: layoutArg,
+    options: z.object({
+      name: z.string().optional().describe('Name for a new layout (default: the layout argument)'),
+      apps: z.string().optional().describe('Only these apps, by name or bundle id, comma separated'),
+      shortcut: z.string().optional().describe('e.g. ctrl+opt+cmd+l'),
+      auto: z.boolean().optional().describe('Put the windows back by themselves when exactly these displays are connected'),
+    }),
+    run: (c) => core('layouts.save', { layout: c.args.layout, ...c.options }),
+  })
+  .command('apply', {
+    description: 'Put every window of the layout back. Returns what moved, and what it couldn\'t place and why (app not open, display not connected, on another Desktop)',
+    args: layoutArg,
+    options: z.object({ 'dry-run': z.boolean().optional().describe('Say where each window would go, without moving it') }),
+    run: (c) => core('layouts.apply', { layout: c.args.layout, dryRun: c.options['dry-run'] }),
+  })
+  .command('auto', {
+    description: 'Turn on or off putting the windows back by themselves when the layout\'s displays connect',
+    args: z.object({ layout: z.string().describe('Layout id or name'), state: z.enum(['on', 'off']) }),
+    run: (c) => core('layouts.auto', { layout: c.args.layout, on: c.args.state === 'on' }),
+  })
+  .command('forget', {
+    description: 'Take one app\'s windows out of a layout',
+    args: z.object({ layout: z.string().describe('Layout id or name'), app: z.string().describe('App name or bundle id') }),
+    run: (c) => core('layouts.forget', c.args),
+  })
+  .command('rename', {
+    description: 'Rename a layout (its id stays)',
+    args: layoutArg,
+    options: z.object({ name: z.string() }),
+    run: (c) => core('layouts.rename', { layout: c.args.layout, name: c.options.name }),
+  })
+  .command('remove', { description: 'Remove a layout', args: layoutArg, run: (c) => core('layouts.remove', c.args) })
+  .command(layoutShortcut)
+
+const shortcuts = Cli.create('shortcuts', { description: 'Every position\'s and layout\'s shortcut' })
   .command('check', {
     description: 'Problems with shortcuts: invalid, used twice, a macOS shortcut, or held by another app',
     run: () => core('shortcuts.check'),
@@ -402,6 +459,7 @@ export const cli = Cli.create('perch', {
     'Words: a position is a named place for a window with a keyboard shortcut (like "Left half" or "Code"); ' +
     'it holds a frame (x, y, w, h) for each display, and can hold several frames on one display, which pressing the shortcut again steps through. ' +
     'A display key is the name you give a display (like "studio"). ' +
+    'A layout remembers where each app\'s windows go for a set of displays, and puts them all back with one shortcut. ' +
     'To set Perch up for someone: run `perch doctor`, then `perch displays list`, then add positions with `perch positions add` and `perch positions frame set`, ' +
     'or capture where a window is now with `perch positions capture`. ' +
     'Everything the Perch window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing perch.json between Macs. ' +
@@ -460,6 +518,7 @@ export const cli = Cli.create('perch', {
     run: (c) => core('preview', { position: c.args.position, ...c.options }),
   })
   .command(positions)
+  .command(layouts)
   .command(displays)
   .command(windows)
   .command(shortcuts)

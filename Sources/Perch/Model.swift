@@ -54,12 +54,13 @@ struct Health {
 
 /// The Settings window's pages, in sidebar order.
 enum Page: String, CaseIterable, Identifiable {
-    case positions, displays, health, general
+    case positions, layouts, displays, health, general
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
     var symbol: String {
         switch self {
         case .positions: return "macwindow"
+        case .layouts: return "rectangle.3.group"
         case .displays: return "display.2"
         case .health: return "stethoscope"
         case .general: return "gearshape"
@@ -103,7 +104,9 @@ final class Model: ObservableObject {
     init(agent: Agent) {
         self.agent = agent
         settingsFolder = agent.locations.settings
-        hotKeys.onPress = { [weak self] id in self?.snap(id) }
+        hotKeys.onPress = { [weak self] id in
+            if id.hasPrefix(Model.layoutPrefix) { self?.applyLayout(String(id.dropFirst(Model.layoutPrefix.count))) } else { self?.snap(id) }
+        }
     }
 
     // MARK: - Running commands
@@ -162,7 +165,9 @@ final class Model: ObservableObject {
                 case .success(let c):
                     self.config = c
                     self.configError = nil
-                    self.hotKeys.apply(c.positions)
+                    self.hotKeys.apply(c.positions + c.layouts.map {
+                        Position(id: Model.layoutPrefix + $0.id, name: $0.name, shortcut: $0.shortcut)
+                    })
                     self.shortcutProblems = self.hotKeys.problems
                 case .failure(let e):
                     self.configError = (e as? PerchError)?.description ?? "\(e)"
@@ -202,6 +207,57 @@ final class Model: ObservableObject {
         }
     }
 
+    /// Layout shortcuts register under "layout:<id>", so they never clash
+    /// with a position id; `perch shortcuts check` reads them the same way.
+    static let layoutPrefix = "layout:"
+
+    /// A layout's shortcut, a menu item or the Layouts page: put every window
+    /// back. Says how many moved, and what it couldn't place.
+    func applyLayout(_ id: String, quietWhenAllPlaced: Bool = false) {
+        let agent = self.agent
+        queue.async {
+            let data = agent.handle("layouts.apply", Input(["layout": .string(id)]))
+            DispatchQueue.main.async {
+                switch Model.decode(data) {
+                case .success(let any):
+                    let d = any as? [String: Any]
+                    let moved = (d?["moved"] as? [Any])?.count ?? 0
+                    let missing = (d?["missing"] as? [[String: Any]]) ?? []
+                    let name = self.config.layout(id)?.name ?? id
+                    if missing.isEmpty {
+                        if !quietWhenAllPlaced { Overlays.showHUD("\(name): \(moved) window\(moved == 1 ? "" : "s") in place.") }
+                    } else {
+                        let apps = Array(Set(missing.compactMap { $0["app"] as? String })).sorted()
+                        let desktops = Set(missing.compactMap { $0["desktop"] as? Int })
+                        let elsewhere = desktops.isEmpty ? "" : " Windows on other Desktops move when you switch there and press again."
+                        Overlays.showHUD("\(name): \(moved) placed. Not placed: \(apps.joined(separator: ", ")).\(elsewhere)", isError: moved == 0)
+                    }
+                case .failure(let f):
+                    if f.code == "NO_ACCESSIBILITY" { self.promptForAccessibility() }
+                    Overlays.showHUD(f.text, isError: true)
+                }
+            }
+        }
+    }
+
+    /// Displays changed: put back the layout saved for exactly these displays
+    /// with auto on. Waits for the arrangement to settle (macOS posts several
+    /// changes while a display connects), and for windows to land.
+    func applyAutoLayout() {
+        autoWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let agent = self.agent
+            self.queue.async {
+                guard let layout = try? agent.autoLayout() else { return }
+                DispatchQueue.main.async { self.applyLayout(layout.id) }
+            }
+        }
+        autoWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+    }
+    private var autoWork: DispatchWorkItem?
+
     /// The window of the app that was in front before Perch's menu or window.
     var targetInput: [String: JSONValue] {
         guard let app = lastApp, !app.isTerminated else { return [:] }
@@ -235,6 +291,18 @@ final class Model: ObservableObject {
         queue.async {
             let w = try? agent.system.focusedWindow()
             DispatchQueue.main.async { then(w?.pid == ProcessInfo.processInfo.processIdentifier ? nil : w) }
+        }
+    }
+
+    /// The windows a layout would save now: every app's, minus Perch's own and
+    /// minimized or full-screen ones.
+    func windowsToSave(then: @escaping ([WindowInfo]) -> Void) {
+        let agent = self.agent
+        queue.async {
+            let all = (try? agent.system.windows(app: nil)) ?? []
+            let own = ProcessInfo.processInfo.processIdentifier
+            let keep = all.filter { $0.pid != own && !$0.minimized && !$0.fullscreen }
+            DispatchQueue.main.async { then(keep) }
         }
     }
 

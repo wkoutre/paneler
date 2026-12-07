@@ -73,6 +73,17 @@ import Testing
         #expect(system.all[0].frame == Rect(x: -2560, y: -458, w: 1280, h: 1440))
     }
 
+    @Test func windowsGoToTheEntrySavedOnTheirDesktop() {
+        let saved = [
+            LayoutWindow(app: "com.apple.Safari", title: "A", display: "studio", x: 0, y: 0, w: 10, h: 10, desktop: 1),
+            LayoutWindow(app: "com.apple.Safari", title: "B", display: "studio", x: 50, y: 0, w: 10, h: 10, desktop: 2),
+        ]
+        // On Desktop 2 now: its Safari window has another title, and should
+        // take Desktop 2's place, not the first entry's.
+        let live = [WindowInfo(id: 9, app: "Safari", bundleID: "com.apple.Safari", title: "C", frame: Rect(x: 0, y: 0, w: 5, h: 5), desktop: 2)]
+        #expect(Agent.match(saved, to: live) == [1: live[0]])
+    }
+
     @Test func reportsAppsThatArentOpenAndTheirDesktop() throws {
         let system = desk()
         let (a, _) = agent(system)

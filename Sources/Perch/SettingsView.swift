@@ -17,6 +17,7 @@ struct SettingsView: View {
                     Banners(model: model)
                     switch model.page {
                     case .positions: PositionsPane(model: model, actions: actions)
+                    case .layouts: LayoutsPane(model: model)
                     case .displays: DisplaysPane(model: model)
                     case .health: HealthPane(model: model, actions: actions)
                     case .general: GeneralPane(model: model, actions: actions)

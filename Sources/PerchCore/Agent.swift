@@ -685,17 +685,32 @@ public final class Agent: @unchecked Sendable {
 
     // MARK: - Shortcuts, config, sync
 
-    public struct ShortcutCheck: Encodable { var position: String; var shortcut: String?; var keys: String?; var problems: [String] }
+    public struct ShortcutCheck: Encodable {
+        var position: String?
+        var layout: String?
+        var shortcut: String?
+        var keys: String?
+        var problems: [String]
+    }
 
+    /// Positions first, then layouts. The host keys a layout's problem as
+    /// "layout:<id>".
     func shortcutsCheck() throws -> [ShortcutCheck] {
         let config = try store.load()
         let issues = Validation.check(config)
         let registered = host.shortcutProblems()
-        return config.positions.map { s in
+        func keys(_ s: String?) -> String? { s.flatMap { try? Shortcut($0) }?.symbols }
+        let positions = config.positions.map { s in
             var problems = issues.filter { $0.path == "positions[\(s.id)].shortcut" }.map(\.message)
             if let r = registered[s.id] { problems.append(r) }
-            return ShortcutCheck(position: s.id, shortcut: s.shortcut, keys: s.shortcut.flatMap { try? Shortcut($0) }?.symbols, problems: problems)
+            return ShortcutCheck(position: s.id, shortcut: s.shortcut, keys: keys(s.shortcut), problems: problems)
         }
+        let layouts = config.layouts.map { l in
+            var problems = issues.filter { $0.path == "layouts[\(l.id)].shortcut" }.map(\.message)
+            if let r = registered["layout:\(l.id)"] { problems.append(r) }
+            return ShortcutCheck(layout: l.id, shortcut: l.shortcut, keys: keys(l.shortcut), problems: problems)
+        }
+        return positions + layouts
     }
 
     public struct Checked: Encodable { var file: String; var ok: Bool; var problems: [ValidationIssue] }
