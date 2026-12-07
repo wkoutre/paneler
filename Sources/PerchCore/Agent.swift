@@ -115,6 +115,8 @@ public final class Agent: @unchecked Sendable {
         "windows.list", "windows.focused",
         "positions.list", "positions.show", "positions.add", "positions.rename", "positions.remove", "positions.set",
         "positions.shortcut.set", "positions.shortcut.clear", "positions.frame.set", "positions.frame.remove", "positions.capture", "positions.presets.list", "positions.presets.add",
+        "layouts.list", "layouts.show", "layouts.save", "layouts.apply", "layouts.rename", "layouts.remove",
+        "layouts.shortcut.set", "layouts.shortcut.clear", "layouts.auto", "layouts.forget",
         "snap", "move", "preview", "shortcuts.check",
         "config.path", "config.check", "config.show",
         "sync.status", "sync.folder.set", "sync.folder.reset",
@@ -155,6 +157,16 @@ public final class Agent: @unchecked Sendable {
         case "positions.capture": return try capture(input)
         case "positions.presets.list": return try presetsList()
         case "positions.presets.add": return try changing { try presetsAdd(input, &$0) }
+        case "layouts.list": return try store.load().layouts.map(LayoutView.init)
+        case "layouts.show": return LayoutView(try layout(try input.requireString("layout"), in: store.load()))
+        case "layouts.save": return try layoutsSave(input)
+        case "layouts.apply": return try layoutsApply(input)
+        case "layouts.rename": return try changing { try layoutsRename(input, &$0) }
+        case "layouts.remove": return try changing { try layoutsRemove(input, &$0) }
+        case "layouts.shortcut.set": return try changing { try layoutsShortcutSet(input, &$0) }
+        case "layouts.shortcut.clear": return try changing { try layoutsShortcutClear(input, &$0) }
+        case "layouts.auto": return try changing { try layoutsAuto(input, &$0) }
+        case "layouts.forget": return try changing { try layoutsForgetApp(input, &$0) }
         case "snap": return try snap(input)
         case "move": return try move(input)
         case "preview": return try preview(input)
@@ -313,6 +325,12 @@ public final class Agent: @unchecked Sendable {
                 config.positions[i].frames[j].display = new
             }
         }
+        for i in config.layouts.indices {
+            config.layouts[i].screens = config.layouts[i].screens.map { $0 == old ? new : $0 }.sorted()
+            for j in config.layouts[i].windows.indices where config.layouts[i].windows[j].display == old {
+                config.layouts[i].windows[j].display = new
+            }
+        }
     }
 
     public struct Forgot: Encodable { var key: String; var removedFrames: Int }
@@ -324,9 +342,15 @@ public final class Agent: @unchecked Sendable {
             guard config.displays[key] != nil else { throw PerchError(.unknownDisplay, "No display is named \"\(key)\".") }
             let uses = config.positions.reduce(0) { $0 + $1.frames.filter { $0.display == key }.count }
             let pins = config.positions.filter { $0.display == key }.map(\.id)
-            if (uses > 0 || !pins.isEmpty) && !force {
-                throw PerchError(.badInput, "\(uses) frame(s) and \(pins.count) pinned position(s) use \(key).",
-                                 hint: "Add --force to remove those frames and unpin those positions too.")
+            let layouts = config.layouts.filter { $0.screens.contains(key) || $0.windows.contains { $0.display == key } }
+            if (uses > 0 || !pins.isEmpty || !layouts.isEmpty) && !force {
+                let inLayouts = layouts.isEmpty ? "" : " and \(layouts.count) layout(s)"
+                throw PerchError(.badInput, "\(uses) frame(s), \(pins.count) pinned position(s)\(inLayouts) use \(key).",
+                                 hint: "Add --force to remove those frames, unpin those positions and take \(key) out of those layouts too.")
+            }
+            for i in config.layouts.indices {
+                config.layouts[i].screens.removeAll { $0 == key }
+                config.layouts[i].windows.removeAll { $0.display == key }
             }
             config.displays[key] = nil
             for i in config.positions.indices {
@@ -432,9 +456,9 @@ public final class Agent: @unchecked Sendable {
     func shortcutSet(_ input: Input, _ config: inout PerchConfig) throws -> PositionView {
         let i = try positionIndex(try input.requireString("position"), in: config)
         let s = try Shortcut(try input.requireString("shortcut"))
-        if let other = config.positions.first(where: { $0.id != config.positions[i].id && $0.shortcut.flatMap { try? Shortcut($0) } == s }) {
+        if let other = Agent.shortcutOwner(s, in: config, except: config.positions[i].id) {
             throw PerchError(.shortcutTaken, "\(s) is already the shortcut for \(other.name).",
-                             hint: "Clear it there first with `perch positions shortcut clear \(other.id)`.")
+                             hint: "Clear it there first with `\(other.clear)`.")
         }
         config.positions[i].shortcut = s.description
         return PositionView(config.positions[i])
@@ -661,17 +685,32 @@ public final class Agent: @unchecked Sendable {
 
     // MARK: - Shortcuts, config, sync
 
-    public struct ShortcutCheck: Encodable { var position: String; var shortcut: String?; var keys: String?; var problems: [String] }
+    public struct ShortcutCheck: Encodable {
+        var position: String?
+        var layout: String?
+        var shortcut: String?
+        var keys: String?
+        var problems: [String]
+    }
 
+    /// Positions first, then layouts. The host keys a layout's problem as
+    /// "layout:<id>".
     func shortcutsCheck() throws -> [ShortcutCheck] {
         let config = try store.load()
         let issues = Validation.check(config)
         let registered = host.shortcutProblems()
-        return config.positions.map { s in
+        func keys(_ s: String?) -> String? { s.flatMap { try? Shortcut($0) }?.symbols }
+        let positions = config.positions.map { s in
             var problems = issues.filter { $0.path == "positions[\(s.id)].shortcut" }.map(\.message)
             if let r = registered[s.id] { problems.append(r) }
-            return ShortcutCheck(position: s.id, shortcut: s.shortcut, keys: s.shortcut.flatMap { try? Shortcut($0) }?.symbols, problems: problems)
+            return ShortcutCheck(position: s.id, shortcut: s.shortcut, keys: keys(s.shortcut), problems: problems)
         }
+        let layouts = config.layouts.map { l in
+            var problems = issues.filter { $0.path == "layouts[\(l.id)].shortcut" }.map(\.message)
+            if let r = registered["layout:\(l.id)"] { problems.append(r) }
+            return ShortcutCheck(layout: l.id, shortcut: l.shortcut, keys: keys(l.shortcut), problems: problems)
+        }
+        return positions + layouts
     }
 
     public struct Checked: Encodable { var file: String; var ok: Bool; var problems: [ValidationIssue] }

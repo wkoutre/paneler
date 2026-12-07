@@ -395,6 +395,9 @@ import Testing
         config.positions[0].frames[0].size = "2560x1440"
         config.positions[0].frames[0].area = .visible
         config.positions[0].frames[0].anchor = .center
+        config.layouts = [Layout(id: "desk", name: "Desk", shortcut: "ctrl+opt+cmd+1", auto: true, screens: ["studio"],
+                                 windows: [LayoutWindow(app: "com.apple.Safari", appName: "Safari", title: "Home", display: "studio",
+                                                        x: 0, y: 0, w: 100, h: 100, size: "2560x1440", desktop: 2)])]
         let written = try JSONSerialization.jsonObject(with: Files.encoder.encode(config)) as! [String: Any]
 
         #expect(Set(written.keys).isSubset(of: properties(schema)))
@@ -408,6 +411,12 @@ import Testing
             #expect(Set(position.keys).isSubset(of: properties(defs["position"])))
             for frame in position["frames"] as! [[String: Any]] {
                 #expect(Set(frame.keys).isSubset(of: properties(defs["frame"])))
+            }
+        }
+        for layout in written["layouts"] as! [[String: Any]] {
+            #expect(Set(layout.keys).isSubset(of: properties(defs["layout"])))
+            for window in layout["windows"] as! [[String: Any]] {
+                #expect(Set(window.keys).isSubset(of: properties(defs["layoutWindow"])))
             }
         }
         #expect(written["$schema"] as? String == schema["$id"] as? String)

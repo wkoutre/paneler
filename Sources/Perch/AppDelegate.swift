@@ -68,10 +68,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // The new value is readable a moment after the notification.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.model.reload() }
         }
-        // Displays came or went, or changed resolution: refresh what the window shows.
+        model.noteDisplays()
+        // Displays came or went, or changed resolution: refresh what the window
+        // shows, and put back a layout saved for these displays.
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.model.reload() } }
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.model.reload()
+                self?.model.applyAutoLayout()
+            }
+        }
 
         // PERCH_APPEARANCE, PERCH_OPEN_SETTINGS=<page>, PERCH_SHOW=welcome|capture:
         // for screenshots and tests, without touching the Mac's own settings.
@@ -149,9 +156,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let problem = model.shortcutProblems[position.id] { i.toolTip = problem }
             menu.addItem(i)
         }
+        if !model.config.layouts.isEmpty {
+            menu.addItem(.separator())
+            let header = NSMenuItem(title: "Layouts", action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            menu.addItem(header)
+            for layout in model.config.layouts {
+                let i = item("Put Back \(layout.name)", #selector(applyLayoutAction(_:)))
+                i.representedObject = layout.id
+                if let text = layout.shortcut, let s = try? Shortcut(text) { i.setShortcut(s) }
+                if let problem = model.shortcutProblems[Model.layoutPrefix + layout.id] { i.toolTip = problem }
+                menu.addItem(i)
+            }
+        }
         menu.addItem(.separator())
         menu.addItem(item("New Position From a Window…", #selector(newPositionAction)))
         menu.addItem(item("Ready-Made Positions…", #selector(showPositions)))
+        menu.addItem(item("Save Windows as a Layout…", #selector(showLayouts)))
         menu.addItem(.separator())
         if Updater.shared.isAvailable { menu.addItem(item("Check for Updates…", #selector(checkForUpdates))) }
         menu.addItem(item("Settings…", #selector(showSettingsAction), key: ","))
@@ -169,6 +190,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func snapPosition(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
         model.snap(id)
+    }
+
+    @objc private func applyLayoutAction(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        model.applyLayout(id)
+    }
+
+    @objc private func showLayouts() {
+        model.page = .layouts
+        showSettings()
     }
 
     @objc private func openAccessibility() {

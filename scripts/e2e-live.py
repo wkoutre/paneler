@@ -157,7 +157,7 @@ try:
 
     # Hot keys registered with macOS.
     time.sleep(0.5)  # the app re-registers hot keys after each change to perch.json
-    left = next(c for c in perch("shortcuts", "check") if c["position"] == "left")
+    left = next(c for c in perch("shortcuts", "check") if c.get("position") == "left")
     check("the position's shortcut registered with macOS", left["problems"] == [] and left["keys"] == "⌃⌥⌘F18", json.dumps(left))
 
     # Errors keep their codes.
@@ -231,7 +231,7 @@ try:
     two = {"x": vis["x"], "y": vis["y"], "w": round(vis["w"] * 2 / 3), "h": vis["h"]}
     check("and cycles to its next cell", close(window_frame(wid), two), json.dumps(window_frame(wid)))
     time.sleep(0.5)
-    imported_keys = [c for c in perch("shortcuts", "check") if c["position"].startswith("btt-")]
+    imported_keys = [c for c in perch("shortcuts", "check") if (c.get("position") or "").startswith("btt-")]
     check("imported shortcuts register with macOS", len(imported_keys) == 3 and all(c["problems"] == [] for c in imported_keys),
           json.dumps(imported_keys))
 
@@ -247,9 +247,34 @@ try:
     perch("snap", "maximize", "--window", str(wid))
     check("maximize fills the visible area", close(window_frame(wid), vis), json.dumps(window_frame(wid)))
     time.sleep(0.5)
-    ready_keys = [c for c in perch("shortcuts", "check") if c["position"] in ("left-half", "maximize")]
+    ready_keys = [c for c in perch("shortcuts", "check") if c.get("position") in ("left-half", "maximize")]
     check("ready-made shortcuts register with macOS", len(ready_keys) == 2 and all(c["problems"] == [] for c in ready_keys),
           json.dumps(ready_keys))
+
+    # Layouts: only the test window, so no real app on this Mac moves.
+    perch("move", "--window", str(wid), "--x", "200", "--y", "90", "--w", "700", "--h", "480", "--display", "e2e")
+    placed = window_frame(wid)
+    saved = perch("layouts", "save", "E2E Desk", "--apps", "perch-e2e-window", "--shortcut", "ctrl+opt+cmd+f16")
+    lw = saved["layout"]["windows"]
+    check("a layout saves only the apps asked for", saved["created"] and len(lw) == 1 and lw[0]["display"] == "e2e", json.dumps(saved))
+    check("the layout knows which Desktop the window is on", isinstance(lw[0].get("desktop"), int) and lw[0]["desktop"] >= 1,
+          json.dumps(lw[0]))
+    perch("move", "--window", str(wid), "--x", "0", "--y", "0", "--w", "500", "--h", "400", "--display", "e2e")
+    moved_away = window_frame(wid)
+    dry = perch("layouts", "apply", "e2e-desk", "--dry-run")
+    check("layout dry run says where, without moving", len(dry["moved"]) == 1 and close(dry["moved"][0]["requested"], placed)
+          and close(window_frame(wid), moved_away), json.dumps(dry))
+    applied = perch("layouts", "apply", "e2e-desk")
+    check("applying the layout puts the window back", close(window_frame(wid), placed) and applied["missing"] == [],
+          json.dumps(applied))
+    time.sleep(0.5)
+    layout_keys = [c for c in perch("shortcuts", "check") if c.get("layout") == "e2e-desk"]
+    check("the layout's shortcut registers with macOS", len(layout_keys) == 1 and layout_keys[0]["problems"] == [],
+          json.dumps(layout_keys))
+    code, text = perch("positions", "shortcut", "set", "left", "ctrl+opt+cmd+f16", ok=False)
+    check("a position can't take a layout's shortcut", code != 0 and "SHORTCUT_TAKEN" in text, text)
+    perch("layouts", "remove", "e2e-desk")
+    check("a removed layout is gone", perch("layouts", "list") == [])
 finally:
     for p in reversed(procs):
         p.terminate()

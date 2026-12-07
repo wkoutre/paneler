@@ -10,18 +10,30 @@ public struct PerchConfig: Codable, Equatable, Sendable {
     /// Your names for displays, keyed by a short key ("studio", "laptop").
     public var displays: [String: DisplayEntry]
     public var positions: [Position]
+    /// Where each of your apps goes, for a set of displays.
+    public var layouts: [Layout]
 
-    public init(displays: [String: DisplayEntry] = [:], positions: [Position] = []) {
+    public init(displays: [String: DisplayEntry] = [:], positions: [Position] = [], layouts: [Layout] = []) {
         self.schema = PerchConfig.schemaURL
         self.version = PerchConfig.currentVersion
         self.displays = displays
         self.positions = positions
+        self.layouts = layouts
     }
 
     public static let schemaURL = "https://raw.githubusercontent.com/wkoutre/perch/main/schema/perch.schema.json"
 
     enum CodingKeys: String, CodingKey {
-        case schema = "$schema", version, displays, positions
+        case schema = "$schema", version, displays, positions, layouts
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(schema, forKey: .schema)
+        try c.encode(version, forKey: .version)
+        try c.encode(displays, forKey: .displays)
+        try c.encode(positions, forKey: .positions)
+        if !layouts.isEmpty { try c.encode(layouts, forKey: .layouts) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -33,12 +45,75 @@ public struct PerchConfig: Codable, Equatable, Sendable {
         let legacy = try decoder.container(keyedBy: Legacy.self)
         positions = try c.decodeIfPresent([Position].self, forKey: .positions)
             ?? legacy.decodeIfPresent([Position].self, forKey: .spots) ?? []
+        layouts = try c.decodeIfPresent([Layout].self, forKey: .layouts) ?? []
     }
+
+    public func layout(_ id: String) -> Layout? { layouts.first { $0.id == id } }
 
     private enum Legacy: String, CodingKey { case spots }
 
     public func position(_ id: String) -> Position? { positions.first { $0.id == id } }
     public func positionIndex(_ id: String) -> Int? { positions.firstIndex { $0.id == id } }
+}
+
+/// Where each of your apps goes, for one set of displays: "browser on the
+/// left of the studio, Messages on the right of the laptop". One shortcut puts
+/// every window back; with `auto`, Perch does it when these displays connect.
+public struct Layout: Codable, Equatable, Sendable {
+    public var id: String
+    public var name: String
+    public var shortcut: String?
+    /// Put the windows back by itself when exactly these displays are connected.
+    public var auto: Bool?
+    /// The display keys connected when it was saved, sorted.
+    public var screens: [String]
+    public var windows: [LayoutWindow]
+
+    public init(id: String, name: String, shortcut: String? = nil, auto: Bool? = nil, screens: [String], windows: [LayoutWindow]) {
+        self.id = id
+        self.name = name
+        self.shortcut = shortcut
+        self.auto = auto
+        self.screens = screens
+        self.windows = windows
+    }
+}
+
+/// One window of a layout: which app, which of its windows, and where.
+public struct LayoutWindow: Codable, Equatable, Sendable {
+    /// Bundle id ("com.apple.Safari").
+    public var app: String
+    /// The app's name when saved, for people reading the file.
+    public var appName: String?
+    /// The window's title when saved: matched first, so each of an app's
+    /// windows goes back to its own place. Nil: the app's windows in order.
+    public var title: String?
+    /// Display key; x, y, w, h from its top-left corner, in points.
+    public var display: String
+    public var x: Double
+    public var y: Double
+    public var w: Double
+    public var h: Double
+    /// The display's size when saved ("2560x1440"): on another resolution the
+    /// window keeps the same share of the screen.
+    public var size: String?
+    /// The Desktop (Space) it was on, counted from 1 on its display, when
+    /// macOS said.
+    public var desktop: Int?
+
+    public init(app: String, appName: String? = nil, title: String? = nil, display: String,
+                x: Double, y: Double, w: Double, h: Double, size: String? = nil, desktop: Int? = nil) {
+        self.size = size
+        self.app = app
+        self.appName = appName
+        self.title = title
+        self.display = display
+        self.x = x
+        self.y = y
+        self.w = w
+        self.h = h
+        self.desktop = desktop
+    }
 }
 
 /// How Perch recognizes one display, and what you call it.

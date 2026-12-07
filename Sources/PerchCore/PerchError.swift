@@ -25,6 +25,8 @@ public struct PerchError: Error, Equatable, Sendable, CustomStringConvertible {
         case displayNotConnected = "DISPLAY_NOT_CONNECTED"
         case unknownPosition = "UNKNOWN_POSITION"
         case positionExists = "POSITION_EXISTS"
+        case unknownLayout = "UNKNOWN_LAYOUT"
+        case layoutExists = "LAYOUT_EXISTS"
         case noFrameForDisplay = "NO_FRAME_FOR_DISPLAY"
         case badShortcut = "BAD_SHORTCUT"
         case shortcutTaken = "SHORTCUT_TAKEN"

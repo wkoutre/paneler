@@ -73,10 +73,14 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
     public func windows(app: String?) throws -> [WindowInfo] {
         try requireTrust()
         var out: [WindowInfo] = []
+        let desktops = Desktops.numbers()
         for running in Self.apps(matching: app) {
             let appElement = element(app: running.processIdentifier)
             for w in elements(of: appElement) {
-                if let info = info(w, app: running) { out.append(info) }
+                if var info = info(w, app: running) {
+                    info.desktop = Desktops.desktop(of: info.id, numbers: desktops)
+                    out.append(info)
+                }
             }
         }
         return out
