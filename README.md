@@ -13,6 +13,8 @@ Free and open source (MIT). No account, no telemetry; the only network request i
 - **Ready-made positions**: halves, thirds, quarters, maximize and center, for every display, in one click (or `perch positions presets add halves`). Press left half again for two thirds, then one third.
 - **Your shortcuts**: any modifier combination with a letter, digit, arrow, F key or punctuation. Perch checks for clashes with macOS and other apps.
 - **Save where it is now**: **New Position…** opens a small panel that shows, live, which window it will save and where that window is. Click a window, move it where you like, name it, pick a shortcut, save (or `perch positions capture`).
+- **Layouts**: put your windows where you like them (browser on the left of the big display, Messages on the right of the laptop) and save them as a layout in **Settings › Layouts**. One shortcut puts every window back, and with **Put back by itself** Perch does it when you connect those displays again (or `perch layouts save desk --shortcut ctrl+opt+cmd+l --auto`). Windows match by app, then title.
+- **Desktops**: a layout remembers which Desktop each window was on. macOS lets an app move only the windows on the Desktop you're looking at, and refuses moves between Desktops (since macOS 15, without turning off System Integrity Protection), so press the layout's shortcut once on each Desktop.
 - **Fallback**: on a display a position has no frame for, Perch can scale a frame from another display, or tell you.
 - **Doctor**: `perch doctor` checks everything that can stop a shortcut from working (permission, perch.json, shortcuts another app holds, displays and positions with no frame) and names the command that fixes each.
 - **Coming from BetterTouchTool**: `perch import btt` (or **Import from BetterTouchTool…** in Settings › Positions) turns your BetterTouchTool window actions into positions, keyboard shortcuts included. See [Moving from BetterTouchTool](#moving-from-bettertouchtool).
@@ -44,6 +46,8 @@ perch positions frame set code --display laptop --x 0 --y 0 --w 1100 --h 900 --a
 perch snap code --app Safari
 perch move --x 100 --y 80 --w 1200 --h 800 --display studio
 perch positions capture chat          # where the focused window is now
+perch layouts save desk --auto        # remember where every window is
+perch layouts apply desk              # and put them all back
 perch config check
 perch sync folder "~/Library/Mobile Documents/com~apple~CloudDocs/Perch"
 perch login set on                # open Perch at login
