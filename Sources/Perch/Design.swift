@@ -22,22 +22,24 @@ extension DS {
 
 // MARK: - Page and section
 
-/// A page: a scrolling column of sections on the canvas, under the window's
-/// transparent title bar.
+/// A page: a scrolling column of sections on the canvas. Only the canvas
+/// reaches under the window's transparent title bar; the scroll view stays
+/// below it (a scroll view under the title bar draws through the system's
+/// scroll edge layer, which window snapshots render blank).
 struct PageForm<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Space.space6) { content }
                 .padding(.horizontal, DS.Space.space8)
-                // The page title lines up with the navigation header, below the traffic lights.
-                .padding(.top, 44)
+                // Below the title bar, level with the navigation header.
+                .padding(.top, DS.Space.space4)
                 .padding(.bottom, DS.Space.space8)
                 .frame(maxWidth: 760, alignment: .leading)
                 .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.automatic)
-        .background(DS.Palette.canvas)
+        .background(DS.Palette.canvas.ignoresSafeArea())
     }
 }
 

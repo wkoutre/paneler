@@ -39,7 +39,7 @@ private struct DSButtonBody: View {
                 .strokeBorder(kind == .secondary ? DS.Palette.border : .clear, lineWidth: 1))
             .shadow(color: kind == .primary && enabled ? DS.Palette.accent.opacity(0.25) : .clear, radius: 3, y: 1)
             .scaleEffect(pressed ? 0.98 : 1)
-            .opacity(enabled ? 1 : 0.45)
+            .opacity(enabled || kind == .primary ? 1 : 0.45)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .animation(DS.Motion.fast, value: hovering)
@@ -48,7 +48,9 @@ private struct DSButtonBody: View {
 
     private var foreground: Color {
         switch kind {
-        case .primary: DS.Palette.onAccent
+        // A disabled primary turns into a quiet grey button: accent dimmed by
+        // opacity put its label at about 2:1 on the dark canvas.
+        case .primary: enabled ? DS.Palette.onAccent : DS.Palette.textTertiary
         case .secondary: DS.Palette.text
         case .ghost: DS.Palette.accentText
         case .destructive: DS.Palette.danger
@@ -58,7 +60,7 @@ private struct DSButtonBody: View {
     private func fill(pressed: Bool) -> Color {
         let active = enabled && (hovering || pressed)
         switch kind {
-        case .primary: return active ? DS.Palette.accentHover : DS.Palette.accent
+        case .primary: return !enabled ? DS.Palette.hover : active ? DS.Palette.accentHover : DS.Palette.accent
         case .secondary: return active ? DS.Palette.hover : DS.Palette.panel
         case .ghost: return active ? DS.Palette.accentTint : .clear
         case .destructive: return active ? DS.Palette.dangerTint : .clear

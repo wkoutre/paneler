@@ -12,8 +12,8 @@ struct SettingsView: View {
         HStack(spacing: 0) {
             NavColumn(model: model)
                 .frame(width: DS.Size.sizeSidebar)
-                .background(DS.Palette.sidebar)
-            Rectangle().fill(DS.Palette.borderSubtle).frame(width: 1)
+                .background(DS.Palette.sidebar.ignoresSafeArea())
+            Rectangle().fill(DS.Palette.borderSubtle).frame(width: 1).ignoresSafeArea()
             PageForm {
                 Banners(model: model)
                 switch model.page {
@@ -26,7 +26,6 @@ struct SettingsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .ignoresSafeArea()
         .dsDefaults()
         .frame(minWidth: 780, minHeight: 540)
         .onAppear { model.checkHealth() }
@@ -76,7 +75,7 @@ struct NavColumn: View {
         }
         .padding(.horizontal, DS.Space.space3)
         // Clear the window's traffic lights.
-        .padding(.top, 44)
+        .padding(.top, DS.Space.space4)
         .padding(.bottom, DS.Space.space4)
     }
 }
@@ -558,6 +557,8 @@ struct PresetsSheet: View {
     @ObservedObject var model: Model
     let close: () -> Void
     @State private var message: String?
+    /// Tall enough for all four sets without scrolling.
+    static let size = CGSize(width: 660, height: 780)
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.space4) {
@@ -567,7 +568,7 @@ struct PresetsSheet: View {
                 VStack(alignment: .leading, spacing: DS.Space.space3) {
                     ForEach(Presets.all, id: \.id) { set in
                         let added = set.positions.filter { model.config.position($0.id) != nil }.count
-                        Card {
+                        Card(padding: DS.Space.space3) {
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(set.name).font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
@@ -593,8 +594,10 @@ struct PresetsSheet: View {
                         }
                     }
                 }
-                .padding(.vertical, DS.Space.space1)
+                // Room for the cards' edges and shadows inside the scroll view.
+                .padding(DS.Space.space1)
             }
+            .padding(.horizontal, -DS.Space.space1)
             if let message { Note(text: message) }
             HStack {
                 CommandHint(command: "perch positions presets list")
@@ -603,7 +606,7 @@ struct PresetsSheet: View {
             }
         }
         .padding(DS.Space.space8)
-        .frame(width: 660, height: 720)
+        .frame(width: PresetsSheet.size.width, height: PresetsSheet.size.height)
         .background(DS.Palette.canvas)
         .dsDefaults()
     }

@@ -118,7 +118,7 @@ struct WelcomeView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text(text)
+            Text(LocalizedStringKey(text))
                 .font(DS.TextStyle.body)
                 .foregroundStyle(DS.Palette.textSecondary)
                 .lineSpacing(4)
@@ -144,6 +144,8 @@ struct WelcomeView: View {
                 idea("Press again", "Press a shortcut again to move to its next place.",
                      [Rect(x: 0, y: 0, w: 107, h: 100), Rect(x: 0, y: 0, w: 53, h: 100)])
             }
+            // As tall as the tallest card's words, all three the same height.
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -219,7 +221,6 @@ struct WelcomeView: View {
                             }
                         }
                     }
-                    .buttonStyle(.dsPrimary)
                     .disabled(toAdd.isEmpty)
                     if let added { Note(text: added) }
                 }
@@ -240,9 +241,10 @@ struct WelcomeView: View {
                  text: "Put a window exactly where you like it, for example your browser on the left two thirds of your big display. Perch saves that exact place, and puts any window there with your shortcut.") {
             VStack(alignment: .leading, spacing: DS.Space.space3) {
                 Card {
+                    Text("Save one window's place").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
                     Text("A small panel shows which window it will save, live, as you click around. Nothing is saved until you press Save.")
                         .font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
-                    Button("New Position…", action: actions.newPosition).buttonStyle(.dsPrimary)
+                    Button("New Position…", action: actions.newPosition)
                 }
                 Card {
                     Text("Bring back a whole desk").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
@@ -263,7 +265,7 @@ struct WelcomeView: View {
                 if let commandMessage { Note(text: commandMessage) }
                 Text("2. Give your agent this").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
                 Quote(text: GeneralPane.agentPrompt)
-                Button("Copy Prompt") { copyToPasteboard(GeneralPane.agentPrompt) }.buttonStyle(.dsPrimary)
+                Button("Copy Prompt") { copyToPasteboard(GeneralPane.agentPrompt) }
             }
             .frame(maxWidth: 480)
         }

@@ -186,9 +186,11 @@ struct SaveLayoutSheet: View {
         VStack(alignment: .leading, spacing: DS.Space.space4) {
             PageHeader(title: "Save current windows",
                        subtitle: "Perch remembers where each of these windows is, on the displays you have now. Minimized and full-screen windows are left out.")
-            VStack(alignment: .leading, spacing: DS.Space.space2) {
-                Text("Name").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
-                DSTextField(label: "Layout name", text: $name, prompt: "Layout name, e.g. Desk").frame(maxWidth: 320)
+            DSSection("Layout") {
+                SettingRow(title: "Name") {
+                    DSTextField(label: "Layout name", text: $name, prompt: "Layout name, e.g. Desk").frame(width: 260)
+                }
+                Toggle("Put back by itself when these displays connect", isOn: $auto)
             }
             DSSection("Windows") {
                 if windows.isEmpty {
@@ -205,9 +207,7 @@ struct SaveLayoutSheet: View {
                 }
                 if windows.count > 10 { Text("and \(windows.count - 10) more").foregroundStyle(DS.Palette.textTertiary) }
             }
-            Toggle("Put back by itself when these displays connect", isOn: $auto)
             if let message { Note(text: message, isError: true) }
-            Spacer(minLength: 0)
             HStack {
                 CommandHint(command: "perch layouts save \"\(name)\"")
                 Spacer()

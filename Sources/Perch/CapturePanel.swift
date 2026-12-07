@@ -90,9 +90,16 @@ struct CaptureView: View {
                     }
                     FrameMap(display: screen.frame, frames: [w.frame], width: 324)
                     let r = w.frame.relative(to: screen.frame)
-                    Text("x \(fmtNumber(r.x)) · y \(fmtNumber(r.y)) · \(fmtNumber(r.w)) × \(fmtNumber(r.h)) on \(label(screen))")
-                        .font(DS.TextStyle.code).foregroundStyle(DS.Palette.textTertiary)
-                        .lineLimit(1).truncationMode(.middle)
+                    // The numbers never truncate; a long display name gives way.
+                    HStack(spacing: DS.Space.space2) {
+                        Text("x \(fmtNumber(r.x))  y \(fmtNumber(r.y))  \(fmtNumber(r.w)) × \(fmtNumber(r.h))")
+                            .font(DS.TextStyle.code).foregroundStyle(DS.Palette.textSecondary)
+                            .lineLimit(1).fixedSize()
+                        Spacer(minLength: 0)
+                        Text(label(screen))
+                            .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
+                            .lineLimit(1).truncationMode(.tail)
+                    }
                 } else {
                     VStack(spacing: DS.Space.space2) {
                         Image(systemName: "cursorarrow.click.2").font(.system(size: 22)).foregroundStyle(DS.Palette.textTertiary)
