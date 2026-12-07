@@ -110,6 +110,45 @@ public enum Validation {
                 if !(f.h > 0) { error("\(fp).h", "Height must be more than 0.") }
             }
         }
+
+        var layoutIDs = Set<String>()
+        for layout in config.layouts {
+            let p = "layouts[\(layout.id)]"
+            if !isSlug(layout.id) { error("\(p).id", "Layout ids use lowercase letters, digits and dashes.") }
+            if !layoutIDs.insert(layout.id).inserted { error("\(p).id", "Two layouts have the id \"\(layout.id)\".") }
+            if layout.name.trimmingCharacters(in: .whitespaces).isEmpty { error("\(p).name", "A layout needs a name.") }
+            if let text = layout.shortcut {
+                do {
+                    let s = try Shortcut(text)
+                    if let other = shortcuts[s] {
+                        error("\(p).shortcut", "\(s) is already the shortcut for \(other).")
+                    } else {
+                        shortcuts[s] = layout.id
+                    }
+                    if let what = Shortcut.systemShortcuts[s.description] {
+                        warn("\(p).shortcut", "\(s) is macOS's shortcut for \(what).")
+                    }
+                } catch let e as PerchError {
+                    error("\(p).shortcut", e.message)
+                } catch {}
+            }
+            for key in layout.screens where config.displays[key] == nil {
+                error("\(p).screens", "No display is named \"\(key)\".")
+            }
+            if layout.windows.isEmpty { warn("\(p).windows", "No windows yet, so the layout does nothing.") }
+            for (i, w) in layout.windows.enumerated() {
+                let wp = "\(p).windows[\(i)]"
+                if w.app.isEmpty { error("\(wp).app", "Needs the app's bundle id.") }
+                if config.displays[w.display] == nil { error("\(wp).display", "No display is named \"\(w.display)\".") }
+                if let s = w.size, DisplaySize(s) == nil { error("\(wp).size", "\"\(s)\" isn't a size like 2560x1440.") }
+                for (name, v) in [("x", w.x), ("y", w.y), ("w", w.w), ("h", w.h)] where !v.isFinite {
+                    error("\(wp).\(name)", "Must be a number.")
+                }
+                if !(w.w > 0) { error("\(wp).w", "Width must be more than 0.") }
+                if !(w.h > 0) { error("\(wp).h", "Height must be more than 0.") }
+                if let d = w.desktop, d < 1 { error("\(wp).desktop", "Desktops count from 1.") }
+            }
+        }
         return issues
     }
 

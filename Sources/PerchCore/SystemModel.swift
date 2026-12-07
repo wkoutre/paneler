@@ -82,11 +82,15 @@ public struct WindowInfo: Codable, Equatable, Sendable {
     public var frame: Rect
     public var fullscreen: Bool
     public var minimized: Bool
+    /// The Desktop (Space) it's on, from 1 on its display; nil when macOS
+    /// wouldn't say or it's on every Desktop.
+    public var desktop: Int?
 
     public init(
         id: UInt32, pid: Int32 = 0, app: String, bundleID: String? = nil, title: String = "",
-        frame: Rect, fullscreen: Bool = false, minimized: Bool = false
+        frame: Rect, fullscreen: Bool = false, minimized: Bool = false, desktop: Int? = nil
     ) {
+        self.desktop = desktop
         self.id = id
         self.pid = pid
         self.app = app
