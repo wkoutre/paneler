@@ -699,7 +699,7 @@ struct DisplayRowView: View {
     @State private var key = ""
 
     var body: some View {
-        HStack(spacing: DS.Space.space3) {
+        HStack(alignment: .top, spacing: DS.Space.space3) {
             Group {
                 if let screen = model.screens.first(where: { $0.id == row.displayID }) {
                     FrameMap(display: screen.frame, frames: [], width: 56)
@@ -709,26 +709,41 @@ struct DisplayRowView: View {
                 }
             }
             .frame(width: 56)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.label).font(DS.TextStyle.bodyStrong).foregroundStyle(row.connected ? DS.Palette.text : DS.Palette.textTertiary)
-                Text([row.size, row.connected ? (row.main == true ? "main" : nil) : "not connected"].compactMap { $0 }.joined(separator: " · "))
-                    .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
-            }
-            Spacer()
-            DSTextField(label: "Short name", text: $key, prompt: "Short name, e.g. studio", monospaced: true) {
-                if !key.isEmpty, key != row.key { save() }
-            }
-                .frame(width: 200)
-                .disabled(!row.connected && row.key == nil)
-                .onAppear { key = row.key ?? "" }
-            if row.connected {
-                Button(row.key == nil ? "Name" : "Rename", action: save)
-                    .disabled(key.isEmpty || key == row.key)
-            }
-            if let k = row.key {
-                Button("Forget") { model.run("displays.forget", ["display": .string(k), "force": .bool(true)]) }
-                    .buttonStyle(.dsDestructive)
-                    .help("Forget this display and remove its places from every position.")
+            // Two lines, and the words and buttons never shrink: on one line
+            // at the window's smallest width the 200 pt field squeezed the
+            // name into two lines, the size to "7680x21" and the buttons to
+            // "Re…" and "Fo…". Unshrinkable parts also make a row that is too
+            // wide show up in the snapshots' fit.txt instead of truncating.
+            VStack(alignment: .leading, spacing: DS.Space.space2) {
+                HStack(alignment: .top, spacing: DS.Space.space2) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.label).font(DS.TextStyle.bodyStrong).foregroundStyle(row.connected ? DS.Palette.text : DS.Palette.textTertiary)
+                        Text([row.size, row.connected ? (row.main == true ? "main" : nil) : "not connected"].compactMap { $0 }.joined(separator: " · "))
+                            .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
+                    }
+                    .fixedSize()
+                    Spacer(minLength: DS.Space.space2)
+                    if let k = row.key {
+                        Button("Forget") { model.run("displays.forget", ["display": .string(k), "force": .bool(true)]) }
+                            .buttonStyle(.dsDestructive)
+                            .fixedSize()
+                            .help("Forget this display and remove its places from every position.")
+                    }
+                }
+                HStack(spacing: DS.Space.space2) {
+                    DSTextField(label: "Short name", text: $key, prompt: "Short name, e.g. studio", monospaced: true) {
+                        if !key.isEmpty, key != row.key { save() }
+                    }
+                        .frame(maxWidth: 240)
+                        .disabled(!row.connected && row.key == nil)
+                        .onAppear { key = row.key ?? "" }
+                    if row.connected {
+                        Button(row.key == nil ? "Name" : "Rename", action: save)
+                            .disabled(key.isEmpty || key == row.key)
+                            .fixedSize()
+                    }
+                    Spacer(minLength: 0)
+                }
             }
         }
     }
