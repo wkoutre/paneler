@@ -147,7 +147,7 @@ public struct Shortcut: Equatable, Hashable, Sendable, CustomStringConvertible {
         "ctrl+right": "Mission Control: move right a space",
         "ctrl+up": "Mission Control",
         "ctrl+down": "Application windows",
-        "cmd+space": "Positionlight",
+        "cmd+space": "Spotlight",
         "cmd+tab": "App Switcher",
         "cmd+shift+3": "Screenshot",
         "cmd+shift+4": "Screenshot",
