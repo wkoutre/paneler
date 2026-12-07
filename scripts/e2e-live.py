@@ -234,6 +234,21 @@ try:
     imported_keys = [c for c in perch("shortcuts", "check") if c["position"].startswith("btt-")]
     check("imported shortcuts register with macOS", len(imported_keys) == 3 and all(c["problems"] == [] for c in imported_keys),
           json.dumps(imported_keys))
+
+    # Ready-made positions: percent frames for every display, press again for the next place.
+    added = perch("positions", "presets", "add", "halves,maximize")
+    check("ready-made halves and maximize are added", {p["id"] for p in added["added"]} >=
+          {"left-half", "right-half", "maximize", "center"}, json.dumps(added))
+    perch("snap", "left-half", "--window", str(wid))
+    check("left half fills the visible area's left half", close(window_frame(wid), half), json.dumps(window_frame(wid)))
+    perch("snap", "left-half", "--window", str(wid))
+    check("pressing left half again gives two thirds", close(window_frame(wid), two), json.dumps(window_frame(wid)))
+    perch("snap", "maximize", "--window", str(wid))
+    check("maximize fills the visible area", close(window_frame(wid), vis), json.dumps(window_frame(wid)))
+    time.sleep(0.5)
+    ready_keys = [c for c in perch("shortcuts", "check") if c["position"] in ("left-half", "maximize")]
+    check("ready-made shortcuts register with macOS", len(ready_keys) == 2 and all(c["problems"] == [] for c in ready_keys),
+          json.dumps(ready_keys))
 finally:
     for p in reversed(procs):
         p.terminate()

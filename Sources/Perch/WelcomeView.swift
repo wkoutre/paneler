@@ -8,6 +8,7 @@ struct WelcomeView: View {
     @ObservedObject var model: Model
     let actions: AppActions
     let close: () -> Void
+    var initialStep = 0
     @State private var step = 0
     @State private var chosen: Set<String> = ["halves", "maximize"]
     @State private var added: String?
@@ -52,6 +53,7 @@ struct WelcomeView: View {
         .padding(DS.space6)
         .frame(width: 600, height: 520)
         .background(DS.ground)
+        .onAppear { step = initialStep }
     }
 
     var intro: some View {

@@ -73,15 +73,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.model.reload() } }
 
+        // PERCH_APPEARANCE, PERCH_OPEN_SETTINGS=<page>, PERCH_SHOW=welcome|capture:
+        // for screenshots and tests, without touching the Mac's own settings.
         let env = ProcessInfo.processInfo.environment
-        if !UserDefaults.standard.bool(forKey: AppDelegate.welcomedKey) && env["PERCH_NO_WELCOME"] != "1" {
+        if let a = env["PERCH_APPEARANCE"] { NSApp.appearance = NSAppearance(named: a == "dark" ? .darkAqua : .aqua) }
+        if let dir = env["PERCH_SNAPSHOT_DIR"] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
+                Snapshots.run(into: URL(fileURLWithPath: dir, isDirectory: true), model: model, actions: actions)
+            }
+        } else if let page = env["PERCH_OPEN_SETTINGS"] {
+            model.page = Page(rawValue: page) ?? .positions
+            showSettings()
+        } else if env["PERCH_SHOW"] == "welcome"
+                    || (!UserDefaults.standard.bool(forKey: AppDelegate.welcomedKey) && env["PERCH_NO_WELCOME"] != "1") {
             showWelcome()
         } else if !model.accessibility {
             model.promptForAccessibility()
             showSettings()
-        } else if env["PERCH_OPEN_SETTINGS"] == "1" {
-            showSettings()
         }
+        if env["PERCH_SHOW"] == "capture" { newPosition() }
     }
 
     /// Opening Perch again (Finder, Spotlight, `open -a Perch`) shows Settings,
