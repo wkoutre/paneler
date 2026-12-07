@@ -174,7 +174,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Ready-Made Positions…", #selector(showPositions)))
         menu.addItem(item("Save Windows as a Layout…", #selector(showLayouts)))
         menu.addItem(.separator())
-        if Updater.shared.isAvailable { menu.addItem(item("Check for Updates…", #selector(checkForUpdates))) }
+        let updater = Updater.shared
+        if let version = updater.readyVersion {
+            menu.addItem(item("Restart to Update to Perch \(version)", #selector(restartToUpdate)))
+        } else if let version = updater.foundVersion {
+            menu.addItem(item("Update to Perch \(version)…", #selector(checkForUpdates)))
+        } else if updater.isAvailable {
+            menu.addItem(item("Check for Updates…", #selector(checkForUpdates)))
+        }
         menu.addItem(item("Settings…", #selector(showSettingsAction), key: ","))
         menu.addItem(item("Quit Perch", #selector(quit), key: "q"))
     }
@@ -185,7 +192,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return i
     }
 
-    @objc private func checkForUpdates() { Updater.shared.checkNow() }
+    // The same `updates.check` and `updates.install` commands the CLI runs.
+    @objc private func checkForUpdates() { model.run("updates.check", reload: false) }
+    @objc private func restartToUpdate() { model.run("updates.install", reload: false) }
 
     @objc private func snapPosition(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
@@ -333,6 +342,30 @@ final class AppHost: AgentHost, @unchecked Sendable {
             }
         }
         return service.status == .enabled
+    }
+
+    /// The updater lives on the main thread; agent commands run on the agent
+    /// queue, which may wait for the main thread (never the other way round).
+    private func onMain<T>(_ body: @MainActor () throws -> T) throws -> T {
+        if Thread.isMainThread { return try MainActor.assumeIsolated(body) }
+        return try DispatchQueue.main.sync { try MainActor.assumeIsolated(body) }
+    }
+
+    func updateSettings(_ change: UpdateChange?) throws -> UpdateState {
+        try onMain {
+            if let change { try Updater.shared.apply(change) }
+            return Updater.shared.state
+        }
+    }
+
+    func updateNow(_ action: UpdateAction) throws -> UpdateState {
+        try onMain {
+            switch action {
+            case .check: try Updater.shared.checkNow()
+            case .install: try Updater.shared.restartToUpdate()
+            }
+            return Updater.shared.state
+        }
     }
 
     /// Links Contents/Helpers/perch into ~/.local/bin. Anything already there
