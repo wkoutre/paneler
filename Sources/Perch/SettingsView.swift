@@ -199,10 +199,13 @@ struct PositionsPane: View {
             PageHeader(title: "Positions",
                        subtitle: "A position is a place for a window, with a keyboard shortcut. Press the shortcut and the window you're using moves there, on whichever display it's on.")
             HStack(spacing: DS.Space.space2) {
-                Button("New Position…", action: actions.newPosition).buttonStyle(.dsPrimary)
-                Button("Ready-Made Positions…") { showPresets = true }
+                // With no positions the empty state carries these two.
+                if !model.config.positions.isEmpty {
+                    Button("New Position…", action: actions.newPosition).buttonStyle(.dsPrimary)
+                    Button("Ready-Made Positions…") { showPresets = true }
+                }
                 Spacer(minLength: 0)
-                Button("Import from BetterTouchTool…", action: importBTT)
+                Button("Import from BTT…", action: importBTT)
                     .buttonStyle(.dsGhost)
                     .help("Turns the window actions in a BetterTouchTool preset into positions, with their shortcuts. Same as `perch import btt`.")
             }
@@ -212,8 +215,8 @@ struct PositionsPane: View {
         if model.config.positions.isEmpty {
             EmptyState(symbol: Page.positions.symbol, tile: Page.positions.tile, title: "No positions yet",
                        text: "Start with ready-made halves, thirds and quarters, or put a window where you want it and save that place as a position.") {
-                Button("Ready-Made Positions…") { showPresets = true }.buttonStyle(.dsPrimary)
-                Button("New Position…", action: actions.newPosition)
+                Button("New Position…", action: actions.newPosition).buttonStyle(.dsPrimary)
+                Button("Ready-Made Positions…") { showPresets = true }
             }
         }
         ForEach(model.config.positions, id: \.id) { position in
@@ -597,6 +600,7 @@ struct PresetsSheet: View {
                 // Room for the cards' edges and shadows inside the scroll view.
                 .padding(DS.Space.space1)
             }
+            .scrollIndicators(.visible)
             .padding(.horizontal, -DS.Space.space1)
             if let message { Note(text: message) }
             HStack {
@@ -730,7 +734,8 @@ struct HealthRow: View {
                     Text(fix).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary).fixedSize(horizontal: false, vertical: true)
                 }
                 if check.status != .ok, fixButton != nil || check.command != nil {
-                    HStack(spacing: DS.Space.space3) {
+                    // The command gets its own line, so it never truncates beside the button.
+                    VStack(alignment: .leading, spacing: DS.Space.space2) {
                         if let fixIt = fixButton { Button(fixIt.0, action: fixIt.1) }
                         if let command = check.command { CommandHint(command: command) }
                     }

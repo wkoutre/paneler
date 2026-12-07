@@ -56,7 +56,7 @@ struct PageHeader<Accessory: View>: View {
                 Text(title).font(DS.TextStyle.title2).tracking(DS.TextStyle.title2Tracking)
                     .foregroundStyle(DS.Palette.text)
                     .accessibilityAddTraits(.isHeader)
-                Text(subtitle).font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary)
+                Text(LocalizedStringKey(subtitle)).font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -92,7 +92,6 @@ struct DSSection<Content: View, Footer: View>: View {
                 Text(title)
                     .font(DS.TextStyle.headline)
                     .foregroundStyle(DS.Palette.text)
-                    .padding(.leading, DS.Space.space1)
                     .accessibilityAddTraits(.isHeader)
             }
             Group(subviews: content) { rows in

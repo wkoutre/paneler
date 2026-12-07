@@ -210,7 +210,7 @@ struct WelcomeView: View {
                         }
                     }
                 }
-                HStack(spacing: DS.Space.space3) {
+                VStack(spacing: DS.Space.space2) {
                     Button("Add These") {
                         model.run("positions.presets.add", ["sets": .array(toAdd.map { .string($0) })], showsErrors: false) { result in
                             switch result {
@@ -224,6 +224,7 @@ struct WelcomeView: View {
                     .disabled(toAdd.isEmpty)
                     if let added { Note(text: added) }
                 }
+                .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: 480)
         }
