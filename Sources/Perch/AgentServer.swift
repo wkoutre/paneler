@@ -89,7 +89,10 @@ final class AgentServer: @unchecked Sendable {
 
         var data = Data()
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
-        while data.count < 1 << 20 {
+        // Room for `import.btt`, which carries all of BetterTouchTool's
+        // triggers (often several MB with their icons). Only this user can
+        // connect, so the cap is against mistakes, not attackers.
+        while data.count < 64 << 20 {
             let n = read(client, &buffer, buffer.count)
             if n <= 0 { break }
             data.append(contentsOf: buffer[0..<n])

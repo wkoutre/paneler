@@ -313,8 +313,17 @@ export function bttTriggers(file: string | undefined, run = spawnSync): string {
   if (file) {
     const path = file.replace(/^~(?=$|\/)/, homedir())
     try {
-      return readFileSync(path, 'utf8')
+      const bytes = readFileSync(path)
+      if (bytes.subarray(0, 2).toString('latin1') === 'PK') {
+        throw new Errors.IncurError({
+          code: 'BAD_INPUT',
+          message: `${file} is a zip archive.`,
+          hint: 'Unzip it (double-click it in Finder) and pass the .bttpreset or .json file inside.',
+        })
+      }
+      return bytes.toString('utf8')
     } catch (e) {
+      if (e instanceof Errors.IncurError) throw e
       throw new Errors.IncurError({ code: 'BAD_INPUT', message: `Couldn't read ${file}: ${(e as Error).message}` })
     }
   }
