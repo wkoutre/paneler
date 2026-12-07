@@ -4,7 +4,7 @@
 // app's own handling of each request is tested in Swift (Tests/PerchCoreTests).
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -82,6 +82,28 @@ describe('perch CLI', () => {
     }
   })
 
+  test('import btt sends the file it read, and refuses a missing one', async () => {
+    const preset = join(dir, 'mine.bttpreset')
+    writeFileSync(preset, '{"BTTPresetContent":[]}')
+    let r = await run(['import', 'btt', preset, '--dry-run'])
+    expect(r.code, r.stderr).toBe(0)
+    expect(last).toEqual({ command: 'import.btt', input: { json: '{"BTTPresetContent":[]}', dryRun: true } })
+    r = await run(['import', 'btt', join(dir, 'nope.json')])
+    expect(r.code).not.toBe(0)
+    expect(r.stdout + r.stderr).toContain('BAD_INPUT')
+  })
+
+  test('import btt without a file asks BetterTouchTool, and explains when it can\'t', async () => {
+    const { bttTriggers } = await import('../src/bin')
+    const fake = (ok: boolean) => ((cmd: string, args: string[]) => {
+      expect(cmd).toBe('osascript')
+      expect(args.join(' ')).toContain('get_triggers')
+      return ok ? { status: 0, stdout: '[]', stderr: '' } : { status: 1, stdout: '', stderr: 'Application isn’t running.' }
+    }) as any
+    expect(bttTriggers(undefined, fake(true))).toBe('[]')
+    expect(() => bttTriggers(undefined, fake(false))).toThrow(/BetterTouchTool/)
+  })
+
   test('an error from the app keeps its code and hint, and exits non-zero', async () => {
     const r = await run(['spots', 'show', 'nope'])
     expect(r.code).not.toBe(0)
@@ -98,7 +120,7 @@ describe('perch CLI', () => {
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'snap', 'move', 'preview', 'spots capture', 'spots frame set', 'spots frame remove', 'spots shortcut set',
-      'spots shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset']) {
+      'spots shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset', 'import btt']) {
       expect(r.stdout).toContain(`perch ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')

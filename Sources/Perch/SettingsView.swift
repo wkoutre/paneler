@@ -63,6 +63,7 @@ struct Banners: View {
 struct SpotsPane: View {
     @ObservedObject var model: Model
     @State private var newName = ""
+    @State private var importMessage: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -77,15 +78,55 @@ struct SpotsPane: View {
             HStack {
                 TextField("New spot name", text: $newName).frame(maxWidth: 220).onSubmit(add)
                 Button("Add Spot", action: add).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Import from BetterTouchTool…", action: importBTT)
+                    .help("Turns the window actions in a BetterTouchTool preset into spots, with their shortcuts. Same as `perch import btt`.")
                 Spacer()
                 if let app = model.lastApp?.localizedName {
                     Text("Capture uses \(app)'s front window.").font(.caption).foregroundStyle(.secondary)
                 }
             }
+            if let m = importMessage {
+                Text(m).font(.caption).textSelection(.enabled)
+            }
             if let e = model.lastError {
                 Text(e).font(.caption).foregroundStyle(.red).textSelection(.enabled)
             }
         }
+    }
+
+    /// Picks an exported preset (BetterTouchTool › Presets › Export) and
+    /// imports its window actions.
+    func importBTT() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a preset you exported from BetterTouchTool (Presets › Export)."
+        panel.prompt = "Import"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else {
+            importMessage = "Couldn't read \(url.lastPathComponent)."
+            return
+        }
+        model.run("import.btt", ["json": .string(text)], showsErrors: false) { result in
+            switch result {
+            case .success(let any):
+                importMessage = SpotsPane.summary(any as? [String: Any] ?? [:])
+            case .failure(let f):
+                importMessage = f.text
+            }
+        }
+    }
+
+    static func summary(_ d: [String: Any]) -> String {
+        let imported = (d["imported"] as? [[String: Any]]) ?? []
+        let skipped = (d["skipped"] as? [[String: Any]]) ?? []
+        var lines = ["Imported \(imported.count) spot\(imported.count == 1 ? "" : "s")."]
+        for i in imported {
+            for note in (i["notes"] as? [String]) ?? [] { lines.append("\(i["from"] as? String ?? ""): \(note)") }
+        }
+        for s in skipped { lines.append("Skipped \(s["name"] as? String ?? ""): \(s["reason"] as? String ?? "")") }
+        return lines.joined(separator: "\n")
     }
 
     func add() {

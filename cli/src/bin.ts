@@ -10,7 +10,7 @@
 // No network: incur's update check is off (`update: false`).
 
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -306,6 +306,47 @@ const login = Cli.create('login', { description: 'Whether Perch opens when you l
     run: (c) => core('login.set', { on: c.args.state === 'on' }),
   })
 
+/** BetterTouchTool's triggers: from a file, else straight from BetterTouchTool
+ *  (`get_triggers` over AppleScript; macOS asks once to let this terminal
+ *  control BetterTouchTool). */
+export function bttTriggers(file: string | undefined, run = spawnSync): string {
+  if (file) {
+    const path = file.replace(/^~(?=$|\/)/, homedir())
+    try {
+      return readFileSync(path, 'utf8')
+    } catch (e) {
+      throw new Errors.IncurError({ code: 'BAD_INPUT', message: `Couldn't read ${file}: ${(e as Error).message}` })
+    }
+  }
+  const r = run('osascript', ['-e', 'tell application "BetterTouchTool" to get_triggers'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  if (r.status !== 0 || !String(r.stdout ?? '').trim()) {
+    throw new Errors.IncurError({
+      code: 'BTT_UNAVAILABLE',
+      message: `Couldn't read BetterTouchTool's triggers: ${String(r.stderr ?? '').trim() || 'it gave nothing back'}.`,
+      hint: 'Open BetterTouchTool and allow this terminal to control it, or export a preset (BetterTouchTool › Presets › Export) and pass its file.',
+    })
+  }
+  return String(r.stdout)
+}
+
+const imports = Cli.create('import', { description: 'Bring window positions over from another app' })
+  .command('btt', {
+    description:
+      'Turn BetterTouchTool window actions into spots, with their keyboard shortcuts: exact positions, halves, thirds, quarters, ' +
+      'custom anchors and grid cycles. Reads BetterTouchTool directly, or a preset file it exported. Lists what it skipped and why. ' +
+      'Existing spots with the same name are left alone unless --replace',
+    args: z.object({ file: z.string().optional().describe('An exported .bttpreset or JSON file (default: ask BetterTouchTool)') }),
+    options: z.object({
+      'dry-run': z.boolean().optional().describe('Show what would be imported, without changing anything'),
+      replace: z.boolean().optional().describe('Overwrite spots that have the same id'),
+    }),
+    run: (c) => core('import.btt', {
+      json: bttTriggers(c.args.file),
+      dryRun: c.options['dry-run'],
+      replace: c.options.replace,
+    }),
+  })
+
 const command = Cli.create('command', { description: 'The perch command itself' })
   .command('install', {
     description: 'Link this command into ~/.local/bin, so `perch` works in any terminal. Another program called perch there is left alone. onPath says whether ~/.local/bin is on your PATH',
@@ -370,6 +411,7 @@ export const cli = Cli.create('perch', {
   .command(config)
   .command(sync)
   .command(login)
+  .command(imports)
   .command(command)
 
 if (import.meta.main) cli.serve()
