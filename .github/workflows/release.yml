@@ -1,0 +1,355 @@
+name: release
+# Every merge to main ships a release, end to end:
+#   test     make test + make test-cli on the merged commit (no secrets)
+#   version  picks the version and tags it (no secrets, can push):
+#              - Info.plist's version has no tag yet (a PR set it, e.g. 0.4.0):
+#                release it as is, no bump commit
+#              - it is already tagged: bump the patch, commit "perch X.Y.Z"
+#                to main, tag that commit
+#   release  builds, signs, notarizes, staples, then PUBLISHES the GitHub
+#            Release (zip, SHA256SUMS, cask, appcast.xml). Publishing is what
+#            makes installed copies offer the update (their feed follows
+#            releases/latest).
+#   tap      copies the filled-in cask to wkoutre/homebrew-tap.
+#
+# Why one workflow: a tag or commit pushed with GITHUB_TOKEN never starts
+# another workflow run. The bump commit is pushed by the release bot (a GitHub
+# App the main rulesets let through), whose pushes would start workflows, so
+# it says [skip ci]; that is what stops it looping back into this workflow
+# (the actor check below is a second guard).
+#
+# Merges that touch only docs, tests, CI or the setup scripts don't release
+# (paths-ignore).
+# Release one anyway with Actions › release › Run workflow › publish.
+#
+# Run it by hand with publish unchecked for a dry run: it builds and zips
+# unsigned, never sees the signing secrets, and publishes nothing.
+#
+# The signing secrets live in the "release" environment. It must allow the
+# main branch (Settings › Environments › release › Deployment branches and
+# tags), because these jobs run from main, not from a tag. Only people who
+# can push to main can reach it.
+#
+# A failed run: fix the cause, then "Re-run failed jobs". A rerun reuses the
+# version the first attempt tagged, so no version is skipped.
+on:
+  push:
+    branches: ["main"]
+    paths-ignore:
+      - "**/*.md"
+      - "LICENSE"
+      - ".github/**"
+      - "Tests/**"
+      - "cli/test/**"
+      - "scripts/e2e-*" # the live test, not in the app
+      - "scripts/set-release-secrets.sh" # setup helpers, not in the app
+      - "scripts/set-version.sh"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a real release (unchecked: unsigned dry run, publishes nothing)"
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One release at a time; a merge during a release waits for it.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  dry-run:
+    if: github.event_name == 'workflow_dispatch' && !inputs.publish
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # tags and history: the changelog (scripts/gen-changelog.py)
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+          no-cache: true # a release build must not restore a cache others can write
+      - run: ./scripts/check-bun.sh # the build of Bun we pinned, by checksum
+      - run: make test
+      - run: make test-cli
+      - run: ./scripts/release.sh
+      - name: Summary
+        run: |
+          {
+            echo '### Dry run: unsigned, nothing published'
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # main's tip, picked once, so the tests below and the version job see the
+  # same commit. Not the pushed commit: a merge that
+  # queued behind an earlier release must see that release's bump commit.
+  pick:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.actor != 'github-actions[bot]' &&
+      (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # make test + make test-cli on exactly the commit that will ship.
+  test:
+    needs: pick
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.pick.outputs.sha }}
+          persist-credentials: false
+          fetch-depth: 0 # tags and history for gen-changelog.py's self-test
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+          no-cache: true
+      - run: ./scripts/check-bun.sh # the build of Bun we pinned, by checksum
+      - run: make test
+      - run: make test-cli
+
+  version:
+    needs: [pick, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-bot # holds the release bot's key; main only
+    env:
+      BOT_CLIENT_ID: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+    permissions:
+      contents: write # push the bump commit and the tag
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      # The release bot is a GitHub App that the "main: review" and "main:
+      # checks" rulesets let push to main; GITHUB_TOKEN can't be a bypass actor
+      # on a personal account's repo. Until its secrets exist (in the
+      # release-bot environment, main only) this falls back to GITHUB_TOKEN.
+      - name: Release bot token
+        id: bot
+        if: env.BOT_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ env.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.pick.outputs.sha }} # exactly what the tests passed on
+          fetch-depth: 0 # tags, and main's history for the retry below
+          token: ${{ steps.bot.outputs.token || github.token }}
+          persist-credentials: true # zizmor: ignore[artipacked] this job pushes the bump commit and tag
+
+      - name: Pick the version, commit, tag, push
+        id: version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          current=$(./scripts/set-version.sh current)
+
+          # Already tagged (a queued run whose changes an earlier release
+          # already shipped, or a rerun): release that tag again, which is a
+          # no-op once it's published.
+          for tag in $(git tag --points-at HEAD -l 'v*'); do
+            echo "HEAD is already $tag; nothing new to version."
+            echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+
+          if git rev-parse -q --verify "refs/tags/v$current" >/dev/null; then
+            version=$(./scripts/set-version.sh patch)
+            git add Info.plist
+            git commit -m "perch $version [skip ci]"
+            git tag "v$version"
+            # Someone may have merged docs while this ran; replay on top, retry once.
+            if ! git push --atomic origin HEAD:main "v$version"; then
+              git pull --rebase origin main
+              git tag -f "v$version"
+              git push --atomic origin HEAD:main "v$version"
+            fi
+            echo "Bumped $current -> $version"
+          else
+            version=$current
+            git tag "v$version"
+            git push origin "v$version"
+            echo "Info.plist's $version had no tag yet; releasing it as is."
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write # create and publish the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          persist-credentials: false
+          fetch-depth: 0 # tags and history: these release notes
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+          no-cache: true # a release build must not restore a cache others can write
+      - run: ./scripts/check-bun.sh # the build of Bun we pinned, by checksum
+
+      - name: Check the version matches Info.plist
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
+          if [ "$VERSION" != "$version" ]; then
+            echo "Release $VERSION doesn't match Info.plist version $version." >&2
+            exit 1
+          fi
+
+      - name: Import the Developer ID certificate
+        env:
+          CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          UPDATE_KEY: ${{ secrets.SPARKLE_UPDATE_KEY }}
+        run: |
+          if [ -z "$CERTIFICATE_P12" ] || [ -z "$NOTARY_KEY_P8" ] || [ -z "$UPDATE_KEY" ]; then
+            echo "The release environment is missing MACOS_CERTIFICATE_P12, NOTARY_KEY_P8 or SPARKLE_UPDATE_KEY." >&2
+            exit 1
+          fi
+          (umask 077 && printf '%s' "$UPDATE_KEY" > "$RUNNER_TEMP/update.key")
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          keychain_password=$(uuidgen)
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          printf '%s' "$NOTARY_KEY_P8" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+
+      - name: Build, sign, notarize
+        env:
+          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+          REQUIRE_SIGNING: "1"
+        run: NOTARY_KEY="$RUNNER_TEMP/notary.p8" UPDATE_KEY="$RUNNER_TEMP/update.key" ./scripts/release.sh
+
+      - name: Clean up signing material
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/update.key"
+          security delete-keychain "$RUNNER_TEMP/release.keychain-db" 2>/dev/null || true
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          # The notes are this release's entry in the changelog
+          # (scripts/gen-changelog.py), read from the squash commits.
+          python3 scripts/gen-changelog.py --markdown "$VERSION" > "$RUNNER_TEMP/notes.md"
+          files="dist/Perch-$VERSION.zip dist/Perch-macos.zip dist/SHA256SUMS dist/perch.rb dist/appcast.xml"
+          # Upload everything to a draft first, then publish in one step, so
+          # the appcast never goes live before the zip it points at. Each try
+          # starts from what GitHub has now, so a call that answered 500 but
+          # did create the draft is picked up, not repeated.
+          publish() {
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null | grep -qx false; then
+              echo "$tag is already published; nothing to do."
+              return 0
+            elif gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber $files || return 1
+            else
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+                --title "Perch $VERSION" --notes-file "$RUNNER_TEMP/notes.md" $files || return 1
+            fi
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          }
+          # GitHub's API sometimes answers 500 (a betterlink release failed that
+          # way after signing and notarizing). Try again rather than lose the run.
+          for attempt in 1 2 3 4; do
+            publish && break
+            if [ "$attempt" = 4 ]; then
+              echo "Publishing $tag failed 4 times; re-run the failed job." >&2
+              exit 1
+            fi
+            echo "::warning::Publishing $tag failed (try $attempt); retrying in $((attempt * 20))s."
+            sleep $((attempt * 20))
+          done
+          {
+            echo "### Published Perch $VERSION"
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  tap:
+    needs: [version, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds HOMEBREW_TAP_DEPLOY_KEY: a deploy key with write access to
+    # wkoutre/homebrew-tap only (GITHUB_TOKEN can't write another repo). Its
+    # own environment, so a required reviewer on release isn't asked twice.
+    environment: homebrew-tap
+    permissions:
+      contents: read
+    steps:
+      - name: Update Casks/perch.rb in wkoutre/homebrew-tap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::warning::HOMEBREW_TAP_DEPLOY_KEY isn't set in the homebrew-tap environment; copy perch.rb from the v$VERSION release into the tap by hand."
+            exit 0
+          fi
+          (umask 077 && printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/tap_key")
+          # GitHub's published SSH host key, pinned rather than trusted on first use.
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/tap_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$RUNNER_TEMP/tap_key"' EXIT
+
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern perch.rb --dir "$RUNNER_TEMP"
+          git clone --depth 1 git@github.com:wkoutre/homebrew-tap.git "$RUNNER_TEMP/tap"
+          cd "$RUNNER_TEMP/tap"
+          mkdir -p Casks
+          cp "$RUNNER_TEMP/perch.rb" Casks/perch.rb
+          if git diff --quiet -- Casks/perch.rb && git ls-files --error-unmatch Casks/perch.rb >/dev/null 2>&1; then
+            echo "The tap already has Perch $VERSION."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/perch.rb
+          git commit -m "perch $VERSION"
+          git push origin HEAD

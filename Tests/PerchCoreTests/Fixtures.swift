@@ -1,0 +1,110 @@
+import Foundation
+@testable import PerchCore
+
+/// Displays that look like Nick's desks.
+enum Fixture {
+    /// MacBook screen, main, 1512x982.
+    static let laptop = DisplayInfo(
+        id: 1, uuid: "AAAA-LAPTOP", vendor: 1552, model: 41_234, builtin: true, main: true, name: "Built-in Retina Display",
+        frame: Rect(x: 0, y: 0, w: 1512, h: 982), visibleFrame: Rect(x: 0, y: 38, w: 1512, h: 944))
+    /// Studio display to the left of the laptop, 2560x1440.
+    static let studio = DisplayInfo(
+        id: 2, uuid: "BBBB-STUDIO", vendor: 1552, model: 44_592, serial: 777, name: "Studio Display",
+        frame: Rect(x: -2560, y: -458, w: 2560, h: 1440), visibleFrame: Rect(x: -2560, y: -425, w: 2560, h: 1407))
+    /// Two identical monitors with no serials, right of the laptop.
+    static let twinA = DisplayInfo(id: 3, uuid: "CCCC-A", vendor: 7789, model: 100, name: "DELL U2723QE",
+                                   frame: Rect(x: 1512, y: 0, w: 1920, h: 1080), scale: 1)
+    static let twinB = DisplayInfo(id: 4, uuid: "CCCC-B", vendor: 7789, model: 100, name: "DELL U2723QE",
+                                   frame: Rect(x: 3432, y: 0, w: 1920, h: 1080), scale: 1)
+
+    static func config() -> PerchConfig {
+        PerchConfig(
+            displays: [
+                "laptop": DisplayEntry(title: "MacBook", match: DisplayMatch(builtin: true), lastSize: "1512x982"),
+                "studio": DisplayEntry(title: "Studio", match: DisplayMatch(uuid: "BBBB-STUDIO", vendor: 1552, model: 44_592, serial: 777),
+                                       lastSize: "2560x1440"),
+            ],
+            spots: [
+                Spot(id: "code", name: "Code", shortcut: "ctrl+opt+cmd+1", frames: [
+                    FrameSpec(display: "studio", x: 0, y: 0, w: 1700, h: 1440),
+                    FrameSpec(display: "laptop", x: 0, y: 0, w: 1200, h: 900, area: .visible),
+                ]),
+                Spot(id: "chat", name: "Chat", shortcut: "ctrl+opt+cmd+2", frames: [
+                    FrameSpec(display: "studio", x: 0, y: 0, w: 860, h: 1440, anchor: .topRight),
+                ]),
+            ]
+        )
+    }
+}
+
+/// A WindowSystem with windows in memory. `minSize` makes it clamp like a
+/// real app with a minimum size.
+final class FakeSystem: WindowSystem, @unchecked Sendable {
+    var screens: [DisplayInfo]
+    var all: [WindowInfo]
+    var focused: UInt32
+    var trusted = true
+    var minSize: (w: Double, h: Double)? = nil
+    private(set) var moves: [(UInt32, Rect)] = []
+
+    init(displays: [DisplayInfo] = [Fixture.laptop, Fixture.studio], windows: [WindowInfo]? = nil) {
+        screens = displays
+        all = windows ?? [
+            WindowInfo(id: 10, pid: 100, app: "Code", bundleID: "com.microsoft.VSCode", title: "perch",
+                       frame: Rect(x: -2000, y: 0, w: 800, h: 600)),
+            WindowInfo(id: 11, pid: 101, app: "Safari", bundleID: "com.apple.Safari", title: "Start",
+                       frame: Rect(x: 100, y: 100, w: 800, h: 600)),
+        ]
+        focused = all.first!.id
+    }
+
+    func displays() throws -> [DisplayInfo] { screens }
+
+    func windows(app: String?) throws -> [WindowInfo] {
+        guard let app else { return all }
+        return all.filter { $0.app.localizedCaseInsensitiveContains(app) || $0.bundleID == app }
+    }
+
+    func focusedWindow() throws -> WindowInfo {
+        guard let w = all.first(where: { $0.id == focused }) else { throw PerchError(.noWindow, "No focused window.") }
+        return w
+    }
+
+    func window(id: UInt32) throws -> WindowInfo {
+        guard let w = all.first(where: { $0.id == id }) else { throw PerchError(.noWindow, "No window \(id).") }
+        return w
+    }
+
+    func setFrame(_ frame: Rect, of window: WindowInfo) throws -> Rect {
+        var actual = frame
+        if let m = minSize {
+            actual.w = max(actual.w, m.w)
+            actual.h = max(actual.h, m.h)
+        }
+        moves.append((window.id, frame))
+        if let i = all.firstIndex(where: { $0.id == window.id }) { all[i].frame = actual }
+        return actual
+    }
+
+    func hasAccessibility() -> Bool { trusted }
+}
+
+/// A fresh temp folder used as PERCH_HOME.
+func tempHome() -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("perch-test-\(UUID().uuidString)", isDirectory: true)
+    try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+func agent(_ system: FakeSystem = FakeSystem(), config: PerchConfig? = Fixture.config()) -> (Agent, URL) {
+    let home = tempHome()
+    let a = Agent(system: system, locations: Locations.resolve(environment: ["PERCH_HOME": home.path]))
+    if let config { try! a.store.save(config) }
+    return (a, home)
+}
+
+/// Runs a command through the envelope, as the CLI sees it.
+func call(_ a: Agent, _ command: String, _ input: [String: JSONValue] = [:]) -> [String: Any] {
+    let data = a.handle(command, Input(input))
+    return try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+}

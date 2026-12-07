@@ -1,0 +1,38 @@
+name: Bug report
+description: A window went to the wrong place, a shortcut didn't work, or something in Perch broke.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: For security problems, use the Security tab's private report instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: perch status
+      description: The output of `perch status`, and for a misplaced window `perch snap <spot> --dry-run --json`. Replace anything private.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Perch version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App whose window it was
+      placeholder: "Safari 19, Ghostty 1.3"

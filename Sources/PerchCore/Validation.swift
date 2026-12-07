@@ -1,0 +1,120 @@
+import Foundation
+
+public struct ValidationIssue: Codable, Equatable, Sendable, CustomStringConvertible {
+    public enum Severity: String, Codable, Sendable { case error, warning }
+    public var severity: Severity
+    /// Where in perch.json, e.g. "spots[code].frames[1].w".
+    public var path: String
+    public var message: String
+
+    public init(_ severity: Severity, _ path: String, _ message: String) {
+        self.severity = severity
+        self.path = path
+        self.message = message
+    }
+
+    public var description: String { "\(severity.rawValue): \(path): \(message)" }
+}
+
+public enum Validation {
+    /// Keys and ids: lowercase letters, digits and dashes, starting with a letter or digit.
+    public static func isSlug(_ s: String) -> Bool {
+        guard let first = s.unicodeScalars.first, s.count <= 64 else { return false }
+        let ok = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789-")
+        return CharacterSet.alphanumerics.contains(first) && first != "-"
+            && s.unicodeScalars.allSatisfy { ok.contains($0) }
+    }
+
+    /// A slug made from a name: "Code editor" → "code-editor".
+    public static func slug(from name: String) -> String {
+        let lowered = name.lowercased().folding(options: .diacriticInsensitive, locale: nil)
+        var out = ""
+        var dash = false
+        for ch in lowered.unicodeScalars {
+            if CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789").contains(ch) {
+                out.unicodeScalars.append(ch)
+                dash = false
+            } else if !out.isEmpty && !dash {
+                out += "-"
+                dash = true
+            }
+        }
+        while out.hasSuffix("-") { out.removeLast() }
+        return out.isEmpty ? "spot" : String(out.prefix(64))
+    }
+
+    public static func check(_ config: PerchConfig) -> [ValidationIssue] {
+        var issues: [ValidationIssue] = []
+        func error(_ path: String, _ msg: String) { issues.append(.init(.error, path, msg)) }
+        func warn(_ path: String, _ msg: String) { issues.append(.init(.warning, path, msg)) }
+
+        if config.version > PerchConfig.currentVersion {
+            error("version", "This file was written by a newer Perch (version \(config.version)). Update Perch.")
+        } else if config.version < 1 {
+            error("version", "Version must be 1.")
+        }
+
+        for key in config.displays.keys.sorted() {
+            let entry = config.displays[key]!
+            if !isSlug(key) { error("displays.\(key)", "Display keys use lowercase letters, digits and dashes.") }
+            if entry.match.isEmpty { error("displays.\(key).match", "Needs at least one of uuid, vendor and model, serial, or builtin.") }
+            if (entry.match.vendor == nil) != (entry.match.model == nil) {
+                error("displays.\(key).match", "vendor and model go together.")
+            }
+            if let s = entry.lastSize, DisplaySize(s) == nil {
+                error("displays.\(key).lastSize", "\"\(s)\" isn't a size like 2560x1440.")
+            }
+        }
+
+        var ids = Set<String>()
+        var shortcuts: [Shortcut: String] = [:]
+        for spot in config.spots {
+            let p = "spots[\(spot.id)]"
+            if !isSlug(spot.id) { error("\(p).id", "Spot ids use lowercase letters, digits and dashes.") }
+            if !ids.insert(spot.id).inserted { error("\(p).id", "Two spots have the id \"\(spot.id)\".") }
+            if spot.name.trimmingCharacters(in: .whitespaces).isEmpty { error("\(p).name", "A spot needs a name.") }
+            if let text = spot.shortcut {
+                do {
+                    let s = try Shortcut(text)
+                    if let other = shortcuts[s] {
+                        error("\(p).shortcut", "\(s) is already the shortcut for \(other).")
+                    } else {
+                        shortcuts[s] = spot.id
+                    }
+                    if let what = Shortcut.systemShortcuts[s.description] {
+                        warn("\(p).shortcut", "\(s) is macOS's shortcut for \(what).")
+                    }
+                } catch let e as PerchError {
+                    error("\(p).shortcut", e.message)
+                } catch {}
+            }
+            if let pin = spot.display, config.displays[pin] == nil {
+                error("\(p).display", "No display is named \"\(pin)\".")
+            }
+            if spot.frames.isEmpty { warn("\(p).frames", "No frames yet, so the shortcut does nothing.") }
+            for (i, f) in spot.frames.enumerated() {
+                let fp = "\(p).frames[\(i)]"
+                if config.displays[f.display] == nil { error("\(fp).display", "No display is named \"\(f.display)\".") }
+                if let s = f.size, DisplaySize(s) == nil { error("\(fp).size", "\"\(s)\" isn't a size like 2560x1440.") }
+                for (name, v) in [("x", f.x), ("y", f.y), ("w", f.w), ("h", f.h)] where !v.isFinite {
+                    error("\(fp).\(name)", "Must be a number.")
+                }
+                if !(f.w > 0) { error("\(fp).w", "Width must be more than 0.") }
+                if !(f.h > 0) { error("\(fp).h", "Height must be more than 0.") }
+            }
+        }
+        return issues
+    }
+
+    /// Throws BAD_CONFIG listing every error, or returns the warnings.
+    @discardableResult
+    public static func require(_ config: PerchConfig) throws -> [ValidationIssue] {
+        let issues = check(config)
+        let errors = issues.filter { $0.severity == .error }
+        if !errors.isEmpty {
+            throw PerchError(.badConfig, errors.map(\.description).joined(separator: "\n"),
+                             hint: "Fix perch.json, or run `perch config check` to see every problem.")
+        }
+        return issues
+    }
+}

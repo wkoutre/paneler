@@ -1,0 +1,313 @@
+import AppKit
+import PerchCore
+import PerchSystem
+import ServiceManagement
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private var model: Model!
+    private var server: AgentServer?
+    private var watcher: ConfigWatcher?
+    private var statusItem: NSStatusItem?
+    private var settingsWindow: NSWindow?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let locations = Locations.resolve()
+
+        // One Perch at a time: a second copy hands over to the first and quits.
+        if AgentServer.isServed(at: locations.socket.path) {
+            NSApp.terminate(nil)
+            return
+        }
+
+        let host = AppHost()
+        let agent = Agent(system: MacWindowSystem(), locations: locations, host: host)
+        model = Model(agent: agent)
+        host.model = model
+        model.onSettingsFolderChange = { [weak self] folder in self?.watch(folder) }
+
+        // CLI requests run on the same serial agent queue as the menu, Settings
+        // and shortcuts, so commands never run at the same time. The socket
+        // threads are never the main thread, so waiting on the queue is safe.
+        let queue = model.queue
+        let server = AgentServer(path: locations.socket.path) { command, input in queue.sync { agent.handle(command, input) } }
+        do { try server.start() } catch { model.lastError = "\(error)" }
+        self.server = server
+
+        watch(locations.settings)
+        _ = Updater.shared
+        setUpStatusItem()
+        model.reload()
+
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+            MainActor.assumeIsolated { self?.model.lastApp = app }
+        }
+        model.lastApp = NSWorkspace.shared.frontmostApplication.flatMap {
+            $0.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : $0
+        }
+
+        // macOS posts this whenever any app's Accessibility permission changes.
+        DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("com.apple.accessibility.api"), object: nil, queue: .main
+        ) { [weak self] _ in
+            // The new value is readable a moment after the notification.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.model.reload() }
+        }
+        // Displays came or went, or changed resolution: refresh what the window shows.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.model.reload() } }
+
+        if !model.accessibility {
+            model.promptForAccessibility()
+            showSettings()
+        } else if ProcessInfo.processInfo.environment["PERCH_OPEN_SETTINGS"] == "1" {
+            showSettings()
+        }
+    }
+
+    /// Opening Perch again (Finder, Spotlight, `open -a Perch`) shows Settings,
+    /// so it's reachable with the menu bar icon hidden.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSettings()
+        return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        server?.stop()
+        watcher?.stop()
+    }
+
+    private func watch(_ folder: URL) {
+        watcher?.stop()
+        watcher = ConfigWatcher(folder: folder) { [weak self] in self?.model.reload() }
+        watcher?.start()
+    }
+
+    // MARK: - Menu bar
+
+    private func setUpStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "macwindow.badge.plus", accessibilityDescription: "Perch")
+        let menu = NSMenu()
+        menu.delegate = self
+        item.menu = menu
+        statusItem = item
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        if !model.accessibility {
+            menu.addItem(item("Allow Perch to Move Windows…", #selector(openAccessibility)))
+            menu.addItem(.separator())
+        }
+        if let error = model.configError {
+            let bad = NSMenuItem(title: "perch.json has a problem", action: #selector(showSettingsAction), keyEquivalent: "")
+            bad.target = self
+            bad.toolTip = error
+            bad.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+            menu.addItem(bad)
+            menu.addItem(.separator())
+        }
+        if model.config.spots.isEmpty {
+            let none = NSMenuItem(title: "No spots yet", action: nil, keyEquivalent: "")
+            none.isEnabled = false
+            menu.addItem(none)
+        }
+        for spot in model.config.spots {
+            let i = item(spot.name, #selector(snapSpot(_:)))
+            i.representedObject = spot.id
+            if let text = spot.shortcut, let s = try? Shortcut(text) { i.setShortcut(s) }
+            if let problem = model.shortcutProblems[spot.id] { i.toolTip = problem }
+            menu.addItem(i)
+        }
+        menu.addItem(.separator())
+        let app = model.lastApp?.localizedName
+        menu.addItem(item(app.map { "Save \($0)'s Window as a Spot…" } ?? "Save Front Window as a Spot…", #selector(saveSpot)))
+        menu.addItem(.separator())
+        if Updater.shared.isAvailable { menu.addItem(item("Check for Updates…", #selector(checkForUpdates))) }
+        menu.addItem(item("Settings…", #selector(showSettingsAction), key: ","))
+        menu.addItem(item("Quit Perch", #selector(quit), key: "q"))
+    }
+
+    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        i.target = self
+        return i
+    }
+
+    @objc private func checkForUpdates() { Updater.shared.checkNow() }
+
+    @objc private func snapSpot(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        model.snap(id)
+    }
+
+    @objc private func openAccessibility() {
+        model.promptForAccessibility()
+        model.openAccessibilitySettings()
+    }
+
+    @objc private func showSettingsAction() { showSettings() }
+
+    @objc private func quit() { NSApp.terminate(nil) }
+
+    /// Asks which spot the front window's place is for: a new one, or another
+    /// display's frame for one you have.
+    @objc private func saveSpot() {
+        let alert = NSAlert()
+        let appName = model.lastApp?.localizedName ?? "the front app"
+        alert.messageText = "Save \(appName)'s window as a spot"
+        alert.informativeText = "Perch remembers exactly where the window is now, on this display. Snap it back with the spot's shortcut."
+        let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 260, height: 26))
+        picker.addItem(withTitle: "New spot")
+        // perch.json can change while the dialog is open (a CLI edit, a sync),
+        // so the choice is kept as the ids the picker showed, not an index.
+        let ids = model.config.spots.map(\.id)
+        for spot in model.config.spots { picker.addItem(withTitle: spot.name) }
+        let name = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        name.placeholderString = "Name, e.g. Code"
+        let stack = NSStackView(views: [picker, name])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.frame = NSRect(x: 0, y: 0, width: 260, height: 58)
+        alert.accessoryView = stack
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        alert.window.initialFirstResponder = name
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let index = picker.indexOfSelectedItem
+        if index == 0 {
+            let text = name.stringValue.trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty else { return }
+            model.capture(into: Validation.slug(from: text), name: text, new: true)
+        } else if ids.indices.contains(index - 1) {
+            model.capture(into: ids[index - 1])
+        }
+    }
+
+    // MARK: - Settings
+
+    func showSettings() {
+        if settingsWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            window.title = "Perch"
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: SettingsView(model: model))
+            window.center()
+            window.setFrameAutosaveName("PerchSettings")
+            settingsWindow = window
+        }
+        model.reload()
+        NSApp.activate()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+}
+
+extension NSMenuItem {
+    /// Shows a spot's shortcut beside it, as menus show their own.
+    func setShortcut(_ s: Shortcut) {
+        let special: [String: Int] = ["left": NSLeftArrowFunctionKey, "right": NSRightArrowFunctionKey, "up": NSUpArrowFunctionKey,
+                                      "down": NSDownArrowFunctionKey, "return": 0x0D, "tab": 0x09, "space": 0x20, "escape": 0x1B,
+                                      "delete": 0x08, "home": NSHomeFunctionKey, "end": NSEndFunctionKey,
+                                      "pageup": NSPageUpFunctionKey, "pagedown": NSPageDownFunctionKey]
+        let symbols: [String: String] = ["minus": "-", "equal": "=", "leftbracket": "[", "rightbracket": "]", "semicolon": ";",
+                                         "quote": "'", "comma": ",", "period": ".", "slash": "/", "backslash": "\\", "grave": "`"]
+        if let code = special[s.key], let scalar = UnicodeScalar(code) {
+            keyEquivalent = String(Character(scalar))
+        } else if s.key.hasPrefix("f"), let n = Int(s.key.dropFirst()), let scalar = UnicodeScalar(NSF1FunctionKey + n - 1) {
+            keyEquivalent = String(Character(scalar))
+        } else {
+            keyEquivalent = symbols[s.key] ?? s.key
+        }
+        var mask: NSEvent.ModifierFlags = []
+        if s.modifiers.contains(.control) { mask.insert(.control) }
+        if s.modifiers.contains(.option) { mask.insert(.option) }
+        if s.modifiers.contains(.shift) { mask.insert(.shift) }
+        if s.modifiers.contains(.command) { mask.insert(.command) }
+        keyEquivalentModifierMask = mask
+    }
+}
+
+/// The app's side of the agent commands that need the running app.
+final class AppHost: AgentHost, @unchecked Sendable {
+    weak var model: Model?
+
+    var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+    }
+
+    func shortcutProblems() -> [String: String] {
+        if Thread.isMainThread { return MainActor.assumeIsolated { model?.hotKeys.problems ?? [:] } }
+        return DispatchQueue.main.sync { MainActor.assumeIsolated { model?.hotKeys.problems ?? [:] } }
+    }
+
+    func preview(_ placement: Placement) throws {
+        let target = placement.target
+        DispatchQueue.main.async { MainActor.assumeIsolated { Overlays.preview(target) } }
+    }
+
+    func configChanged() {
+        // The file watcher sees the write too; this makes a CLI change take
+        // effect before the command returns to the agent.
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.reload() } }
+    }
+
+    func openAtLogin(_ set: Bool?) throws -> Bool {
+        let service = SMAppService.mainApp
+        if let set {
+            do {
+                if set { try service.register() } else { try service.unregister() }
+            } catch {
+                throw PerchError(.ioFailed, "macOS refused to change Open at Login: \(error.localizedDescription)",
+                                 hint: "Check System Settings › General › Login Items, then run `perch login set \(set ? "on" : "off")`.")
+            }
+            let now = service.status
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.openAtLogin = now == .enabled } }
+            if set, now == .requiresApproval {
+                throw PerchError(.notAvailable, "macOS wants you to allow Perch under Login Items first.",
+                                 hint: "Turn Perch on in System Settings › General › Login Items, then run `perch login status`.")
+            }
+        }
+        return service.status == .enabled
+    }
+
+    /// Links Contents/Helpers/perch into ~/.local/bin. Anything already there
+    /// that isn't a link to a Perch.app's command (another program called
+    /// perch) is left alone.
+    func installCommand(shellPath: String?) throws -> InstalledCommand {
+        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/perch")
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: helper.path) else {
+            throw PerchError(.notAvailable, "This copy of Perch has no perch command inside (a development build).",
+                             hint: "Run `make build`, open dist/Perch.app, then run `perch command install`.")
+        }
+        let bin = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".local/bin")
+        let link = bin.appendingPathComponent("perch")
+        let other = PerchError(.ioFailed, "\(link.path) belongs to another program, so Perch left it alone.",
+                               hint: "Move it away, then run `perch command install` again.")
+        do {
+            try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+            if (try? fm.attributesOfItem(atPath: link.path)) != nil {
+                guard let dest = try? fm.destinationOfSymbolicLink(atPath: link.path),
+                      dest.hasSuffix(".app/Contents/Helpers/perch") else { throw other }
+                try fm.removeItem(at: link)
+            }
+            try fm.createSymbolicLink(at: link, withDestinationURL: helper)
+        } catch let e as PerchError {
+            throw e
+        } catch {
+            throw PerchError(.ioFailed, "Couldn't link \(link.path): \(error.localizedDescription)",
+                             hint: "Check that ~/.local/bin is yours and writable, then run `perch command install`.")
+        }
+        let onPath = shellPath.map { $0.split(separator: ":").contains(Substring(bin.path)) }
+        return InstalledCommand(path: link.path, target: helper.path, onPath: onPath)
+    }
+}

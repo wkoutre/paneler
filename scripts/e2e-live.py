@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""The built Perch.app moving a real window, driven only through the perch
+command, the way an agent drives it. `make test-live` runs it after a build.
+
+It starts its own copy of dist/Perch.app with PERCH_HOME set to a new
+temporary folder (so it never reads or writes your real perch.json, and its
+Sparkle stays off), opens a window of its own (scripts/e2e-window.swift), and
+checks what Perch did by reading the window back.
+
+Needs a logged-in Mac session and the Accessibility permission for the build
+(System Settings > Privacy & Security > Accessibility). A build signed with a
+Developer ID keeps that permission across rebuilds; an ad hoc one asks again
+each time. Without it the test stops early and says so (exit code 2).
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = ROOT / "dist/Perch.app"
+PERCH = APP / "Contents/Helpers/perch"
+WINDOW_BIN = ROOT / ".build/perch-e2e-window"
+
+failures = []
+
+
+def check(name, ok, detail=""):
+    print(("  ok    " if ok else "  FAIL  ") + name + (f"  ({detail})" if detail and not ok else ""))
+    if not ok:
+        failures.append(name)
+
+
+def perch(*args, ok=True):
+    r = subprocess.run([str(PERCH), *args, "--json"], capture_output=True, text=True, env=ENV, timeout=30)
+    try:
+        out = json.loads(r.stdout) if r.stdout.strip() else None
+    except json.JSONDecodeError:
+        out = r.stdout
+    if ok and r.returncode != 0:
+        raise SystemExit(f"perch {' '.join(args)} failed ({r.returncode}): {r.stdout}{r.stderr}")
+    return out if ok else (r.returncode, (r.stdout or "") + (r.stderr or ""))
+
+
+def close(a, b, tol=2):
+    return all(abs(a[k] - b[k]) <= tol for k in ("x", "y", "w", "h"))
+
+
+def window_frame(wid):
+    for w in perch("windows", "list"):
+        if w["id"] == wid:
+            return w["frame"]
+    raise SystemExit(f"window {wid} is gone")
+
+
+home = Path(tempfile.mkdtemp(prefix="perch-e2e-"))
+os.chmod(home, 0o700)
+ENV = {**os.environ, "PERCH_HOME": str(home), "PERCH_NO_LAUNCH": "1"}
+procs = []
+try:
+    if not PERCH.exists():
+        raise SystemExit("Build first: make build")
+    WINDOW_BIN.parent.mkdir(exist_ok=True)
+    subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-window.swift"), "-o", str(WINDOW_BIN)], check=True)
+
+    print(f"Perch from {APP}, settings in {home}")
+    procs.append(subprocess.Popen([str(APP / "Contents/MacOS/Perch")], env=ENV,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    for _ in range(50):
+        if (home / "perch.sock").exists():
+            break
+        time.sleep(0.2)
+    status = perch("status")
+    check("the app answers on its socket in PERCH_HOME", status["settingsFolder"].startswith(str(home)) or
+          Path(status["settingsFolder"]).resolve() == home.resolve(), status["settingsFolder"])
+    if not status["accessibility"]:
+        print("\nPerch isn't allowed to move windows on this Mac: allow dist/Perch.app in System Settings >"
+              " Privacy & Security > Accessibility, then run again.")
+        sys.exit(2)
+
+    procs.append(subprocess.Popen([str(WINDOW_BIN)], stdin=subprocess.PIPE))
+    wid = None
+    for _ in range(50):
+        wins = perch("windows", "list", "--app", "perch-e2e-window")
+        if wins:
+            wid = wins[0]["id"]
+            break
+        time.sleep(0.2)
+    check("lists the test window", wid is not None)
+    if wid is None:
+        raise SystemExit("The test window never appeared.")
+
+    main = next(d for d in perch("displays", "list") if d.get("main"))
+    perch("displays", "name", str(main["id"]), "--as", "e2e", "--title", "E2E display")
+    named = [d for d in perch("displays", "list") if d.get("key") == "e2e"]
+    check("names the main display", len(named) == 1 and named[0]["id"] == main["id"])
+    origin = main["frame"]
+    vis = main["visibleFrame"]
+
+    # A spot with one frame, measured from the visible area's top-left.
+    perch("spots", "add", "--name", "E2E Left", "--id", "left", "--shortcut", "ctrl+opt+cmd+f18")
+    perch("spots", "frame", "set", "left", "--display", "e2e", "--x", "40", "--y", "30",
+          "--w", "700", "--h", "450", "--area", "visible")
+    want = {"x": vis["x"] + 40, "y": vis["y"] + 30, "w": 700, "h": 450}
+
+    dry = perch("snap", "left", "--window", str(wid), "--dry-run")
+    check("dry run says where, without moving", close(dry["requested"], want) and not close(window_frame(wid), want),
+          json.dumps(dry))
+
+    moved = perch("snap", "left", "--window", str(wid))
+    check("snap reports the frame it asked for", close(moved["requested"], want), json.dumps(moved["requested"]))
+    check("snap moves the window there", close(window_frame(wid), want), json.dumps(window_frame(wid)))
+    check("snap reports the frame the window took", close(moved["actual"], window_frame(wid)))
+    check("not clamped", moved["clamped"] is False)
+
+    # Cycling: a second frame for the same display; snapping again moves on.
+    # In the visible area: macOS keeps a window's top below the menu bar, so a
+    # frame at the full display's top edge would land lower than asked.
+    perch("spots", "frame", "set", "left", "--display", "e2e", "--x", "0", "--y", "0",
+          "--w", "500", "--h", "300", "--area", "visible", "--append")
+    second = {"x": vis["x"], "y": vis["y"], "w": 500, "h": 300}
+    perch("snap", "left", "--window", str(wid))
+    check("snapping again cycles to the next frame", close(window_frame(wid), second), json.dumps(window_frame(wid)))
+    perch("snap", "left", "--window", str(wid))
+    check("and back to the first", close(window_frame(wid), want), json.dumps(window_frame(wid)))
+
+    # Anchors: bottom-right corner, measured from the full display.
+    perch("move", "--window", str(wid), "--x", "10", "--y", "20", "--w", "400", "--h", "260",
+          "--anchor", "bottom-right", "--display", "e2e")
+    br = {"x": origin["x"] + origin["w"] - 10 - 400, "y": origin["y"] + origin["h"] - 20 - 260, "w": 400, "h": 260}
+    check("move with a bottom-right anchor", close(window_frame(wid), br), json.dumps(window_frame(wid)))
+
+    # The window's minimum size wins, and Perch says so.
+    clamped = perch("move", "--window", str(wid), "--x", "50", "--y", "50", "--w", "100", "--h", "80", "--display", "e2e")
+    check("a frame below the window's minimum size is reported as clamped", clamped["clamped"] is True, json.dumps(clamped))
+
+    # Capture: where the window is now becomes a new spot's frame.
+    perch("move", "--window", str(wid), "--x", "123", "--y", "77", "--w", "640", "--h", "420", "--display", "e2e")
+    perch("spots", "capture", "captured", "--window", str(wid), "--name", "Captured")
+    perch("move", "--window", str(wid), "--x", "0", "--y", "0", "--w", "300", "--h", "300", "--display", "e2e")
+    perch("snap", "captured", "--window", str(wid))
+    check("a captured spot puts the window back", close(window_frame(wid),
+          {"x": origin["x"] + 123, "y": origin["y"] + 77, "w": 640, "h": 420}), json.dumps(window_frame(wid)))
+
+    # Hot keys registered with macOS.
+    time.sleep(0.5)  # the app re-registers hot keys after each change to perch.json
+    left = next(c for c in perch("shortcuts", "check") if c["spot"] == "left")
+    check("the spot's shortcut registered with macOS", left["problems"] == [] and left["keys"] == "⌃⌥⌘F18", json.dumps(left))
+
+    # Errors keep their codes.
+    code, text = perch("snap", "nope", "--window", str(wid), ok=False)
+    check("an unknown spot fails with UNKNOWN_SPOT", code != 0 and "UNKNOWN_SPOT" in text, text)
+
+    # The file: written by the app only, private, and valid.
+    cfg = home / "perch.json"
+    mode = cfg.stat().st_mode & 0o777
+    check("perch.json is readable only by you", mode == 0o600, oct(mode))
+    data = json.loads(cfg.read_text())
+    check("perch.json holds both spots and the display",
+          {s["id"] for s in data["spots"]} == {"left", "captured"} and "e2e" in data["displays"])
+    checked = perch("config", "check")
+    check("config check finds no problems", checked["ok"] and checked["problems"] == [], json.dumps(checked))
+
+    # An edit to the file shows up in the app without a restart.
+    data["spots"] = [s for s in data["spots"] if s["id"] != "captured"]
+    tmp = cfg.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2))
+    os.chmod(tmp, 0o600)
+    tmp.replace(cfg)
+    time.sleep(1)
+    check("an edit to perch.json reaches the app", [s["id"] for s in perch("spots", "list")] == ["left"])
+
+    # Preview draws and goes away by itself; it must not move the window.
+    before = window_frame(wid)
+    perch("preview", "left", "--display", "e2e")
+    check("preview moves nothing", close(window_frame(wid), before))
+finally:
+    for p in reversed(procs):
+        p.terminate()
+        try:
+            p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            p.kill()
+    subprocess.run(["rm", "-rf", str(home)])
+
+print()
+if failures:
+    print(f"{len(failures)} live check(s) failed: " + ", ".join(failures))
+    sys.exit(1)
+print("All live checks passed.")

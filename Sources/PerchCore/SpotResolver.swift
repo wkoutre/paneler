@@ -1,0 +1,112 @@
+import Foundation
+
+/// Where a snap will put a window, and why.
+public struct Placement: Codable, Equatable, Sendable {
+    public var spot: String
+    /// Key of the display it lands on.
+    public var display: String
+    public var displayID: UInt32
+    /// Index into the spot's frames, nil when scaled.
+    public var frameIndex: Int?
+    /// The display key the frame was scaled from (fallback "scale").
+    public var scaledFrom: String?
+    /// Global top-left space, points.
+    public var target: Rect
+    /// Target relative to the display's top-left corner, as perch.json writes it.
+    public var targetOnDisplay: Rect
+}
+
+public enum SpotResolver {
+    /// Picks the display and frame for `spot` given where `window` is now.
+    public static func resolve(
+        spot: Spot, config: PerchConfig, window: WindowInfo, displays: [DisplayInfo], displayOverride: String? = nil
+    ) throws -> Placement {
+        let names = DisplayMatcher.assign(config.displays, to: displays)
+        let display: DisplayInfo
+        if let key = displayOverride ?? spot.display {
+            guard config.displays[key] != nil else {
+                throw PerchError(.unknownDisplay, "No display is named \"\(key)\".", hint: "Run `perch displays list` to see the names.")
+            }
+            guard let d = displays.first(where: { names[$0.id] == key }) else {
+                throw PerchError(.displayNotConnected, "\(title(key, config)) isn't connected.")
+            }
+            display = d
+        } else {
+            guard let d = displayFor(window: window.frame, in: displays) else {
+                throw PerchError(.noDisplay, "macOS reports no displays.")
+            }
+            display = d
+        }
+        guard let key = names[display.id] else {
+            throw PerchError(
+                .noFrameForDisplay,
+                "\(spot.name) has no frame for this display, and it has no name in Perch yet.",
+                hint: "Name it with `perch displays name \(display.id) --as <key>`, then save a frame with `perch spots capture \(spot.id)`."
+            )
+        }
+
+        let candidates = frames(of: spot, for: key, size: display.size)
+        if !candidates.isEmpty {
+            let index = nextIndex(candidates.map { $0.1.absolute(in: area($0.1, display)) }, current: window.frame)
+            let (frameIndex, spec) = candidates[index]
+            let target = spec.absolute(in: area(spec, display))
+            return Placement(spot: spot.id, display: key, displayID: display.id, frameIndex: frameIndex,
+                             scaledFrom: nil, target: target, targetOnDisplay: target.relative(to: display.frame))
+        }
+
+        if spot.fallback == .scale, let (from, target) = scaled(spot, config: config, onto: display, displays: displays, names: names) {
+            return Placement(spot: spot.id, display: key, displayID: display.id, frameIndex: nil,
+                             scaledFrom: from, target: target, targetOnDisplay: target.relative(to: display.frame))
+        }
+
+        throw PerchError(
+            .noFrameForDisplay,
+            "\(spot.name) has no frame for \(title(key, config)) at \(display.size).",
+            hint: "Put the window where you want it and run `perch spots capture \(spot.id)`, or set \"fallback\": \"scale\"."
+        )
+    }
+
+    /// The spot's frames for display `key` at `size`, most specific first:
+    /// frames for exactly this resolution if there are any, else frames for any resolution.
+    public static func frames(of spot: Spot, for key: String, size: String) -> [(Int, FrameSpec)] {
+        let mine = spot.frames.enumerated().filter { $0.element.display == key }.map { ($0.offset, $0.element) }
+        let exact = mine.filter { $0.1.size.flatMap(DisplaySize.init) == DisplaySize(size) }
+        return exact.isEmpty ? mine.filter { $0.1.size == nil } : exact
+    }
+
+    /// Pressing a shortcut again cycles: the frame after the one the window is in.
+    static func nextIndex(_ targets: [Rect], current: Rect) -> Int {
+        guard let i = targets.firstIndex(where: { $0.isClose(to: current) }) else { return 0 }
+        return (i + 1) % targets.count
+    }
+
+    static func area(_ spec: FrameSpec, _ d: DisplayInfo) -> Rect {
+        spec.effectiveArea == .full ? d.frame : d.visibleFrame
+    }
+
+    /// Scales the first frame whose display size is known onto `display`.
+    static func scaled(
+        _ spot: Spot, config: PerchConfig, onto display: DisplayInfo, displays: [DisplayInfo], names: [UInt32: String]
+    ) -> (String, Rect)? {
+        for spec in spot.frames {
+            let connected = displays.first { names[$0.id] == spec.display }
+            let sourceSize: DisplaySize? =
+                spec.size.flatMap(DisplaySize.init)
+                ?? connected.flatMap { DisplaySize($0.size) }
+                ?? config.displays[spec.display]?.lastSize.flatMap(DisplaySize.init)
+            guard let src = sourceSize else { continue }
+            // The source's visible area isn't known while it's disconnected, so
+            // proportions are taken from its full size either way.
+            let targetArea = area(spec, display)
+            let sx = targetArea.w / Double(src.width), sy = targetArea.h / Double(src.height)
+            let scaledSpec = FrameSpec(display: spec.display, x: spec.x * sx, y: spec.y * sy,
+                                       w: spec.w * sx, h: spec.h * sy, area: spec.area, anchor: spec.anchor)
+            return (spec.display, scaledSpec.absolute(in: targetArea).rounded)
+        }
+        return nil
+    }
+
+    static func title(_ key: String, _ config: PerchConfig) -> String {
+        config.displays[key]?.title ?? key
+    }
+}
