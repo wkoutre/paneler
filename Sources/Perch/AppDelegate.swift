@@ -71,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Opening Perch again (Finder, Positionlight, `open -a Perch`) shows Settings,
+    /// Opening Perch again (Finder, Spotlight, `open -a Perch`) shows Settings,
     /// so it's reachable with the menu bar icon hidden.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showSettings()
