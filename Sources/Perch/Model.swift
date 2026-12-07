@@ -244,19 +244,18 @@ final class Model: ObservableObject {
     /// with auto on. Waits for the arrangement to settle (macOS posts several
     /// changes while a display connects), and for windows to land.
     func applyAutoLayout() {
-        autoWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
+        autoGeneration += 1
+        let generation = autoGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self, generation == self.autoGeneration else { return }
             let agent = self.agent
             self.queue.async {
                 guard let layout = try? agent.autoLayout() else { return }
                 DispatchQueue.main.async { self.applyLayout(layout.id) }
             }
         }
-        autoWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
     }
-    private var autoWork: DispatchWorkItem?
+    private var autoGeneration = 0
 
     /// The window of the app that was in front before Perch's menu or window.
     var targetInput: [String: JSONValue] {
