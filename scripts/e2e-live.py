@@ -100,6 +100,16 @@ try:
     origin = main["frame"]
     vis = main["visibleFrame"]
 
+    # perch doctor: a working setup passes; a spot with no frame here is named with its fix.
+    doc = perch("doctor")
+    core = {c["id"]: c["status"] for c in doc["checks"] if c["id"] in ("accessibility", "config", "validation")}
+    check("doctor passes a working setup", doc["ok"] and core == {"accessibility": "ok", "config": "ok", "validation": "ok"}, doc)
+    perch("spots", "add", "--name", "Doctor Gap", "--id", "doctor-gap")
+    gaps = [c for c in perch("doctor")["checks"] if c["id"] == "frames" and c["status"] == "warn"]
+    check("doctor names a spot with no frame on a connected display",
+          any(c.get("command") == "perch spots capture doctor-gap" for c in gaps), gaps)
+    perch("spots", "remove", "doctor-gap")
+
     # A spot with one frame, measured from the visible area's top-left.
     perch("spots", "add", "--name", "E2E Left", "--id", "left", "--shortcut", "ctrl+opt+cmd+f18")
     perch("spots", "frame", "set", "left", "--display", "e2e", "--x", "40", "--y", "30",

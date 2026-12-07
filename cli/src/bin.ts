@@ -325,6 +325,13 @@ export const cli = Cli.create('perch', {
     description: 'Permission, settings folder, spots, displays, problems in perch.json, shortcut problems, sync conflicts',
     run: () => core('status'),
   })
+  .command('doctor', {
+    description:
+      'Check everything that can stop a shortcut from working: Accessibility, perch.json, shortcuts other apps hold, unnamed displays, ' +
+      'spots with no frame on a connected display, sync conflicts, Open at Login and the perch command. Each check has a status ' +
+      '(ok, warn, fail), what is wrong, and the command that fixes it. ok is false when anything fails',
+    run: () => core('doctor', { path: process.env.PATH }),
+  })
   .command('snap', {
     description: 'Snap a window into a spot: the frame for the display it is on (or --display). Pressing again on a spot with several frames cycles. Returns the requested and actual frame',
     args: spotArg,

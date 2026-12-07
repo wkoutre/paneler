@@ -1,0 +1,157 @@
+import Foundation
+
+/// Where the perch command stands on this Mac, as the app sees it.
+public struct CommandLink: Encodable, Sendable {
+    /// ~/.local/bin/perch.
+    public var path: String
+    /// Where that link points; nil when there's nothing there.
+    public var target: String?
+    /// The link points at this copy of Perch's command.
+    public var current: Bool
+    /// ~/.local/bin is on the caller's PATH; nil when the caller didn't say.
+    public var onPath: Bool?
+    public init(path: String, target: String?, current: Bool, onPath: Bool?) {
+        self.path = path
+        self.target = target
+        self.current = current
+        self.onPath = onPath
+    }
+}
+
+extension Agent {
+    /// One finding. `fix` says what to do in words; `command` is the perch
+    /// command that does it, when there is one.
+    public struct DoctorCheck: Encodable, Equatable {
+        public enum Status: String, Encodable { case ok, warn, fail }
+        public var id: String
+        public var status: Status
+        public var summary: String
+        public var fix: String?
+        public var command: String?
+    }
+
+    /// `ok` is false only when something fails (Perch can't do its job);
+    /// warnings are things worth fixing that don't stop it.
+    public struct Doctor: Encodable {
+        public var ok: Bool
+        public var checks: [DoctorCheck]
+    }
+
+    /// Everything that can stop a shortcut from working, each with its fix.
+    func doctor(_ input: Input) throws -> Doctor {
+        var checks: [DoctorCheck] = []
+        func add(_ id: String, _ status: DoctorCheck.Status, _ summary: String, fix: String? = nil, command: String? = nil) {
+            checks.append(DoctorCheck(id: id, status: status, summary: summary, fix: fix, command: command))
+        }
+
+        if system.hasAccessibility() {
+            add("accessibility", .ok, "Perch is allowed to move windows.")
+        } else {
+            add("accessibility", .fail, "Perch isn't allowed to move windows yet.",
+                fix: "Open System Settings › Privacy & Security › Accessibility and turn on Perch.")
+        }
+
+        let config: PerchConfig
+        do {
+            config = try store.load()
+            add("config", .ok, "\(locations.configFile.path) loads.")
+        } catch let e as PerchError {
+            add("config", .fail, e.message, fix: e.hint)
+            return Doctor(ok: false, checks: checks)
+        }
+
+        let issues = Validation.check(config)
+        let errors = issues.filter { $0.severity == .error }
+        if issues.isEmpty {
+            add("validation", .ok, "perch.json has no problems.")
+        } else {
+            let lines = issues.map { "\($0.path): \($0.message)" }.joined(separator: "; ")
+            add("validation", errors.isEmpty ? .warn : .fail,
+                "\(count(issues.count, "problem")) in perch.json: \(lines)",
+                fix: "Fix each one with the perch command for that setting, then check again.", command: "perch config check")
+        }
+
+        let problems = host.shortcutProblems()
+        if problems.isEmpty {
+            let n = config.spots.filter { $0.shortcut != nil }.count
+            add("shortcuts", .ok, n == 0 ? "No spot has a shortcut yet." : "All \(count(n, "shortcut")) work.")
+        } else {
+            let lines = problems.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "; ")
+            add("shortcuts", .warn, "\(count(problems.count, "shortcut")) didn't register: \(lines)",
+                fix: "Pick another key for each.", command: "perch spots shortcut set <spot> <keys>")
+        }
+
+        let displays = try system.displays()
+        let names = DisplayMatcher.assign(config.displays, to: displays)
+        let unnamed = displays.filter { names[$0.id] == nil }
+        if unnamed.isEmpty {
+            add("displays", .ok, "Every connected display has a name in Perch.")
+        } else {
+            for d in unnamed {
+                let label = d.name.isEmpty ? "Display \(d.id)" : d.name
+                add("displays", .warn, "\(label) (\(d.size)) has no name in Perch, so spots have no frames there.",
+                    fix: "Name it, or capture a spot on it (that names it too).",
+                    command: "perch displays name \(d.id) --as <key>")
+            }
+        }
+
+        // A spot works on a display when snapping there finds a frame or a
+        // scaled one: ask the resolver itself, so this can't drift from it.
+        var gaps = 0
+        for spot in config.spots {
+            let targets = spot.display.map { key in displays.filter { names[$0.id] == key } } ?? displays.filter { names[$0.id] != nil }
+            for d in targets {
+                let probe = WindowInfo(id: 0, pid: 0, app: "", title: "", frame: d.frame)
+                do {
+                    _ = try SpotResolver.resolve(spot: spot, config: config, window: probe, displays: displays,
+                                                 displayOverride: names[d.id])
+                } catch let e as PerchError where e.code == .noFrameForDisplay {
+                    gaps += 1
+                    add("frames", .warn, e.message,
+                        fix: "Move a window onto \(SpotResolver.title(names[d.id]!, config)), put it where \(spot.name) should be, and capture it. Or let it scale from another display.",
+                        command: "perch spots capture \(spot.id)")
+                }
+            }
+        }
+        if gaps == 0 { add("frames", .ok, "Every spot has a frame on every connected display it can use.") }
+
+        let conflicts = store.conflictCopies()
+        if conflicts.isEmpty {
+            add("sync", .ok, locations.settings == locations.local
+                ? "Settings are on this Mac only." : "Settings sync through \(locations.settings.path).")
+        } else {
+            add("sync", .warn, "Your sync service left \(count(conflicts.count, "conflicting copy", plural: "conflicting copies")) of perch.json: \(conflicts.joined(separator: ", ")).",
+                fix: "Compare each copy with perch.json, keep what you want in perch.json, and delete the copies.",
+                command: "perch sync status")
+        }
+
+        if let on = try? host.openAtLogin(nil) {
+            if on {
+                add("login", .ok, "Perch opens at login.")
+            } else {
+                add("login", .warn, "Perch doesn't open at login, so shortcuts stop after a restart.",
+                    command: "perch login set on")
+            }
+        }
+
+        if let link = host.commandLink(shellPath: try input.string("path")) {
+            if link.target == nil {
+                add("command", .warn, "The perch command isn't installed in ~/.local/bin.", command: "perch command install")
+            } else if !link.current {
+                add("command", .warn, "\(link.path) points at another copy of Perch (\(link.target!)).",
+                    command: "perch command install")
+            } else if link.onPath == false {
+                add("command", .warn, "~/.local/bin isn't on your shell's PATH, so `perch` needs its full path.",
+                    fix: "Add export PATH=\"$HOME/.local/bin:$PATH\" to ~/.zshrc and open a new terminal.")
+            } else {
+                add("command", .ok, "\(link.path) is installed.")
+            }
+        }
+
+        return Doctor(ok: !checks.contains { $0.status == .fail }, checks: checks)
+    }
+
+    private func count(_ n: Int, _ word: String, plural: String? = nil) -> String {
+        "\(n) \(n == 1 ? word : plural ?? word + "s")"
+    }
+}

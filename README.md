@@ -13,6 +13,7 @@ Free and open source (MIT). No account, no telemetry; the only network request i
 - **Your shortcuts**: any modifier combination with a letter, digit, arrow, F key or punctuation. Perch checks for clashes with macOS and other apps.
 - **Save where it is now**: put a window where you want it, then **Save … Window as a Spot** in the menu bar (or `perch spots capture`).
 - **Fallback**: on a display a spot has no frame for, Perch can scale a frame from another display, or tell you.
+- **Doctor**: `perch doctor` checks everything that can stop a shortcut from working (permission, perch.json, shortcuts another app holds, displays and spots with no frame) and names the command that fixes each.
 - **Sync**: point Perch at a folder your sync service keeps. Conflicting copies the service leaves behind are detected and shown.
 
 ## Install
@@ -31,6 +32,7 @@ Perch.app includes the `perch` command. **Settings › General › Install the p
 
 ```sh
 perch status
+perch doctor                      # what's wrong, and the command that fixes it
 perch displays list
 perch displays name 2 --as studio
 perch spots add --name Code --shortcut ctrl+opt+cmd+1

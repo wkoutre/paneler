@@ -282,14 +282,26 @@ final class AppHost: AgentHost, @unchecked Sendable {
     /// Links Contents/Helpers/perch into ~/.local/bin. Anything already there
     /// that isn't a link to a Perch.app's command (another program called
     /// perch) is left alone.
+    private var helper: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/perch") }
+    private var bin: URL { URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".local/bin") }
+
+    func commandLink(shellPath: String?) -> CommandLink? {
+        guard FileManager.default.fileExists(atPath: helper.path) else { return nil }
+        let link = bin.appendingPathComponent("perch")
+        let target = try? FileManager.default.destinationOfSymbolicLink(atPath: link.path)
+        let exists = target != nil || FileManager.default.fileExists(atPath: link.path)
+        let current = target.map { URL(fileURLWithPath: $0).standardizedFileURL.path == helper.standardizedFileURL.path } ?? false
+        return CommandLink(path: link.path, target: exists ? (target ?? link.path) : nil, current: current,
+                           onPath: shellPath.map { $0.split(separator: ":").contains(Substring(bin.path)) })
+    }
+
     func installCommand(shellPath: String?) throws -> InstalledCommand {
-        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/perch")
+        let helper = self.helper
         let fm = FileManager.default
         guard fm.fileExists(atPath: helper.path) else {
             throw PerchError(.notAvailable, "This copy of Perch has no perch command inside (a development build).",
                              hint: "Run `make build`, open dist/Perch.app, then run `perch command install`.")
         }
-        let bin = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".local/bin")
         let link = bin.appendingPathComponent("perch")
         let other = PerchError(.ioFailed, "\(link.path) belongs to another program, so Perch left it alone.",
                                hint: "Move it away, then run `perch command install` again.")

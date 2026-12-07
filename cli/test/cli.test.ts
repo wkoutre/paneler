@@ -57,6 +57,7 @@ describe('perch CLI', () => {
   test('sends each command to the app with its inputs', async () => {
     const cases: [string[], string, Record<string, unknown>][] = [
       [['status'], 'status', {}],
+      [['doctor'], 'doctor', { path: process.env.PATH }],
       [['snap', 'code', '--dry-run', '--app', 'Safari'], 'snap', { spot: 'code', app: 'Safari', dryRun: true }],
       [['move', '--x', '10', '--y', '20', '--w', '800', '--h', '600', '--anchor', 'center'], 'move', { x: 10, y: 20, w: 800, h: 600, anchor: 'center' }],
       [['spots', 'add', '--name', 'Code', '--shortcut', 'ctrl+opt+cmd+1'], 'spots.add', { name: 'Code', shortcut: 'ctrl+opt+cmd+1' }],
@@ -97,7 +98,7 @@ describe('perch CLI', () => {
 
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
-    for (const c of ['status', 'snap', 'move', 'preview', 'spots capture', 'spots frame set', 'spots frame remove', 'spots shortcut set',
+    for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'spots capture', 'spots frame set', 'spots frame remove', 'spots shortcut set',
       'spots shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset']) {
       expect(r.stdout).toContain(`perch ${c}`)
     }
