@@ -1,0 +1,34 @@
+/// Which app's window a command means when it names no window: a shortcut,
+/// `perch snap`, `perch move` and capture without --app or --window.
+///
+/// Never Perch itself. Perch's windows (Settings, Welcome, Capture) are in
+/// front while someone sets up shortcuts, and Accessibility calls into one's
+/// own process run AppKit on the calling thread: moving a Perch window from the
+/// agent queue crashed Perch (0.1.7, "Must only be used from the main thread").
+/// With Perch in front, nothing moves and the person is told why.
+public enum FrontWindow: Equatable, Sendable {
+    /// The app whose focused window the command means.
+    case app(Int32)
+    /// Perch's own window is in front.
+    case perch
+    /// No app is in front.
+    case none
+
+    /// - Parameters:
+    ///   - focused: the app Accessibility reports as focused, if any.
+    ///   - frontmost: the app macOS reports as frontmost, if any.
+    ///   - own: Perch's process id.
+    public static func of(focused: Int32?, frontmost: Int32?, own: Int32) -> FrontWindow {
+        let candidates = [focused, frontmost].compactMap { $0 }.filter { $0 != 0 }
+        if let pid = candidates.first(where: { $0 != own }) { return .app(pid) }
+        return candidates.isEmpty ? .none : .perch
+    }
+
+    /// What a command that needs the front window says when Perch's own
+    /// window is in front: a shortcut shows it in the HUD, the CLI returns it,
+    /// and the Capture panel shows no window until another app is clicked.
+    public static let perchInFront = PerchError(
+        .noWindow, "Perch doesn't snap or save its own windows.",
+        hint: "Click the window you want, then press the shortcut again, or pass --app or --window."
+    )
+}
