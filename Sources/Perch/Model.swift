@@ -304,23 +304,23 @@ final class Model: ObservableObject {
     }
 
     /// The window a capture would save: the focused window of the app in
-    /// front, never Perch's own. Nil when there is none or no permission.
+    /// front, never Perch's own (the window system never returns Perch's
+    /// windows; see FrontWindow). Nil when there is none or no permission.
     func focusedWindow(then: @escaping (WindowInfo?) -> Void) {
         let agent = self.agent
         queue.async {
             let w = try? agent.system.focusedWindow()
-            DispatchQueue.main.async { then(w?.pid == ProcessInfo.processInfo.processIdentifier ? nil : w) }
+            DispatchQueue.main.async { then(w) }
         }
     }
 
-    /// The windows a layout would save now: every app's, minus Perch's own and
-    /// minimized or full-screen ones.
+    /// The windows a layout would save now: every app's (never Perch's own; the
+    /// window system leaves them out), minus minimized or full-screen ones.
     func windowsToSave(then: @escaping ([WindowInfo]) -> Void) {
         let agent = self.agent
         queue.async {
             let all = (try? agent.system.windows(app: nil)) ?? []
-            let own = ProcessInfo.processInfo.processIdentifier
-            let keep = all.filter { $0.pid != own && !$0.minimized && !$0.fullscreen }
+            let keep = all.filter { !$0.minimized && !$0.fullscreen }
             DispatchQueue.main.async { then(keep) }
         }
     }

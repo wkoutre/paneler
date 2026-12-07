@@ -196,7 +196,7 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
             AXUIElementGetPid(app as! AXUIElement, &focused)
         }
         guard let pid = FrontWindow.app(focused: focused, frontmost: Self.frontmost()?.processIdentifier,
-                                        onScreen: Self.onScreenOwners(), own: getpid()),
+                                        onScreen: Self.onScreenOwners, own: getpid()),
               let running = NSRunningApplication(processIdentifier: pid) else { return nil }
         let appEl = element(app: pid)
         if let w = copy(appEl, kAXFocusedWindowAttribute) { return (w as! AXUIElement, running) }

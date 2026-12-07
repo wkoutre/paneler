@@ -11,11 +11,12 @@ public enum FrontWindow {
     ///   - focused: the app Accessibility reports as focused, if any.
     ///   - frontmost: the app macOS reports as frontmost, if any.
     ///   - onScreen: the owners of the normal windows on screen, front to back.
+    ///     Read only when neither of the above names another app.
     ///   - own: Perch's process id.
-    public static func app(focused: Int32?, frontmost: Int32?, onScreen: [Int32], own: Int32) -> Int32? {
+    public static func app(focused: Int32?, frontmost: Int32?, onScreen: () -> [Int32], own: Int32) -> Int32? {
         for pid in [focused, frontmost].compactMap({ $0 }) where pid != 0 && pid != own {
             return pid
         }
-        return onScreen.first { $0 != 0 && $0 != own }
+        return onScreen().first { $0 != 0 && $0 != own }
     }
 }
