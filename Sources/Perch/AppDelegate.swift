@@ -68,7 +68,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // The new value is readable a moment after the notification.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.model.reload() }
         }
-        // Displays came or went, or changed resolution: refresh what the window shows.
+        model.noteDisplays()
+        // Displays came or went, or changed resolution: refresh what the window
+        // shows, and put back a layout saved for these displays.
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in

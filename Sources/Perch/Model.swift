@@ -241,8 +241,10 @@ final class Model: ObservableObject {
     }
 
     /// Displays changed: put back the layout saved for exactly these displays
-    /// with auto on. Waits for the arrangement to settle (macOS posts several
-    /// changes while a display connects), and for windows to land.
+    /// with auto on. Only when a display came or went: macOS posts the same
+    /// notice when the Dock or a resolution changes, and those mustn't move
+    /// windows. Waits for the arrangement to settle (macOS posts several
+    /// notices while a display connects).
     func applyAutoLayout() {
         autoGeneration += 1
         let generation = autoGeneration
@@ -250,12 +252,30 @@ final class Model: ObservableObject {
             guard let self, generation == self.autoGeneration else { return }
             let agent = self.agent
             self.queue.async {
-                guard let layout = try? agent.autoLayout() else { return }
-                DispatchQueue.main.async { self.applyLayout(layout.id) }
+                let ids = Set(((try? agent.system.displays()) ?? []).map(\.id))
+                let layout = try? agent.autoLayout()
+                DispatchQueue.main.async {
+                    guard ids != self.connectedDisplays else { return }
+                    let first = self.connectedDisplays == nil
+                    self.connectedDisplays = ids
+                    if !first, let layout { self.applyLayout(layout.id) }
+                }
             }
         }
     }
     private var autoGeneration = 0
+    /// The displays connected when Perch last looked; nil before the first look.
+    private var connectedDisplays: Set<UInt32>?
+
+    /// Remembers the displays connected at launch, so the first change is
+    /// compared with them.
+    func noteDisplays() {
+        let agent = self.agent
+        queue.async {
+            let ids = Set(((try? agent.system.displays()) ?? []).map(\.id))
+            DispatchQueue.main.async { if self.connectedDisplays == nil { self.connectedDisplays = ids } }
+        }
+    }
 
     /// The window of the app that was in front before Perch's menu or window.
     var targetInput: [String: JSONValue] {
