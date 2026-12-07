@@ -88,7 +88,7 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
 
     public func focusedWindow() throws -> WindowInfo {
         try requireTrust()
-        guard let (el, app) = focusedElement() else {
+        guard let (el, app) = try focusedElement() else {
             throw PerchError(.noWindow, "There's no focused window.", hint: "Click the window you want first, or pass --app or --window.")
         }
         guard let info = info(el, app: app) else {
@@ -188,16 +188,25 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
         )
     }
 
-    func focusedElement() -> (AXUIElement, NSRunningApplication)? {
+    /// The focused window of the app in front. Throws when Perch's own window
+    /// is in front: Perch never moves its own windows (see FrontWindow).
+    func focusedElement() throws -> (AXUIElement, NSRunningApplication)? {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, timeout)
         var focused: pid_t = 0
         if let app = copy(system, kAXFocusedApplicationAttribute) {
             AXUIElementGetPid(app as! AXUIElement, &focused)
         }
-        guard let pid = FrontWindow.app(focused: focused, frontmost: Self.frontmost()?.processIdentifier,
-                                        onScreen: Self.onScreenOwners, own: getpid()),
-              let running = NSRunningApplication(processIdentifier: pid) else { return nil }
+        let pid: pid_t
+        // The frontmost app is asked (a hop to the main thread) only when
+        // Accessibility names no app, or names Perch.
+        let frontmost = focused == 0 || focused == getpid() ? Self.frontmost()?.processIdentifier : nil
+        switch FrontWindow.of(focused: focused, frontmost: frontmost, own: getpid()) {
+        case .app(let p): pid = p
+        case .perch: throw FrontWindow.perchInFront
+        case .none: return nil
+        }
+        guard let running = NSRunningApplication(processIdentifier: pid) else { return nil }
         let appEl = element(app: pid)
         if let w = copy(appEl, kAXFocusedWindowAttribute) { return (w as! AXUIElement, running) }
         if let w = copy(appEl, kAXMainWindowAttribute) { return (w as! AXUIElement, running) }
@@ -245,16 +254,6 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
         }
         if Thread.isMainThread { return MainActor.assumeIsolated(read) }
         return DispatchQueue.main.sync { MainActor.assumeIsolated(read) }
-    }
-
-    /// The owners of the normal (layer 0) windows on screen, front to back.
-    /// Owner and layer need no Screen Recording permission.
-    static func onScreenOwners() -> [pid_t] {
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return list.compactMap { w in
-            guard (w[kCGWindowLayer as String] as? Int) == 0 else { return nil }
-            return (w[kCGWindowOwnerPID as String] as? NSNumber).map { pid_t($0.int32Value) }
-        }
     }
 
     static func frontmost() -> NSRunningApplication? {
