@@ -8,8 +8,17 @@ extension Agent {
         var notes: [String]
     }
 
+    /// A BetterTouchTool trigger that became the shortcut of one of Perch's
+    /// own actions (Move to Next Display).
+    public struct ImportedShortcut: Encodable {
+        var action: String
+        var shortcut: String
+        var from: String
+    }
+
     public struct Imported: Encodable {
         var imported: [ImportedPosition]
+        var shortcuts: [ImportedShortcut] = []
         var skipped: [BTTImport.Skipped]
         /// Displays Perch named on the way, so frames have a display to belong to.
         var namedDisplays: [String]
@@ -57,9 +66,14 @@ extension Agent {
         for (n, item) in parsed.items.enumerated() {
             let label = item.name ?? item.shortcut.map { "BTT \($0)" } ?? "BetterTouchTool position \(n + 1)"
             var notes = item.notes
+            if case .action(let action) = item.placement {
+                result = applyImport(action, item, label: label, replace: replace, to: &config, result: result)
+                continue
+            }
             var position = Position(id: "", name: item.name ?? item.shortcut.map { "Position \($0)" } ?? "BetterTouchTool position \(n + 1)")
 
             switch item.placement {
+            case .action: continue
             case .absolute(let r):
                 // The display holding most of the frame, as BTT placed it.
                 let overlap = { (d: DisplayInfo) in d.frame.intersection(r)?.area ?? 0 }
@@ -116,6 +130,8 @@ extension Agent {
             if let s = item.shortcut {
                 if let other = config.positions.first(where: { $0.id != id && $0.shortcut.flatMap { try? Shortcut($0) } == (try? Shortcut(s)) }) {
                     notes.append("\(s) already opens \"\(other.name)\" in Perch, so this position has no shortcut.")
+                } else if let a = Action.allCases.first(where: { config.shortcuts[$0.rawValue].flatMap { try? Shortcut($0) } == (try? Shortcut(s)) }) {
+                    notes.append("\(s) is already \(a.name) in Perch, so this position has no shortcut.")
                 } else if let taken = result.imported.first(where: { $0.position.shortcut == s }) {
                     notes.append("\(s) is also on \"\(taken.position.name)\" in BetterTouchTool; Perch kept it there.")
                 } else {
@@ -128,6 +144,32 @@ extension Agent {
             if let i = existing { config.positions[i] = position } else { config.positions.append(position) }
             result.imported.append(ImportedPosition(position: PositionView(position), from: label, notes: notes))
         }
+        return result
+    }
+
+    /// A trigger for one of Perch's own actions: its key becomes that action's
+    /// shortcut, unless the action has one (and not --replace) or the key is taken.
+    static func applyImport(_ action: Action, _ item: BTTImport.Item, label: String, replace: Bool,
+                            to config: inout PerchConfig, result start: Imported) -> Imported {
+        var result = start
+        guard let s = item.shortcut else {
+            let why = item.shortcutProblem.map { "Its shortcut can't be used: \($0)" }
+                ?? "It has no keyboard shortcut to copy."
+            result.skipped.append(.init(name: label, reason: "\(why) Set one with `perch shortcuts set \(action.rawValue) <keys>`."))
+            return result
+        }
+        if let current = config.shortcuts[action.rawValue], !replace {
+            if (try? Shortcut(current)) != (try? Shortcut(s)) {
+                result.skipped.append(.init(name: label, reason: "\(action.name) already has the shortcut \(current) in Perch. Run again with --replace to use \(s)."))
+            }
+            return result
+        }
+        if let shortcut = try? Shortcut(s), let other = Agent.shortcutOwner(shortcut, in: config, except: action.hotKeyID) {
+            result.skipped.append(.init(name: label, reason: "\(s) already opens \"\(other.name)\" in Perch."))
+            return result
+        }
+        config.shortcuts[action.rawValue] = s
+        result.shortcuts.append(ImportedShortcut(action: action.rawValue, shortcut: s, from: label))
         return result
     }
 }

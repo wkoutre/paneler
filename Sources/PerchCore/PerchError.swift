@@ -23,6 +23,8 @@ public struct PerchError: Error, Equatable, Sendable, CustomStringConvertible {
         case noDisplay = "NO_DISPLAY"
         case unknownDisplay = "UNKNOWN_DISPLAY"
         case displayNotConnected = "DISPLAY_NOT_CONNECTED"
+        /// Moving to the next or previous display with only one connected.
+        case oneDisplay = "ONE_DISPLAY"
         case unknownPosition = "UNKNOWN_POSITION"
         case positionExists = "POSITION_EXISTS"
         case unknownLayout = "UNKNOWN_LAYOUT"

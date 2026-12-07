@@ -127,7 +127,7 @@ public final class Agent: @unchecked Sendable {
         "positions.shortcut.set", "positions.shortcut.clear", "positions.frame.set", "positions.frame.remove", "positions.capture", "positions.presets.list", "positions.presets.add",
         "layouts.list", "layouts.show", "layouts.save", "layouts.apply", "layouts.rename", "layouts.remove",
         "layouts.shortcut.set", "layouts.shortcut.clear", "layouts.auto", "layouts.forget",
-        "snap", "move", "preview", "shortcuts.check",
+        "snap", "move", "preview", "shortcuts.check", "shortcuts.list", "shortcuts.set", "shortcuts.clear",
         "config.path", "config.check", "config.show",
         "sync.status", "sync.folder.set", "sync.folder.reset",
         "login.status", "login.set", "command.install",
@@ -182,6 +182,9 @@ public final class Agent: @unchecked Sendable {
         case "move": return try move(input)
         case "preview": return try preview(input)
         case "shortcuts.check": return try shortcutsCheck()
+        case "shortcuts.list": return try actionsList()
+        case "shortcuts.set": return try changing { try actionShortcutSet(input, &$0) }
+        case "shortcuts.clear": return try changing { try actionShortcutClear(input, &$0) }
         case "config.path": return ["file": locations.configFile.path, "folder": locations.settings.path, "local": locations.local.path]
         case "config.check": return try configCheck(input)
         case "config.show": return try store.load()
@@ -613,6 +616,8 @@ public final class Agent: @unchecked Sendable {
         /// The app kept a different size or place (minimum sizes, terminal grids).
         var clamped: Bool
         var dryRun: Bool
+        /// The display id it went to, for `move --display`.
+        var toDisplay: UInt32? = nil
     }
 
     /// The window a command acts on: `window` (id), else the first window of
@@ -663,20 +668,30 @@ public final class Agent: @unchecked Sendable {
         try snap(Input(["position": .string(id)]))
     }
 
+    /// With x, y, w and h: that exact frame, measured on `display` (default the
+    /// window's). With only `display`: the window keeps its place and share of
+    /// the screen there. `display` may also be "next" or "previous".
     func move(_ input: Input) throws -> Moved {
         let window = try targetWindow(input)
         let config = try store.load()
         let displays = try system.displays()
-        let d: DisplayInfo
-        if let ref = try input.string("display") {
-            d = try connectedDisplay(ref, config, displays)
-        } else {
-            guard let here = displayFor(window: window.frame, in: displays) else { throw PerchError(.noDisplay, "macOS reports no displays.") }
-            d = here
+        let dryRun = try input.bool("dryRun") ?? false
+        guard let here = displayFor(window: window.frame, in: displays) else { throw PerchError(.noDisplay, "macOS reports no displays.") }
+        let frameKeys = ["x", "y", "w", "h"].filter { input.has($0) }
+        let ref = try input.string("display").flatMap { $0.isEmpty ? nil : $0 }
+        if frameKeys.isEmpty {
+            guard let ref else {
+                throw PerchError(.badInput, "Say where to move the window: x, y, w and h, or a display.",
+                                 hint: "e.g. `perch move --display next`, or `perch move --x 0 --y 0 --w 1280 --h 800`.")
+            }
+            return try carryWindow(window, to: ref, config: config, displays: displays, dryRun: dryRun)
         }
+        let d = try ref.map { try resolveDisplay($0, from: here, config: config, displays: displays) } ?? here
         let spec = try frameSpec(input, display: "")
         let area = spec.effectiveArea == .full ? d.frame : d.visibleFrame
-        return try apply(spec.absolute(in: area), to: window, placement: nil, dryRun: try input.bool("dryRun") ?? false)
+        var moved = try apply(spec.absolute(in: area), to: window, placement: nil, dryRun: dryRun)
+        moved.toDisplay = d.id
+        return moved
     }
 
     func preview(_ input: Input) throws -> Placement {
@@ -703,13 +718,14 @@ public final class Agent: @unchecked Sendable {
     public struct ShortcutCheck: Encodable {
         var position: String?
         var layout: String?
+        var action: String?
         var shortcut: String?
         var keys: String?
         var problems: [String]
     }
 
-    /// Positions first, then layouts. The host keys a layout's problem as
-    /// "layout:<id>".
+    /// Positions first, then layouts, then actions. The host keys a layout's
+    /// problem as "layout:<id>" and an action's as "action:<id>".
     func shortcutsCheck() throws -> [ShortcutCheck] {
         let config = try store.load()
         let issues = Validation.check(config)
@@ -725,7 +741,13 @@ public final class Agent: @unchecked Sendable {
             if let r = registered["layout:\(l.id)"] { problems.append(r) }
             return ShortcutCheck(layout: l.id, shortcut: l.shortcut, keys: keys(l.shortcut), problems: problems)
         }
-        return positions + layouts
+        let actions = Action.allCases.compactMap { a -> ShortcutCheck? in
+            guard let text = config.shortcuts[a.rawValue] else { return nil }
+            var problems = issues.filter { $0.path == "shortcuts.\(a.rawValue)" }.map(\.message)
+            if let r = registered[a.hotKeyID] { problems.append(r) }
+            return ShortcutCheck(action: a.rawValue, shortcut: text, keys: keys(text), problems: problems)
+        }
+        return positions + layouts + actions
     }
 
     public struct Checked: Encodable { var file: String; var ok: Bool; var problems: [ValidationIssue] }

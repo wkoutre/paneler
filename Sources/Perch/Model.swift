@@ -105,7 +105,13 @@ final class Model: ObservableObject {
         self.agent = agent
         settingsFolder = agent.locations.settings
         hotKeys.onPress = { [weak self] id in
-            if id.hasPrefix(Model.layoutPrefix) { self?.applyLayout(String(id.dropFirst(Model.layoutPrefix.count))) } else { self?.snap(id) }
+            if id.hasPrefix(Model.layoutPrefix) {
+                self?.applyLayout(String(id.dropFirst(Model.layoutPrefix.count)))
+            } else if id.hasPrefix(Action.hotKeyPrefix), let action = Action(rawValue: String(id.dropFirst(Action.hotKeyPrefix.count))) {
+                self?.moveToDisplay(action)
+            } else {
+                self?.snap(id)
+            }
         }
     }
 
@@ -180,6 +186,8 @@ final class Model: ObservableObject {
                     self.configError = nil
                     self.hotKeys.apply(c.positions + c.layouts.map {
                         Position(id: Model.layoutPrefix + $0.id, name: $0.name, shortcut: $0.shortcut)
+                    } + Action.allCases.compactMap { a in
+                        c.shortcuts[a.rawValue].map { Position(id: a.hotKeyID, name: a.name, shortcut: $0) }
                     })
                     self.shortcutProblems = self.hotKeys.problems
                 case .failure(let e):
@@ -205,6 +213,27 @@ final class Model: ObservableObject {
         let agent = self.agent
         queue.async {
             let data = agent.handle("snap", Input(["position": .string(position)]))
+            DispatchQueue.main.async {
+                switch Model.decode(data) {
+                case .success(let any):
+                    if (any as? [String: Any])?["clamped"] as? Bool == true {
+                        let app = ((any as? [String: Any])?["window"] as? [String: Any])?["app"] as? String ?? "The app"
+                        Overlays.showHUD("\(app) kept its own size.", isError: true)
+                    }
+                case .failure(let f):
+                    if f.code == "NO_ACCESSIBILITY" { self.promptForAccessibility() }
+                    Overlays.showHUD(f.guiText, isError: true)
+                }
+            }
+        }
+    }
+
+    /// Next/previous display, from a shortcut or the menu: the same `move
+    /// --display next` the CLI runs. Only problems show.
+    func moveToDisplay(_ action: Action) {
+        let agent = self.agent
+        queue.async {
+            let data = agent.handle("move", Input(["display": .string(action.displayRef)]))
             DispatchQueue.main.async {
                 switch Model.decode(data) {
                 case .success(let any):

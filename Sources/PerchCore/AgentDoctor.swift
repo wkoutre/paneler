@@ -74,9 +74,10 @@ extension Agent {
         let problems = host.shortcutProblems()
         if problems.isEmpty {
             let n = config.positions.filter { $0.shortcut != nil }.count + config.layouts.filter { $0.shortcut != nil }.count
+                + config.shortcuts.count
             add("shortcuts", .ok, n == 0 ? "No position or layout has a shortcut yet." : "All \(count(n, "shortcut")) work.")
         } else {
-            let lines = problems.sorted { $0.key < $1.key }.map { "\($0.key.replacingOccurrences(of: "layout:", with: "layout ")): \($0.value)" }.joined(separator: "; ")
+            let lines = problems.sorted { $0.key < $1.key }.map { "\($0.key.replacingOccurrences(of: "layout:", with: "layout ").replacingOccurrences(of: Action.hotKeyPrefix, with: "")): \($0.value)" }.joined(separator: "; ")
             add("shortcuts", .warn, "\(count(problems.count, "shortcut")) didn't register: \(lines)",
                 fix: "Pick another key for each.", command: "perch positions shortcut set <position> <keys>")
         }

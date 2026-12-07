@@ -12,19 +12,23 @@ public struct PerchConfig: Codable, Equatable, Sendable {
     public var positions: [Position]
     /// Where each of your apps goes, for a set of displays.
     public var layouts: [Layout]
+    /// Shortcuts for Perch's own actions, keyed by `Action` ("next-display").
+    public var shortcuts: [String: String]
 
-    public init(displays: [String: DisplayEntry] = [:], positions: [Position] = [], layouts: [Layout] = []) {
+    public init(displays: [String: DisplayEntry] = [:], positions: [Position] = [], layouts: [Layout] = [],
+                shortcuts: [String: String] = [:]) {
         self.schema = PerchConfig.schemaURL
         self.version = PerchConfig.currentVersion
         self.displays = displays
         self.positions = positions
         self.layouts = layouts
+        self.shortcuts = shortcuts
     }
 
     public static let schemaURL = "https://raw.githubusercontent.com/wkoutre/perch/main/schema/perch.schema.json"
 
     enum CodingKeys: String, CodingKey {
-        case schema = "$schema", version, displays, positions, layouts
+        case schema = "$schema", version, displays, positions, layouts, shortcuts
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -34,6 +38,7 @@ public struct PerchConfig: Codable, Equatable, Sendable {
         try c.encode(displays, forKey: .displays)
         try c.encode(positions, forKey: .positions)
         if !layouts.isEmpty { try c.encode(layouts, forKey: .layouts) }
+        if !shortcuts.isEmpty { try c.encode(shortcuts, forKey: .shortcuts) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -46,6 +51,7 @@ public struct PerchConfig: Codable, Equatable, Sendable {
         positions = try c.decodeIfPresent([Position].self, forKey: .positions)
             ?? legacy.decodeIfPresent([Position].self, forKey: .spots) ?? []
         layouts = try c.decodeIfPresent([Layout].self, forKey: .layouts) ?? []
+        shortcuts = try c.decodeIfPresent([String: String].self, forKey: .shortcuts) ?? [:]
     }
 
     public func layout(_ id: String) -> Layout? { layouts.first { $0.id == id } }

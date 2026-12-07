@@ -284,6 +284,10 @@ struct PositionsPane: View {
         let imported = (d["imported"] as? [[String: Any]]) ?? []
         let skipped = (d["skipped"] as? [[String: Any]]) ?? []
         var lines = ["Imported \(imported.count) position\(imported.count == 1 ? "" : "s")."]
+        for a in (d["shortcuts"] as? [[String: Any]]) ?? [] {
+            let name = (a["action"] as? String).flatMap(Action.init(rawValue:))?.name ?? (a["action"] as? String ?? "")
+            lines.append("\(name) now has \(a["shortcut"] as? String ?? "") (from \(a["from"] as? String ?? "BetterTouchTool")).")
+        }
         for i in imported {
             for note in (i["notes"] as? [String]) ?? [] { lines.append("\(i["from"] as? String ?? ""): \(note)") }
         }
@@ -685,6 +689,7 @@ struct DisplaysPane: View {
         } footer: {
             Text("A short name is how perch.json and the `perch` command refer to a display, for example `perch snap <position> --display studio`.")
         }
+        DisplayMovesCard(model: model)
     }
 }
 

@@ -398,6 +398,7 @@ import Testing
         config.layouts = [Layout(id: "desk", name: "Desk", shortcut: "ctrl+opt+cmd+1", auto: true, screens: ["studio"],
                                  windows: [LayoutWindow(app: "com.apple.Safari", appName: "Safari", title: "Home", display: "studio",
                                                         x: 0, y: 0, w: 100, h: 100, size: "2560x1440", desktop: 2)])]
+        config.shortcuts = [Action.nextDisplay.rawValue: "ctrl+opt+cmd+right"]
         let written = try JSONSerialization.jsonObject(with: Files.encoder.encode(config)) as! [String: Any]
 
         #expect(Set(written.keys).isSubset(of: properties(schema)))
@@ -419,6 +420,9 @@ import Testing
                 #expect(Set(window.keys).isSubset(of: properties(defs["layoutWindow"])))
             }
         }
+        let names = ((schema["properties"] as! [String: Any])["shortcuts"] as! [String: Any])["propertyNames"] as! [String: Any]
+        #expect(Set(names["enum"] as! [String]) == Set(Action.allCases.map(\.rawValue)))
+        #expect(written["shortcuts"] != nil)
         #expect(written["$schema"] as? String == schema["$id"] as? String)
     }
 }
