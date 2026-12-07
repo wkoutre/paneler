@@ -119,6 +119,7 @@ public final class Agent: @unchecked Sendable {
         "config.path", "config.check", "config.show",
         "sync.status", "sync.folder.set", "sync.folder.reset",
         "login.status", "login.set", "command.install",
+        "import.btt",
     ]
 
     /// Runs a command and returns the envelope as JSON bytes. Never throws.
@@ -166,6 +167,7 @@ public final class Agent: @unchecked Sendable {
         case "login.set":
             guard let on = try input.bool("on") else { throw PerchError(.badInput, "on is required (true or false).") }
             return Login(openAtLogin: try host.openAtLogin(on))
+        case "import.btt": return try importBTT(input)
         case "command.install": return try host.installCommand(shellPath: try input.string("path"))
         default:
             throw PerchError(.unknownCommand, "There's no command \"\(command)\".", hint: "Run `perch --help`.")

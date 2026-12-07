@@ -187,6 +187,53 @@ try:
     before = window_frame(wid)
     perch("preview", "left", "--display", "e2e")
     check("preview moves nothing", close(window_frame(wid), before))
+
+    # BetterTouchTool import: an exact frame, a half and a grid cycle, from a
+    # preset file shaped like BetterTouchTool's export (docs.folivora.ai).
+    exact = {"x": origin["x"] + 100, "y": origin["y"] + 120, "w": 800, "h": 500}
+    ctrl_opt_cmd = 262144 + 524288 + 1048576
+
+    def trigger(code, name, actions):
+        return {"BTTTriggerType": 0, "BTTTriggerClass": "BTTTriggerTypeKeyboardShortcut", "BTTTriggerName": name,
+                "BTTShortcutKeyCode": code, "BTTShortcutModifierKeys": ctrl_opt_cmd, "BTTActionsToExecute": actions}
+    thirds = {"BTTMoveResizeVersion": 3, "BTTActiveOrHoveredWindow": 0, "BTTScreensToMove": 0, "BTTOriginDisplay": 1,
+              "BTTPlacementMode": 1, "BTTGridColumns": 3, "BTTGridRows": 1, "BTTGridColumn": 2, "BTTGridRow": 1,
+              "BTTGridColumnSpan": 1, "BTTGridRowSpan": 1, "BTTGridGap": 0, "BTTCycleSteps": "2/3, 1-2/3",
+              "BTTUseVisibleFrame": 1}
+    preset = {"BTTPresetName": "E2E", "BTTPresetContent": [{"BTTAppBundleIdentifier": "BT.G", "BTTTriggers": [
+        trigger(64, "BTT Exact", [{"BTTPredefinedActionType": 446,
+                                   "BTTGenericActionConfig": "{{%d, %d}, {800, 500}}" % (exact["x"], exact["y"])}]),
+        trigger(80, "BTT Left", [{"BTTPredefinedActionType": 19}]),
+        trigger(90, "BTT Thirds", [{"BTTPredefinedActionType": 251, "BTTActionMoveResizeConfig": json.dumps(thirds)}]),
+        trigger(105, "BTT Next", [{"BTTPredefinedActionType": 47}]),
+    ]}]}
+    preset_file = home / "e2e.bttpreset"
+    preset_file.write_text(json.dumps(preset))
+    spots_before = [s["id"] for s in perch("spots", "list")]
+    dry = perch("import", "btt", str(preset_file), "--dry-run")
+    check("BTT import dry run finds 3 spots and skips 1, writing nothing",
+          len(dry["imported"]) == 3 and len(dry["skipped"]) == 1 and [s["id"] for s in perch("spots", "list")] == spots_before,
+          json.dumps(dry))
+    done = perch("import", "btt", str(preset_file))
+    ids = {i["spot"]["id"]: i["spot"] for i in done["imported"]}
+    check("BTT import adds the spots with their shortcuts",
+          ids.get("btt-exact", {}).get("shortcut") == "ctrl+opt+cmd+f17" and set(ids) == {"btt-exact", "btt-left", "btt-thirds"},
+          json.dumps(done))
+    perch("snap", "btt-exact", "--window", str(wid))
+    check("an imported exact frame lands where BTT put it", close(window_frame(wid), exact), json.dumps(window_frame(wid)))
+    perch("snap", "btt-left", "--window", str(wid))
+    half = {"x": vis["x"], "y": vis["y"], "w": round(vis["w"] / 2), "h": vis["h"]}
+    check("an imported left half fills the visible area's left half", close(window_frame(wid), half), json.dumps(window_frame(wid)))
+    perch("snap", "btt-thirds", "--window", str(wid))
+    third = {"x": vis["x"] + round(vis["w"] / 3), "y": vis["y"], "w": round(vis["w"] / 3), "h": vis["h"]}
+    check("an imported grid cycle starts on its first cell", close(window_frame(wid), third), json.dumps(window_frame(wid)))
+    perch("snap", "btt-thirds", "--window", str(wid))
+    two = {"x": vis["x"], "y": vis["y"], "w": round(vis["w"] * 2 / 3), "h": vis["h"]}
+    check("and cycles to its next cell", close(window_frame(wid), two), json.dumps(window_frame(wid)))
+    time.sleep(0.5)
+    imported_keys = [c for c in perch("shortcuts", "check") if c["spot"].startswith("btt-")]
+    check("imported shortcuts register with macOS", len(imported_keys) == 3 and all(c["problems"] == [] for c in imported_keys),
+          json.dumps(imported_keys))
 finally:
     for p in reversed(procs):
         p.terminate()

@@ -10,7 +10,7 @@
 // No network: incur's update check is off (`update: false`).
 
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -306,6 +306,77 @@ const login = Cli.create('login', { description: 'Whether Perch opens when you l
     run: (c) => core('login.set', { on: c.args.state === 'on' }),
   })
 
+/** BetterTouchTool's triggers: from a file, else straight from BetterTouchTool
+ *  (`get_triggers` over AppleScript; macOS asks once to let this terminal
+ *  control BetterTouchTool). */
+/** How long to wait for BetterTouchTool, including macOS's permission prompt. */
+export const BTT_TIMEOUT_MS = 60_000
+
+export function bttTriggers(file: string | undefined, run = spawnSync): string {
+  if (file) {
+    const path = file.replace(/^~(?=$|\/)/, homedir())
+    try {
+      const bytes = readFileSync(path)
+      if (bytes.subarray(0, 2).toString('latin1') === 'PK') {
+        throw new Errors.IncurError({
+          code: 'BAD_INPUT',
+          message: `${file} is a zip archive.`,
+          hint: 'Unzip it (double-click it in Finder) and pass the .bttpreset or .json file inside.',
+        })
+      }
+      return bytes.toString('utf8')
+    } catch (e) {
+      if (e instanceof Errors.IncurError) throw e
+      throw new Errors.IncurError({ code: 'BAD_INPUT', message: `Couldn't read ${file}: ${(e as Error).message}` })
+    }
+  }
+  // macOS asks once whether this terminal may control BetterTouchTool, and
+  // osascript waits on that prompt. Give a person time to answer it, but
+  // never hang an agent that can't.
+  const r = run('osascript', ['-e', 'tell application "BetterTouchTool" to get_triggers'], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: BTT_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+  })
+  const allow =
+    'Allow it in System Settings › Privacy & Security › Automation (BetterTouchTool under your terminal), ' +
+    'or export a preset (BetterTouchTool › Presets › Export) and pass its file.'
+  if (r.error && (r.error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
+    throw new Errors.IncurError({
+      code: 'BTT_UNAVAILABLE',
+      message: `BetterTouchTool didn't answer within ${BTT_TIMEOUT_MS / 1000} seconds. macOS may be asking whether this terminal can control it.`,
+      hint: allow,
+    })
+  }
+  if (r.status !== 0 || !String(r.stdout ?? '').trim()) {
+    throw new Errors.IncurError({
+      code: 'BTT_UNAVAILABLE',
+      message: `Couldn't read BetterTouchTool's triggers: ${String(r.stderr ?? '').trim() || 'it gave nothing back'}.`,
+      hint: `Open BetterTouchTool. ${allow}`,
+    })
+  }
+  return String(r.stdout)
+}
+
+const imports = Cli.create('import', { description: 'Bring window positions over from another app' })
+  .command('btt', {
+    description:
+      'Turn BetterTouchTool window actions into spots, with their keyboard shortcuts: exact positions, halves, thirds, quarters, ' +
+      'custom anchors and grid cycles. Reads BetterTouchTool directly, or a preset file it exported. Lists what it skipped and why. ' +
+      'Existing spots with the same name are left alone unless --replace',
+    args: z.object({ file: z.string().optional().describe('An exported .bttpreset or JSON file (default: ask BetterTouchTool)') }),
+    options: z.object({
+      'dry-run': z.boolean().optional().describe('Show what would be imported, without changing anything'),
+      replace: z.boolean().optional().describe('Overwrite spots that have the same id'),
+    }),
+    run: (c) => core('import.btt', {
+      json: bttTriggers(c.args.file),
+      dryRun: c.options['dry-run'],
+      replace: c.options.replace,
+    }),
+  })
+
 const command = Cli.create('command', { description: 'The perch command itself' })
   .command('install', {
     description: 'Link this command into ~/.local/bin, so `perch` works in any terminal. Another program called perch there is left alone. onPath says whether ~/.local/bin is on your PATH',
@@ -377,6 +448,7 @@ export const cli = Cli.create('perch', {
   .command(config)
   .command(sync)
   .command(login)
+  .command(imports)
   .command(command)
 
 if (import.meta.main) cli.serve()

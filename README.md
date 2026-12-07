@@ -14,6 +14,7 @@ Free and open source (MIT). No account, no telemetry; the only network request i
 - **Save where it is now**: put a window where you want it, then **Save … Window as a Spot** in the menu bar (or `perch spots capture`).
 - **Fallback**: on a display a spot has no frame for, Perch can scale a frame from another display, or tell you.
 - **Doctor**: `perch doctor` checks everything that can stop a shortcut from working (permission, perch.json, shortcuts another app holds, displays and spots with no frame) and names the command that fixes each.
+- **Coming from BetterTouchTool**: `perch import btt` (or **Import from BetterTouchTool…** in Settings › Spots) turns your BetterTouchTool window actions into spots, keyboard shortcuts included. See [Moving from BetterTouchTool](#moving-from-bettertouchtool).
 - **Sync**: point Perch at a folder your sync service keeps. Conflicting copies the service leaves behind are detected and shown.
 
 ## Install
@@ -45,6 +46,7 @@ perch config check
 perch sync folder "~/Library/Mobile Documents/com~apple~CloudDocs/Perch"
 perch login set on                # open Perch at login
 perch command install             # link perch into ~/.local/bin
+perch import btt --dry-run        # what would come over from BetterTouchTool
 ```
 
 Every command takes `--json`, and `perch --llms` prints the whole command reference for an agent. To give your agent the commands as tools:
@@ -55,6 +57,24 @@ perch mcp add         # as an MCP server for Claude Code, Cursor and others
 ```
 
 Errors carry a stable code (`UNKNOWN_SPOT`, `NO_FRAME_FOR_DISPLAY`, `NO_ACCESSIBILITY`, ...) and a hint naming the command that fixes them.
+
+## Moving from BetterTouchTool
+
+```sh
+perch import btt --dry-run        # read BetterTouchTool directly and show what would change
+perch import btt                  # then do it
+perch import btt ~/Desktop/Mine.bttpreset   # or from a preset you exported (Presets › Export)
+```
+
+Without a file, the command asks BetterTouchTool for its triggers (`get_triggers`), so macOS asks once whether your terminal may control BetterTouchTool. It reads them and changes nothing in BetterTouchTool; turn those triggers off there yourself once Perch has them.
+
+What comes over, each as a spot with the trigger's keyboard shortcut:
+
+- **Move Window to Specific Size and Position**: the exact frame, on the display it sits on.
+- **Halves, thirds, two thirds, quarters and maximize**: a frame for every connected display, in its visible area.
+- **Move / Resize Window to Custom Position and Size**: anchors with point or percent offsets, fixed or percent sizes, fill to the edge, margins, size limits, grid cells and grid cycles (pressing again cycles, as in BetterTouchTool), and a pinned main, built-in or specific display.
+
+What doesn't, listed with the reason: triggers that are off or only work in one app, actions that move to the next display or keep the window's current size or position, placements measured from another window, and fn shortcuts. Gestures and other non-keyboard triggers come over as spots without a shortcut. A spot that already exists is left alone unless you pass `--replace`, and a shortcut another spot uses isn't taken twice.
 
 ## perch.json
 

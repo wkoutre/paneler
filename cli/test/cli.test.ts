@@ -4,7 +4,7 @@
 // app's own handling of each request is tested in Swift (Tests/PerchCoreTests).
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -83,6 +83,52 @@ describe('perch CLI', () => {
     }
   })
 
+  test('import btt sends the file it read, and refuses a missing one', async () => {
+    const preset = join(dir, 'mine.bttpreset')
+    writeFileSync(preset, '{"BTTPresetContent":[]}')
+    let r = await run(['import', 'btt', preset, '--dry-run'])
+    expect(r.code, r.stderr).toBe(0)
+    expect(last).toEqual({ command: 'import.btt', input: { json: '{"BTTPresetContent":[]}', dryRun: true } })
+    r = await run(['import', 'btt', join(dir, 'nope.json')])
+    expect(r.code).not.toBe(0)
+    expect(r.stdout + r.stderr).toContain('BAD_INPUT')
+  })
+
+  test('import btt without a file asks BetterTouchTool, and explains when it can\'t', async () => {
+    const { bttTriggers } = await import('../src/bin')
+    const fake = (ok: boolean) => ((cmd: string, args: string[]) => {
+      expect(cmd).toBe('osascript')
+      expect(args.join(' ')).toContain('get_triggers')
+      return ok ? { status: 0, stdout: '[]', stderr: '' } : { status: 1, stdout: '', stderr: 'Application isn’t running.' }
+    }) as any
+    expect(bttTriggers(undefined, fake(true))).toBe('[]')
+    expect(() => bttTriggers(undefined, fake(false))).toThrow(/BetterTouchTool/)
+  })
+
+  test('import btt reads a preset file, and refuses a zipped one with a hint', async () => {
+    const { bttTriggers } = await import('../src/bin')
+    const preset = join(dir, 'p.bttpreset')
+    writeFileSync(preset, '{"BTTPresetContent":[]}')
+    expect(bttTriggers(preset)).toBe('{"BTTPresetContent":[]}')
+    const zipped = join(dir, 'p.zip')
+    writeFileSync(zipped, Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0]))
+    expect(() => bttTriggers(zipped)).toThrow(/zip archive/)
+    expect(() => bttTriggers(join(dir, 'missing.json'))).toThrow(/Couldn't read/)
+  })
+
+  test('import btt gives up instead of hanging on a permission prompt nobody answers', async () => {
+    const { bttTriggers, BTT_TIMEOUT_MS } = await import('../src/bin')
+    let options: any
+    const waiting = ((_cmd: string, _args: string[], o: any) => {
+      options = o
+      const error = Object.assign(new Error('spawnSync osascript ETIMEDOUT'), { code: 'ETIMEDOUT' })
+      return { status: null, signal: 'SIGKILL', stdout: '', stderr: '', error }
+    }) as any
+    expect(() => bttTriggers(undefined, waiting)).toThrow(/didn't answer within 60 seconds/)
+    expect(options.timeout).toBe(BTT_TIMEOUT_MS)
+    expect(options.killSignal).toBe('SIGKILL')
+  })
+
   test('an error from the app keeps its code and hint, and exits non-zero', async () => {
     const r = await run(['spots', 'show', 'nope'])
     expect(r.code).not.toBe(0)
@@ -99,7 +145,7 @@ describe('perch CLI', () => {
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'spots capture', 'spots frame set', 'spots frame remove', 'spots shortcut set',
-      'spots shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset']) {
+      'spots shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset', 'import btt']) {
       expect(r.stdout).toContain(`perch ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')
