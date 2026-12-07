@@ -114,7 +114,7 @@ public final class Agent: @unchecked Sendable {
         "status", "doctor", "displays.list", "displays.name", "displays.forget",
         "windows.list", "windows.focused",
         "positions.list", "positions.show", "positions.add", "positions.rename", "positions.remove", "positions.set",
-        "positions.shortcut.set", "positions.shortcut.clear", "positions.frame.set", "positions.frame.remove", "positions.capture",
+        "positions.shortcut.set", "positions.shortcut.clear", "positions.frame.set", "positions.frame.remove", "positions.capture", "positions.presets.list", "positions.presets.add",
         "snap", "move", "preview", "shortcuts.check",
         "config.path", "config.check", "config.show",
         "sync.status", "sync.folder.set", "sync.folder.reset",
@@ -153,6 +153,8 @@ public final class Agent: @unchecked Sendable {
         case "positions.frame.set": return try changing { try frameSet(input, &$0) }
         case "positions.frame.remove": return try changing { try frameRemove(input, &$0) }
         case "positions.capture": return try capture(input)
+        case "positions.presets.list": return try presetsList()
+        case "positions.presets.add": return try changing { try presetsAdd(input, &$0) }
         case "snap": return try snap(input)
         case "move": return try move(input)
         case "preview": return try preview(input)
@@ -451,7 +453,8 @@ public final class Agent: @unchecked Sendable {
             display: display, size: size.flatMap(DisplaySize.init)?.description,
             x: try input.requireDouble("x"), y: try input.requireDouble("y"),
             w: try input.requireDouble("w"), h: try input.requireDouble("h"),
-            area: try input.enumValue("area", Area.self), anchor: try input.enumValue("anchor", Anchor.self)
+            area: try input.enumValue("area", Area.self), anchor: try input.enumValue("anchor", Anchor.self),
+            unit: try input.enumValue("unit", FrameUnit.self)
         )
     }
 
@@ -469,8 +472,8 @@ public final class Agent: @unchecked Sendable {
     func frameSet(_ input: Input, _ config: inout PerchConfig) throws -> PositionView {
         let i = try positionIndex(try input.requireString("position"), in: config)
         let display = try input.requireString("display")
-        guard config.displays[display] != nil else {
-            throw PerchError(.unknownDisplay, "No display is named \"\(display)\".", hint: "Name it with `perch displays name`.")
+        guard display == FrameSpec.anyDisplay || config.displays[display] != nil else {
+            throw PerchError(.unknownDisplay, "No display is named \"\(display)\".", hint: "Name it with `perch displays name`, or use \"*\" for every display.")
         }
         let spec = try frameSpec(input, display: display)
         if let index = try input.int("index") {

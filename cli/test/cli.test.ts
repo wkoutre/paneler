@@ -58,6 +58,9 @@ describe('perch CLI', () => {
     const cases: [string[], string, Record<string, unknown>][] = [
       [['status'], 'status', {}],
       [['doctor'], 'doctor', { path: process.env.PATH }],
+      [['positions', 'presets', 'add', 'halves,thirds'], 'positions.presets.add', { sets: 'halves,thirds' }],
+      [['positions', 'frame', 'set', 'left', '--display', '*', '--x', '0', '--y', '0', '--w', '50', '--h', '100', '--unit', 'percent'],
+        'positions.frame.set', { position: 'left', display: '*', x: 0, y: 0, w: 50, h: 100, unit: 'percent' }],
       [['snap', 'code', '--dry-run', '--app', 'Safari'], 'snap', { position: 'code', app: 'Safari', dryRun: true }],
       [['move', '--x', '10', '--y', '20', '--w', '800', '--h', '600', '--anchor', 'center'], 'move', { x: 10, y: 20, w: 800, h: 600, anchor: 'center' }],
       [['positions', 'add', '--name', 'Code', '--shortcut', 'ctrl+opt+cmd+1'], 'positions.add', { name: 'Code', shortcut: 'ctrl+opt+cmd+1' }],
@@ -145,7 +148,7 @@ describe('perch CLI', () => {
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'positions capture', 'positions frame set', 'positions frame remove', 'positions shortcut set',
-      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset', 'import btt']) {
+      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list']) {
       expect(r.stdout).toContain(`perch ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')

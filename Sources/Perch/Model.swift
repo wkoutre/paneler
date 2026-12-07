@@ -23,6 +23,50 @@ struct DisplayRow: Decodable, Identifiable, Equatable {
     var label: String { title ?? name ?? key ?? "Display" }
 }
 
+/// One `doctor` check, as the Health page shows it.
+struct HealthCheck {
+    var id: String
+    var status: Status
+    var summary: String
+    var fix: String?
+    var command: String?
+
+    var title: String {
+        ["accessibility": "Permission to move windows", "config": "Settings file", "validation": "Settings that need fixing",
+         "shortcuts": "Shortcuts", "displays": "Displays", "frames": "Places on each display", "sync": "Sync",
+         "login": "Open at login", "command": "The perch command"][id] ?? id.capitalized
+    }
+}
+
+struct Health {
+    var checks: [HealthCheck]
+
+    init(_ d: [String: Any]) {
+        checks = ((d["checks"] as? [[String: Any]]) ?? []).map {
+            HealthCheck(id: $0["id"] as? String ?? "", status: Status(rawValue: $0["status"] as? String ?? "") ?? .warn,
+                        summary: $0["summary"] as? String ?? "", fix: $0["fix"] as? String, command: $0["command"] as? String)
+        }
+    }
+
+    var worst: Status { checks.contains { $0.status == .fail } ? .fail : checks.contains { $0.status == .warn } ? .warn : .ok }
+    var needsFixing: Int { checks.filter { $0.status != .ok }.count }
+}
+
+/// The Settings window's pages, in sidebar order.
+enum Page: String, CaseIterable, Identifiable {
+    case positions, displays, health, general
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var symbol: String {
+        switch self {
+        case .positions: return "macwindow"
+        case .displays: return "display.2"
+        case .health: return "stethoscope"
+        case .general: return "gearshape"
+        }
+    }
+}
+
 /// What the menu and the Settings window show, and every change they make.
 /// Every change runs as an agent command on the agent queue, the same code the
 /// `perch` command runs, so the window and the CLI can't disagree.
@@ -37,6 +81,12 @@ final class Model: ObservableObject {
     @Published var config = PerchConfig()
     @Published var configError: String?
     @Published var displays: [DisplayRow] = []
+    /// Connected displays with their frames, for drawing positions to scale.
+    @Published var screens: [DisplayInfo] = []
+    /// The Settings page showing; the Health page and the menu can change it.
+    @Published var page: Page = .positions
+    /// The last `doctor` answer, for the Health page and its sidebar badge.
+    @Published var health: Health?
     @Published var accessibility = AXIsProcessTrusted()
     @Published var settingsFolder: URL
     @Published var conflicts: [String] = []
@@ -101,6 +151,7 @@ final class Model: ObservableObject {
             let store = agent.store
             let loaded = Result { try store.load() }
             let displays = agent.handle("displays.list", Input())
+            let screens = (try? agent.system.displays()) ?? []
             let conflicts = store.conflictCopies()
             DispatchQueue.main.async {
                 if folder != self.settingsFolder {
@@ -121,6 +172,7 @@ final class Model: ObservableObject {
                    let rows = try? JSONDecoder().decode([DisplayRow].self, from: json) {
                     self.displays = rows
                 }
+                self.screens = screens
                 self.conflicts = conflicts
                 self.accessibility = AXIsProcessTrusted()
                 self.openAtLogin = SMAppService.mainApp.status == .enabled
@@ -175,6 +227,26 @@ final class Model: ObservableObject {
             }
         }
     }
+
+    /// The window a capture would save: the focused window of the app in
+    /// front, never Perch's own. Nil when there is none or no permission.
+    func focusedWindow(then: @escaping (WindowInfo?) -> Void) {
+        let agent = self.agent
+        queue.async {
+            let w = try? agent.system.focusedWindow()
+            DispatchQueue.main.async { then(w?.pid == ProcessInfo.processInfo.processIdentifier ? nil : w) }
+        }
+    }
+
+    /// Runs `doctor`, the same checks as the CLI, for the Health page.
+    func checkHealth() {
+        run("doctor", reload: false, showsErrors: false) { result in
+            if case .success(let any) = result, let d = any as? [String: Any] { self.health = Health(d) }
+        }
+    }
+
+    /// Shows a place on screen for a moment, as `preview` does.
+    func previewPlace(_ target: Rect) { Overlays.preview(target) }
 
     func preview(_ position: String, display: String) {
         run("preview", ["position": .string(position), "display": .string(display)], reload: false)

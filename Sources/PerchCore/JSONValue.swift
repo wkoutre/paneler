@@ -65,6 +65,21 @@ public struct Input: Sendable {
         }
     }
 
+    /// A list of text: a JSON array, or one string split on commas.
+    public func stringList(_ key: String) throws -> [String] {
+        switch values[key] {
+        case nil, .null?: return []
+        case .array(let a)?:
+            return try a.map {
+                guard case .string(let s) = $0 else { throw PerchError(.badInput, "\(key) must be a list of text.") }
+                return s
+            }
+        case .string(let s)?:
+            return s.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        default: throw PerchError(.badInput, "\(key) must be a list of text.")
+        }
+    }
+
     public func requireString(_ key: String) throws -> String {
         guard let s = try string(key), !s.isEmpty else { throw PerchError(.badInput, "\(key) is required.") }
         return s

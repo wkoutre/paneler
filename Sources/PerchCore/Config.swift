@@ -135,6 +135,13 @@ public enum Area: String, Codable, Sendable, CaseIterable {
 }
 
 /// Which corner `x` and `y` are measured from.
+/// What x, y, w and h count in.
+public enum FrameUnit: String, Codable, Sendable, CaseIterable {
+    case points
+    /// Percent of the area's width (x, w) and height (y, h).
+    case percent
+}
+
 public enum Anchor: String, Codable, Sendable, CaseIterable {
     case topLeft = "top-left"
     case topRight = "top-right"
@@ -156,11 +163,18 @@ public struct FrameSpec: Codable, Equatable, Sendable {
     public var h: Double
     public var area: Area?
     public var anchor: Anchor?
+    /// points (default) or percent of the area.
+    public var unit: FrameUnit?
+
+    /// The display key that means every display: a frame for "*" is used on
+    /// any display the position has no frame of its own for.
+    public static let anyDisplay = "*"
 
     public init(
         display: String, size: String? = nil, x: Double, y: Double, w: Double, h: Double,
-        area: Area? = nil, anchor: Anchor? = nil
+        area: Area? = nil, anchor: Anchor? = nil, unit: FrameUnit? = nil
     ) {
+        self.unit = unit
         self.display = display
         self.size = size
         self.x = x
@@ -181,6 +195,11 @@ public struct FrameSpec: Codable, Equatable, Sendable {
 
     /// The window frame in global space, given the area it's measured in.
     public func absolute(in area: Rect) -> Rect {
+        var (x, y, w, h) = (self.x, self.y, self.w, self.h)
+        if unit == .percent {
+            x = (x * area.w / 100).rounded(); w = (w * area.w / 100).rounded()
+            y = (y * area.h / 100).rounded(); h = (h * area.h / 100).rounded()
+        }
         switch effectiveAnchor {
         case .topLeft: return Rect(x: area.x + x, y: area.y + y, w: w, h: h)
         case .topRight: return Rect(x: area.maxX - x - w, y: area.y + y, w: w, h: h)

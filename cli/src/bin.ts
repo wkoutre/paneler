@@ -134,12 +134,14 @@ const anchor = z.enum(['top-left', 'top-right', 'bottom-left', 'bottom-right', '
   .describe('Which corner x and y are measured from (default top-left). center: x and y offset the window\'s center')
 
 const frame = {
-  x: z.number().describe('Points from the left (or from the anchor corner)'),
-  y: z.number().describe('Points from the top (or from the anchor corner)'),
-  w: z.number().describe('Width in points'),
-  h: z.number().describe('Height in points'),
+  x: z.number().describe('From the left (or from the anchor corner), in points or percent'),
+  y: z.number().describe('From the top (or from the anchor corner), in points or percent'),
+  w: z.number().describe('Width, in points or percent'),
+  h: z.number().describe('Height, in points or percent'),
   area,
   anchor,
+  unit: z.enum(['points', 'percent']).optional()
+    .describe('points (default), or percent of the area\'s width (x, w) and height (y, h), which fits any resolution'),
 }
 
 const positionArg = z.object({ position: z.string().describe('Position id or name, from `perch positions list`') })
@@ -185,7 +187,7 @@ const frames = Cli.create('frame', { description: 'A position\'s frames: one pla
     description: 'Set the position\'s frame for a display. Replaces the frame for the same display and resolution, unless --append (another place, for pressing the shortcut again) or --index',
     args: positionArg,
     options: z.object({
-      display: z.string().describe('Display key from `perch displays list`'),
+      display: z.string().describe('Display key from `perch displays list`, or "*" for every display without a frame of its own'),
       size: z.string().optional().describe('Only at this resolution in points, e.g. 2560x1440 (default: any resolution)'),
       ...frame,
       append: z.boolean().optional().describe('Add another place on the same display; pressing the shortcut again moves the window to the next one'),
@@ -214,6 +216,16 @@ const shortcut = Cli.create('shortcut', { description: 'A position\'s global key
     run: (c) => core('positions.shortcut.set', c.args),
   })
   .command('clear', { description: 'Remove the shortcut', args: positionArg, run: (c) => core('positions.shortcut.clear', c.args) })
+
+const presets = Cli.create('presets', {
+  description: 'Ready-made positions with shortcuts: halves, thirds, quarters, maximize and center, for every display',
+})
+  .command('list', { description: 'The ready-made sets, their positions and shortcuts, and how many are already added', run: () => core('positions.presets.list') })
+  .command('add', {
+    description: 'Add ready-made sets (e.g. halves,thirds). Positions you already have are left alone; a shortcut another position uses is left off, with a note',
+    args: z.object({ sets: z.string().describe('Set ids, comma separated, from `perch positions presets list`: halves, maximize, thirds, quarters') }),
+    run: (c) => core('positions.presets.add', { sets: c.args.sets }),
+  })
 
 const positions = Cli.create('positions', {
   description: 'Positions: named places for a window, with one exact frame per display, and a shortcut',
@@ -270,6 +282,7 @@ const positions = Cli.create('positions', {
   })
   .command('remove', { description: 'Remove a position', args: positionArg, run: (c) => core('positions.remove', c.args) })
   .command(frames)
+  .command(presets)
   .command(shortcut)
 
 const shortcuts = Cli.create('shortcuts', { description: 'Every position\'s shortcut' })

@@ -37,21 +37,23 @@ public enum PositionResolver {
             }
             display = d
         }
-        guard let key = names[display.id] else {
+        // An unnamed display only has the position's every-display ("*") frames.
+        let key = names[display.id]
+        let candidates = key.map { frames(of: position, for: $0, size: display.size) }
+            ?? position.frames.enumerated().filter { $0.element.display == FrameSpec.anyDisplay }.map { ($0.offset, $0.element) }
+        if !candidates.isEmpty {
+            let index = nextIndex(candidates.map { $0.1.absolute(in: area($0.1, display)) }, current: window.frame)
+            let (frameIndex, spec) = candidates[index]
+            let target = spec.absolute(in: area(spec, display))
+            return Placement(position: position.id, display: key ?? FrameSpec.anyDisplay, displayID: display.id, frameIndex: frameIndex,
+                             scaledFrom: nil, target: target, targetOnDisplay: target.relative(to: display.frame))
+        }
+        guard let key else {
             throw PerchError(
                 .noFrameForDisplay,
                 "\(position.name) has no frame for this display, and it has no name in Perch yet.",
                 hint: "Name it with `perch displays name \(display.id) --as <key>`, then save a frame with `perch positions capture \(position.id)`."
             )
-        }
-
-        let candidates = frames(of: position, for: key, size: display.size)
-        if !candidates.isEmpty {
-            let index = nextIndex(candidates.map { $0.1.absolute(in: area($0.1, display)) }, current: window.frame)
-            let (frameIndex, spec) = candidates[index]
-            let target = spec.absolute(in: area(spec, display))
-            return Placement(position: position.id, display: key, displayID: display.id, frameIndex: frameIndex,
-                             scaledFrom: nil, target: target, targetOnDisplay: target.relative(to: display.frame))
         }
 
         if position.fallback == .scale, let (from, target) = scaled(position, config: config, onto: display, displays: displays, names: names) {
@@ -68,8 +70,33 @@ public enum PositionResolver {
 
     /// The position's frames for display `key` at `size`, most specific first:
     /// frames for exactly this resolution if there are any, else frames for any resolution.
+    /// Every place the position puts a window on `display`, in press order,
+    /// in global points: its frames there, else a scaled one, else none.
+    /// What the Settings window draws, so it matches what snapping does.
+    public static func places(
+        of position: Position, config: PerchConfig, on display: DisplayInfo, displays: [DisplayInfo]
+    ) -> (places: [Rect], scaled: Bool) {
+        let names = DisplayMatcher.assign(config.displays, to: displays)
+        if let pin = position.display, names[display.id] != pin { return ([], false) }
+        if let key = names[display.id] {
+            let mine = frames(of: position, for: key, size: display.size)
+            if !mine.isEmpty { return (mine.map { $0.1.absolute(in: area($0.1, display)) }, false) }
+        } else {
+            let any = position.frames.filter { $0.display == FrameSpec.anyDisplay }
+            if !any.isEmpty { return (any.map { $0.absolute(in: area($0, display)) }, false) }
+        }
+        if position.fallback == .scale, let (_, r) = scaled(position, config: config, onto: display, displays: displays, names: names) {
+            return ([r], true)
+        }
+        return ([], false)
+    }
+
+    /// A position with no frame of its own for the display uses its "*" frames.
     public static func frames(of position: Position, for key: String, size: String) -> [(Int, FrameSpec)] {
-        let mine = position.frames.enumerated().filter { $0.element.display == key }.map { ($0.offset, $0.element) }
+        var mine = position.frames.enumerated().filter { $0.element.display == key }.map { ($0.offset, $0.element) }
+        if mine.isEmpty {
+            mine = position.frames.enumerated().filter { $0.element.display == FrameSpec.anyDisplay }.map { ($0.offset, $0.element) }
+        }
         let exact = mine.filter { $0.1.size.flatMap(DisplaySize.init) == DisplaySize(size) }
         return exact.isEmpty ? mine.filter { $0.1.size == nil } : exact
     }
@@ -89,6 +116,8 @@ public enum PositionResolver {
         _ position: Position, config: PerchConfig, onto display: DisplayInfo, displays: [DisplayInfo], names: [UInt32: String]
     ) -> (String, Rect)? {
         for spec in position.frames {
+            // A percent frame fits any display as it is.
+            if spec.unit == .percent { return (spec.display, spec.absolute(in: area(spec, display)).rounded) }
             let connected = displays.first { names[$0.id] == spec.display }
             let sourceSize: DisplaySize? =
                 spec.size.flatMap(DisplaySize.init)

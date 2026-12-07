@@ -11,6 +11,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var watcher: ConfigWatcher?
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
+    private var welcomeWindow: NSWindow?
+    private let capturePanel = CapturePanel()
+
+    private var actions: AppActions {
+        AppActions(
+            newPosition: { [weak self] in self?.newPosition() },
+            addPlace: { [weak self] id, append in self?.addPlace(id, append: append) },
+            showWelcome: { [weak self] in self?.showWelcome() }
+        )
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let locations = Locations.resolve()
@@ -63,12 +73,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.model.reload() } }
 
-        if !model.accessibility {
+        // PERCH_APPEARANCE, PERCH_OPEN_SETTINGS=<page>, PERCH_SHOW=welcome|capture:
+        // for screenshots and tests, without touching the Mac's own settings.
+        let env = ProcessInfo.processInfo.environment
+        if let a = env["PERCH_APPEARANCE"] { NSApp.appearance = NSAppearance(named: a == "dark" ? .darkAqua : .aqua) }
+        if let dir = env["PERCH_SNAPSHOT_DIR"] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [self] in
+                Snapshots.run(into: URL(fileURLWithPath: dir, isDirectory: true), model: model, actions: actions)
+            }
+        } else if let page = env["PERCH_OPEN_SETTINGS"] {
+            model.page = Page(rawValue: page) ?? .positions
+            showSettings()
+        } else if env["PERCH_SHOW"] == "welcome"
+                    || (!UserDefaults.standard.bool(forKey: AppDelegate.welcomedKey) && env["PERCH_NO_WELCOME"] != "1") {
+            showWelcome()
+        } else if !model.accessibility {
             model.promptForAccessibility()
             showSettings()
-        } else if ProcessInfo.processInfo.environment["PERCH_OPEN_SETTINGS"] == "1" {
-            showSettings()
         }
+        if env["PERCH_SHOW"] == "capture" { newPosition() }
     }
 
     /// Opening Perch again (Finder, Spotlight, `open -a Perch`) shows Settings,
@@ -127,8 +150,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(i)
         }
         menu.addItem(.separator())
-        let app = model.lastApp?.localizedName
-        menu.addItem(item(app.map { "Save \($0)'s Window as a Position…" } ?? "Save Front Window as a Position…", #selector(savePosition)))
+        menu.addItem(item("New Position From a Window…", #selector(newPositionAction)))
+        menu.addItem(item("Ready-Made Positions…", #selector(showPositions)))
         menu.addItem(.separator())
         if Updater.shared.isAvailable { menu.addItem(item("Check for Updates…", #selector(checkForUpdates))) }
         menu.addItem(item("Settings…", #selector(showSettingsAction), key: ","))
@@ -157,50 +180,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func quit() { NSApp.terminate(nil) }
 
-    /// Asks which position the front window's place is for: a new one, or another
-    /// display's frame for one you have.
-    @objc private func savePosition() {
-        let alert = NSAlert()
-        let appName = model.lastApp?.localizedName ?? "the front app"
-        alert.messageText = "Save \(appName)'s window as a position"
-        alert.informativeText = "Perch remembers exactly where the window is now, on this display. Snap it back with the position's shortcut."
-        let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 260, height: 26))
-        picker.addItem(withTitle: "New position")
-        // perch.json can change while the dialog is open (a CLI edit, a sync),
-        // so the choice is kept as the ids the picker showed, not an index.
-        let ids = model.config.positions.map(\.id)
-        for position in model.config.positions { picker.addItem(withTitle: position.name) }
-        let name = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        name.placeholderString = "Name, e.g. Code"
-        let stack = NSStackView(views: [picker, name])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.frame = NSRect(x: 0, y: 0, width: 260, height: 58)
-        alert.accessoryView = stack
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
-        NSApp.activate()
-        alert.window.initialFirstResponder = name
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let index = picker.indexOfSelectedItem
-        if index == 0 {
-            let text = name.stringValue.trimmingCharacters(in: .whitespaces)
-            guard !text.isEmpty else { return }
-            model.capture(into: Validation.slug(from: text), name: text, new: true)
-        } else if ids.indices.contains(index - 1) {
-            model.capture(into: ids[index - 1])
-        }
+    @objc private func newPositionAction() { newPosition() }
+
+    @objc private func showPositions() {
+        model.page = .positions
+        showSettings()
+    }
+
+    /// The live capture panel: shows which window it will save, then saves it.
+    func newPosition() {
+        capturePanel.show(model: model, mode: .new)
+    }
+
+    func addPlace(_ position: String, append: Bool) {
+        capturePanel.show(model: model, mode: .place(position: position, append: append))
     }
 
     // MARK: - Settings
 
     func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 620),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             window.title = "Perch"
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView(model: model))
+            window.contentView = NSHostingView(rootView: SettingsView(model: model, actions: actions))
             window.center()
             window.setFrameAutosaveName("PerchSettings")
             settingsWindow = window
@@ -208,6 +212,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.reload()
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    static let welcomedKey = "PerchWelcomed"
+
+    func showWelcome() {
+        if welcomeWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 520),
+                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.title = "Welcome to Perch"
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: WelcomeView(model: model, actions: actions) { [weak self] in
+                self?.welcomeWindow?.close()
+                self?.showSettings()
+            })
+            window.center()
+            welcomeWindow = window
+        }
+        UserDefaults.standard.set(true, forKey: AppDelegate.welcomedKey)
+        model.reload()
+        NSApp.activate()
+        welcomeWindow?.makeKeyAndOrderFront(nil)
     }
 }
 

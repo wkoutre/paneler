@@ -10,8 +10,9 @@ Free and open source (MIT). No account, no telemetry; the only network request i
 
 - **Exact frames**: x, y, width and height in points, measured from a display's top-left corner (or its visible area below the menu bar, or any corner, or its center).
 - **Per display, per resolution**: a position can hold a frame for your studio display, another for your laptop, and another for the laptop when it runs at a different resolution. Displays are recognized by UUID, then vendor, model and serial, so they keep their names when you rearrange or reconnect them.
+- **Ready-made positions**: halves, thirds, quarters, maximize and center, for every display, in one click (or `perch positions presets add halves`). Press left half again for two thirds, then one third.
 - **Your shortcuts**: any modifier combination with a letter, digit, arrow, F key or punctuation. Perch checks for clashes with macOS and other apps.
-- **Save where it is now**: put a window where you want it, then **Save … Window as a Position** in the menu bar (or `perch positions capture`).
+- **Save where it is now**: **New Position…** opens a small panel that shows, live, which window it will save and where that window is. Click a window, move it where you like, name it, pick a shortcut, save (or `perch positions capture`).
 - **Fallback**: on a display a position has no frame for, Perch can scale a frame from another display, or tell you.
 - **Doctor**: `perch doctor` checks everything that can stop a shortcut from working (permission, perch.json, shortcuts another app holds, displays and positions with no frame) and names the command that fixes each.
 - **Coming from BetterTouchTool**: `perch import btt` (or **Import from BetterTouchTool…** in Settings › Positions) turns your BetterTouchTool window actions into positions, keyboard shortcuts included. See [Moving from BetterTouchTool](#moving-from-bettertouchtool).
@@ -34,6 +35,7 @@ Perch.app includes the `perch` command. **Settings › General › Install the p
 ```sh
 perch status
 perch doctor                      # what's wrong, and the command that fixes it
+perch positions presets add halves,thirds
 perch displays list
 perch displays name 2 --as studio
 perch positions add --name Code --shortcut ctrl+opt+cmd+1

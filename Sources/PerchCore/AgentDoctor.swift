@@ -89,7 +89,7 @@ extension Agent {
         } else {
             for d in unnamed {
                 let label = d.name.isEmpty ? "Display \(d.id)" : d.name
-                add("displays", .warn, "\(label) (\(d.size)) has no name in Perch, so positions have no frames there.",
+                add("displays", .warn, "\(label) (\(d.size)) has no name in Perch, so only positions made for every display work there.",
                     fix: "Name it, or capture a position on it (that names it too).",
                     command: "perch displays name \(d.id) --as <key>")
             }
