@@ -104,6 +104,17 @@ describe('perch CLI', () => {
     expect(() => bttTriggers(undefined, fake(false))).toThrow(/BetterTouchTool/)
   })
 
+  test('import btt reads a preset file, and refuses a zipped one with a hint', async () => {
+    const { bttTriggers } = await import('../src/bin')
+    const preset = join(dir, 'p.bttpreset')
+    writeFileSync(preset, '{"BTTPresetContent":[]}')
+    expect(bttTriggers(preset)).toBe('{"BTTPresetContent":[]}')
+    const zipped = join(dir, 'p.zip')
+    writeFileSync(zipped, Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0]))
+    expect(() => bttTriggers(zipped)).toThrow(/zip archive/)
+    expect(() => bttTriggers(join(dir, 'missing.json'))).toThrow(/Couldn't read/)
+  })
+
   test('import btt gives up instead of hanging on a permission prompt nobody answers', async () => {
     const { bttTriggers, BTT_TIMEOUT_MS } = await import('../src/bin')
     let options: any
