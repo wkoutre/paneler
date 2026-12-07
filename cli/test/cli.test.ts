@@ -78,6 +78,11 @@ describe('perch CLI', () => {
       [['config', 'check'], 'config.check', {}],
       [['sync', 'folder', '~/Dropbox/Perch'], 'sync.folder.set', { path: '~/Dropbox/Perch' }],
       [['shortcuts', 'check'], 'shortcuts.check', {}],
+      [['shortcuts', 'list'], 'shortcuts.list', {}],
+      [['shortcuts', 'set', 'next-display', 'ctrl+opt+cmd+right'], 'shortcuts.set', { action: 'next-display', shortcut: 'ctrl+opt+cmd+right' }],
+      [['shortcuts', 'clear', 'previous-display'], 'shortcuts.clear', { action: 'previous-display' }],
+      [['move', '--display', 'next'], 'move', { display: 'next' }],
+      [['move', '--display', 'previous', '--app', 'Safari', '--dry-run'], 'move', { display: 'previous', app: 'Safari', dryRun: true }],
       [['config', 'check', '--file', 'sub/perch.json'], 'config.check', { file: join(process.cwd(), 'sub/perch.json') }],
       [['sync', 'folder', 'Dropbox/Perch'], 'sync.folder.set', { path: join(process.cwd(), 'Dropbox/Perch') }],
       [['login', 'set', 'off'], 'login.set', { on: false }],
@@ -158,7 +163,7 @@ describe('perch CLI', () => {
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'positions capture', 'positions frame set', 'positions frame remove', 'positions shortcut set',
-      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install']) {
+      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'shortcuts list', 'shortcuts set', 'shortcuts clear', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install']) {
       expect(r.stdout).toContain(`perch ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')

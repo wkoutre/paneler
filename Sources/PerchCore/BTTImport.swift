@@ -28,6 +28,8 @@ public enum BTTImport {
         /// A placement measured on whatever display the window is on (or the
         /// pinned one): halves, thirds, custom anchors, grid cells.
         case relative(Relative)
+        /// "Move Window to Next Monitor": Perch's next-display action.
+        case action(Action)
     }
 
     /// Where a relative placement lands, given a display's areas. More than one
@@ -394,8 +396,11 @@ public enum BTTImport {
             switch type {
             case 446: return specificPosition(a)
             case 251: return customMoveResize(a)
-            case 47, 48, 97, 98: return .failure(FailureReason(
-                "It moves the window to the next display or centers it at its current size. Perch positions always set an exact frame."))
+            case 47: return .success((.action(.nextDisplay), []))
+            case 48: return .failure(FailureReason(
+                "It maximizes the window on the next display. Perch moves it there keeping its size (Move to Next Display); add a Maximize position for the rest."))
+            case 97, 98: return .failure(FailureReason(
+                "It centers the window at its current size. Perch positions always set an exact frame."))
             default: return nil
             }
         }

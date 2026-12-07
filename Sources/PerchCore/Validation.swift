@@ -149,6 +149,26 @@ public enum Validation {
                 if let d = w.desktop, d < 1 { error("\(wp).desktop", "Desktops count from 1.") }
             }
         }
+        for key in config.shortcuts.keys.sorted() {
+            let p = "shortcuts.\(key)"
+            guard Action(rawValue: key) != nil else {
+                error(p, "There's no action \"\(key)\". Actions: \(Action.allCases.map(\.rawValue).joined(separator: ", ")).")
+                continue
+            }
+            do {
+                let s = try Shortcut(config.shortcuts[key]!)
+                if let other = shortcuts[s] {
+                    error(p, "\(s) is already the shortcut for \(other).")
+                } else {
+                    shortcuts[s] = key
+                }
+                if let what = Shortcut.systemShortcuts[s.description] {
+                    warn(p, "\(s) is macOS's shortcut for \(what).")
+                }
+            } catch let e as PerchError {
+                error(p, e.message)
+            } catch {}
+        }
         return issues
     }
 

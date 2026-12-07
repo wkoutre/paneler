@@ -52,6 +52,9 @@ extension Agent {
         if let l = config.layouts.first(where: { "layout:\($0.id)" != except && $0.shortcut.flatMap { try? Shortcut($0) } == s }) {
             return (l.name, "perch layouts shortcut clear \(l.id)")
         }
+        if let a = Action.allCases.first(where: { $0.hotKeyID != except && config.shortcuts[$0.rawValue].flatMap { try? Shortcut($0) } == s }) {
+            return (a.name, "perch shortcuts clear \(a.rawValue)")
+        }
         return nil
     }
 

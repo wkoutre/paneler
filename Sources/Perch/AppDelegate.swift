@@ -156,6 +156,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let problem = model.shortcutProblems[position.id] { i.toolTip = problem }
             menu.addItem(i)
         }
+        if model.screens.count > 1 {
+            menu.addItem(.separator())
+            for action in Action.allCases {
+                let i = item(action.name, #selector(moveToDisplayAction(_:)))
+                i.representedObject = action.rawValue
+                if let text = model.config.shortcuts[action.rawValue], let s = try? Shortcut(text) { i.setShortcut(s) }
+                if let problem = model.shortcutProblems[action.hotKeyID] { i.toolTip = problem }
+                menu.addItem(i)
+            }
+        }
         if !model.config.layouts.isEmpty {
             menu.addItem(.separator())
             let header = NSMenuItem(title: "Layouts", action: nil, keyEquivalent: "")
@@ -199,6 +209,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func snapPosition(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
         model.snap(id)
+    }
+
+    @objc private func moveToDisplayAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let action = Action(rawValue: raw) else { return }
+        model.moveToDisplay(action)
     }
 
     @objc private func applyLayoutAction(_ sender: NSMenuItem) {

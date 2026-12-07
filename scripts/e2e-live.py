@@ -275,6 +275,39 @@ try:
     check("a position can't take a layout's shortcut", code != 0 and "SHORTCUT_TAKEN" in text, text)
     perch("layouts", "remove", "e2e-desk")
     check("a removed layout is gone", perch("layouts", "list") == [])
+
+    # Next / previous display: the window keeps its place and share of the screen.
+    perch("shortcuts", "set", "next-display", "ctrl+opt+cmd+f15")
+    perch("shortcuts", "set", "previous-display", "ctrl+opt+cmd+f14")
+    time.sleep(0.5)
+    action_keys = [c for c in perch("shortcuts", "check") if c.get("action")]
+    check("next and previous display shortcuts register with macOS",
+          len(action_keys) == 2 and all(c["problems"] == [] for c in action_keys), json.dumps(action_keys))
+    code, text = perch("positions", "shortcut", "set", "left", "ctrl+opt+cmd+f15", ok=False)
+    check("a position can't take an action's shortcut", code != 0 and "SHORTCUT_TAKEN" in text, text)
+    screens = sorted((d for d in perch("displays", "list") if d.get("connected")),
+                     key=lambda d: (d["frame"]["x"], d["frame"]["y"]))
+    if len(screens) < 2:
+        code, text = perch("move", "--window", str(wid), "--display", "next", ok=False)
+        check("with one display, next display says so", code != 0 and "ONE_DISPLAY" in text, text)
+    else:
+        here = next(i for i, d in enumerate(screens) if d["id"] == main["id"])
+        there = screens[(here + 1) % len(screens)]
+        src, dst = main["visibleFrame"], there["visibleFrame"]
+        perch("move", "--window", str(wid), "--x", "0", "--y", "0", "--w", "50", "--h", "100",
+              "--unit", "percent", "--area", "visible", "--display", "e2e")
+        start = window_frame(wid)
+        moved = perch("move", "--window", str(wid), "--display", "next")
+        sx, sy = dst["w"] / src["w"], dst["h"] / src["h"]
+        want = {"x": round(dst["x"] + (start["x"] - src["x"]) * sx), "y": round(dst["y"] + (start["y"] - src["y"]) * sy),
+                "w": round(start["w"] * sx), "h": round(start["h"] * sy)}
+        check("next display keeps a left half a left half", close(window_frame(wid), want, tol=3) and moved["toDisplay"] == there["id"],
+              json.dumps([window_frame(wid), want]))
+        perch("move", "--window", str(wid), "--display", "previous")
+        check("previous display brings it back", close(window_frame(wid), start, tol=3), json.dumps([window_frame(wid), start]))
+    perch("shortcuts", "clear", "next-display")
+    perch("shortcuts", "clear", "previous-display")
+    check("cleared action shortcuts are gone", all(a.get("shortcut") is None for a in perch("shortcuts", "list")))
 finally:
     for p in reversed(procs):
         p.terminate()

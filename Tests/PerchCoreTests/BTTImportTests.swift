@@ -141,7 +141,7 @@ private func skipped(_ d: [String: Any]) -> [[String: Any]] { (d["skipped"] as? 
         let (a, _) = agent(config: PerchConfig())
         var off = BTT.key(1, name: "Off", actions: [BTT.specific("{{0, 0}, {800, 600}}")])
         off["BTTEnabled2"] = 0
-        let next = BTT.key(2, name: "Next display", actions: [["BTTPredefinedActionType": 47]])
+        let next = BTT.key(2, name: "Max on next display", actions: [["BTTPredefinedActionType": 48]])
         var moveOnly = BTT.leftHalf
         moveOnly["BTTChangeWindowWidth"] = 0
         let keepsWidth = BTT.key(3, name: "Keeps width", actions: [BTT.custom(moveOnly)])
@@ -150,8 +150,35 @@ private func skipped(_ d: [String: Any]) -> [[String: Any]] { (d["skipped"] as? 
         let d = runImport(a, BTT.preset([off, next, keepsWidth, elsewhere, notWindow]))
         #expect(imported(d).isEmpty)
         let names = skipped(d).map { $0["name"] as? String }
-        #expect(names == ["Off", "Next display", "Keeps width", "Far away"])
+        #expect(names == ["Off", "Max on next display", "Keeps width", "Far away"])
         #expect(skipped(d).allSatisfy { !(($0["reason"] as? String) ?? "").isEmpty })
+    }
+
+    @Test func nextMonitorBecomesTheNextDisplayShortcut() throws {
+        let (a, _) = agent(config: PerchConfig())
+        let next = BTT.key(124, name: "Next monitor", actions: [["BTTPredefinedActionType": 47]])
+        // A second trigger for the same action keeps the first one's key.
+        let again = BTT.key(123, name: "Also next", actions: [["BTTPredefinedActionType": 47]])
+        let d = runImport(a, BTT.preset([next, again]))
+        #expect(imported(d).isEmpty)
+        let shortcuts = (d["shortcuts"] as? [[String: Any]]) ?? []
+        #expect(shortcuts.map { $0["action"] as? String } == ["next-display"])
+        #expect(shortcuts.first?["shortcut"] as? String == "ctrl+opt+cmd+right")
+        #expect(skipped(d).map { $0["name"] as? String } == ["Also next"])
+        #expect(try a.store.load().shortcuts == ["next-display": "ctrl+opt+cmd+right"])
+
+        // Importing again changes nothing and says nothing about the same key.
+        let twice = runImport(a, BTT.preset([next]))
+        #expect(((twice["shortcuts"] as? [Any]) ?? []).isEmpty)
+        #expect(skipped(twice).isEmpty)
+    }
+
+    @Test func nextMonitorNeverTakesAPositionsKey() throws {
+        // ⌃⌥⌘1 is the Code position's.
+        let (a, _) = agent()
+        let d = runImport(a, BTT.preset([BTT.key(18, name: "Next monitor", actions: [["BTTPredefinedActionType": 47]])]))
+        #expect(skipped(d).first?["reason"] as? String == "ctrl+opt+cmd+1 already opens \"Code\" in Perch.")
+        #expect(try a.store.load().shortcuts.isEmpty)
     }
 
     @Test func appSpecificTriggersAreSkipped() {

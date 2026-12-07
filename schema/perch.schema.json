@@ -23,6 +23,12 @@
       "description": "Where each of your apps goes for one set of displays. `perch layouts save` writes these from the windows as they are.",
       "type": "array",
       "items": { "$ref": "#/$defs/layout" }
+    },
+    "shortcuts": {
+      "description": "Shortcuts for Perch's own actions: next-display and previous-display move the front window to the next or previous display (left to right), keeping its place and share of the screen. `perch shortcuts set` writes these.",
+      "type": "object",
+      "propertyNames": { "enum": ["next-display", "previous-display"] },
+      "additionalProperties": { "type": "string" }
     }
   },
   "$defs": {

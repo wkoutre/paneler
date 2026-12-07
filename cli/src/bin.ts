@@ -342,11 +342,23 @@ const layouts = Cli.create('layouts', {
   .command('remove', { description: 'Remove a layout', args: layoutArg, run: (c) => core('layouts.remove', c.args) })
   .command(layoutShortcut)
 
-const shortcuts = Cli.create('shortcuts', { description: 'Every position\'s and layout\'s shortcut' })
+const action = z.enum(['next-display', 'previous-display'])
+  .describe('next-display or previous-display: move the front window to the next or previous display (left to right, wrapping), keeping its place and share of the screen')
+
+const shortcuts = Cli.create('shortcuts', {
+  description: 'Every shortcut, and the shortcuts for Perch\'s own actions (next-display, previous-display). Positions and layouts set theirs with their own `shortcut set`',
+})
   .command('check', {
-    description: 'Problems with shortcuts: invalid, used twice, a macOS shortcut, or held by another app',
+    description: 'Problems with shortcuts: invalid, used twice, a macOS shortcut, or held by another app. Covers positions, layouts and actions',
     run: () => core('shortcuts.check'),
   })
+  .command('list', { description: 'Perch\'s own actions and their shortcuts', run: () => core('shortcuts.list') })
+  .command('set', {
+    description: 'Give an action a shortcut, e.g. `perch shortcuts set next-display ctrl+opt+cmd+right`. No two actions, positions or layouts share one',
+    args: z.object({ action, shortcut: z.string().describe('e.g. ctrl+opt+cmd+right') }),
+    run: (c) => core('shortcuts.set', c.args),
+  })
+  .command('clear', { description: 'Remove an action\'s shortcut', args: z.object({ action }), run: (c) => core('shortcuts.clear', c.args) })
 
 const config = Cli.create('config', { description: 'perch.json, the one file that holds your displays and positions' })
   .command('path', { description: 'Where perch.json and this Mac\'s own files are', run: () => core('config.path') })
@@ -456,7 +468,7 @@ const imports = Cli.create('import', { description: 'Bring window positions over
   .command('btt', {
     description:
       'Turn BetterTouchTool window actions into positions, with their keyboard shortcuts: exact positions, halves, thirds, quarters, ' +
-      'custom anchors and grid cycles. Reads BetterTouchTool directly, or a preset file it exported. Lists what it skipped and why. ' +
+      'custom anchors and grid cycles. "Move Window to Next Monitor" becomes the next-display shortcut (in `shortcuts` of the answer). Reads BetterTouchTool directly, or a preset file it exported. Lists what it skipped and why. ' +
       'Existing positions with the same name are left alone unless --replace',
     args: z.object({ file: z.string().optional().describe('An exported .bttpreset or JSON file (default: ask BetterTouchTool)') }),
     options: z.object({
@@ -483,6 +495,7 @@ export const cli = Cli.create('perch', {
     'it holds a frame (x, y, w, h) for each display, and can hold several frames on one display, which pressing the shortcut again steps through. ' +
     'A display key is the name you give a display (like "studio"). ' +
     'A layout remembers where each app\'s windows go for a set of displays, and puts them all back with one shortcut. ' +
+    'Actions are Perch\'s own shortcuts: next-display and previous-display move the front window to another display (`perch shortcuts set`). ' +
     'To set Perch up for someone: run `perch doctor`, then `perch displays list`, then add positions with `perch positions add` and `perch positions frame set`, ' +
     'or capture where a window is now with `perch positions capture`. ' +
     'Everything the Perch window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing perch.json between Macs. ' +
@@ -519,11 +532,21 @@ export const cli = Cli.create('perch', {
     }),
   })
   .command('move', {
-    description: 'Move and resize a window to an exact frame, once, without a position',
+    description:
+      'Move a window once, without a position. With --x --y --w --h: that exact frame. With only --display: onto that display, ' +
+      'keeping its place and share of the screen (a left half stays a left half). `perch move --display next` (or previous) ' +
+      'moves it to the next display left to right, wrapping around; give that a shortcut with `perch shortcuts set next-display <keys>`',
     options: z.object({
-      ...frame,
+      x: frame.x.optional(),
+      y: frame.y.optional(),
+      w: frame.w.optional(),
+      h: frame.h.optional(),
+      area: frame.area,
+      anchor: frame.anchor,
+      unit: frame.unit,
       ...target,
-      display: z.string().optional().describe('Measure from this display (key, id, main or builtin); default: the window\'s'),
+      display: z.string().optional()
+        .describe('next, previous, or a display (key, id, main or builtin). With a frame: measure from it; default: the window\'s display'),
       'dry-run': z.boolean().optional(),
     }),
     run: (c) => {
