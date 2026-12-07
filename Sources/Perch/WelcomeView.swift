@@ -82,7 +82,7 @@ struct WelcomeView: View {
 
     var permission: some View {
         VStack(alignment: .leading, spacing: DS.space4) {
-            Text("Allow Perch to move windows").font(DS.paneTitle)
+            Text("Allow Perch to move windows").font(DS.paneTitle).foregroundStyle(DS.ink)
             Text("macOS asks once. Perch uses this permission to see and move other apps' windows, and asks for nothing else: no screen recording, no keystrokes, no network.")
                 .font(DS.body).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
             Card {
@@ -110,23 +110,27 @@ struct WelcomeView: View {
 
     var readyMade: some View {
         VStack(alignment: .leading, spacing: DS.space3) {
-            Text("Start with ready-made positions").font(DS.paneTitle)
+            Text("Start with ready-made positions").font(DS.paneTitle).foregroundStyle(DS.ink)
             Text("They work on every display. Change or remove any of them later.").font(DS.body).foregroundStyle(DS.muted)
             ForEach(Presets.all, id: \.id) { set in
-                Toggle(isOn: Binding(get: { chosen.contains(set.id) }, set: { if $0 { chosen.insert(set.id) } else { chosen.remove(set.id) } })) {
+                let have = hasAll(set)
+                Toggle(isOn: Binding(get: { have || chosen.contains(set.id) },
+                                     set: { if $0 { chosen.insert(set.id) } else { chosen.remove(set.id) } })) {
                     HStack(spacing: DS.space3) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(set.name).font(DS.headline)
+                            Text(set.name).font(DS.headline).foregroundStyle(DS.ink)
                             Text(set.summary).font(DS.caption).foregroundStyle(DS.muted)
                         }
                         Spacer()
+                        if have { StatusBadge(.ok, "Added") }
                         KeyCaps(shortcut: set.positions.first?.shortcut)
                     }
                 }
+                .disabled(have)
             }
             HStack {
                 Button("Add These") {
-                    model.run("positions.presets.add", ["sets": .array(chosen.sorted().map { .string($0) })], showsErrors: false) { result in
+                    model.run("positions.presets.add", ["sets": .array(toAdd.map { .string($0) })], showsErrors: false) { result in
                         switch result {
                         case .success(let any):
                             let n = ((any as? [String: Any])?["added"] as? [Any])?.count ?? 0
@@ -135,15 +139,22 @@ struct WelcomeView: View {
                         }
                     }
                 }
-                .disabled(chosen.isEmpty)
+                .disabled(toAdd.isEmpty)
                 if let added { Text(added).font(DS.callout).foregroundStyle(DS.ink) }
             }
         }
     }
 
+    /// Every position of the set is already in perch.json.
+    func hasAll(_ set: Presets.Set) -> Bool {
+        set.positions.allSatisfy { p in model.config.position(p.id) != nil }
+    }
+
+    var toAdd: [String] { Presets.all.filter { chosen.contains($0.id) && !hasAll($0) }.map(\.id) }
+
     var yourOwn: some View {
         VStack(alignment: .leading, spacing: DS.space4) {
-            Text("Save a window's place as your own position").font(DS.paneTitle)
+            Text("Save a window's place as your own position").font(DS.paneTitle).foregroundStyle(DS.ink)
             Text("Put a window exactly where you like it, for example your browser on the left two thirds of your big display. Perch saves that exact place, and puts any window there with your shortcut.")
                 .font(DS.body).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
             Card {
@@ -151,13 +162,13 @@ struct WelcomeView: View {
                     .font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
                 Button("New Position…", action: actions.newPosition).buttonStyle(.perchPrimary)
             }
-            Text("Later: Settings › Positions, or Save a Window's Place in the menu bar.").font(DS.callout).foregroundStyle(DS.muted)
+            Text("Later: New Position in Settings › Positions, or New Position From a Window in the menu bar.").font(DS.callout).foregroundStyle(DS.muted)
         }
     }
 
     var agent: some View {
         VStack(alignment: .leading, spacing: DS.space4) {
-            Text("Or let your AI agent set it up").font(DS.paneTitle)
+            Text("Or let your AI agent set it up").font(DS.paneTitle).foregroundStyle(DS.ink)
             Text("Everything in Perch is also a `perch` command, so Claude Code, Codex or any agent can arrange your positions for you.")
                 .font(DS.body).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
             Card {

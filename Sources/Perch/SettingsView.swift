@@ -524,7 +524,7 @@ struct DisplayRowView: View {
             Spacer()
             TextField("short name, e.g. studio", text: $key)
                 .font(DS.coordinate)
-                .frame(width: 160)
+                .frame(width: 220)
                 .onSubmit(save)
                 .onAppear { key = row.key ?? "" }
                 .disabled(!row.connected && row.key == nil)
