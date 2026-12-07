@@ -20,8 +20,11 @@ never touches real Perch settings: every step uses a fresh `PERCH_HOME`
    # A made-up layout, so the Layouts page has a card to draw (no window moves).
    python3 scripts/seed-layout.py "$home/perch.json" desk
    wait $app   # it quits by itself after the last picture (about 40 s)
-   ls "$shots"
+   ls "$shots"; cat "$shots/fit.txt"
    ```
+   The Settings shots are at the window's smallest width with every
+   position's places open. `fit.txt` must say "fits" for every page: a
+   "too wide" page is laid out wider than the window (issue 14).
    If the app hasn't quit after 90 seconds, kill it and say so. Push
    nothing. Look at every PNG yourself and report, per file: anything
    blank, cut off, overlapping or clipped, text you can't read against its

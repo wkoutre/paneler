@@ -8,27 +8,57 @@ struct SettingsView: View {
     @ObservedObject var model: Model
     let actions: AppActions
 
+    /// The window's smallest size, which is also the size it opens at.
+    static let minSize = CGSize(width: 780, height: 540)
+    /// The page's width at that size: everything on a page must fit in it,
+    /// because a wider page would be laid out wider than the window.
+    static let pageMinWidth = minSize.width - DS.Size.sizeSidebar - 1
+
     var body: some View {
         HStack(spacing: 0) {
             NavColumn(model: model)
                 .frame(width: DS.Size.sizeSidebar)
                 .background(DS.Palette.sidebar.ignoresSafeArea())
             Rectangle().fill(DS.Palette.borderSubtle).frame(width: 1).ignoresSafeArea()
-            PageForm {
-                Banners(model: model)
-                switch model.page {
-                case .positions: PositionsPane(model: model, actions: actions)
-                case .layouts: LayoutsPane(model: model)
-                case .displays: DisplaysPane(model: model)
-                case .health: HealthPane(model: model, actions: actions)
-                case .general: GeneralPane(model: model, actions: actions)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            PageForm { PageContent(model: model, actions: actions) }
+                // The window decides the page's width, never the page: with
+                // only maxWidth, the frame took its content's width as its
+                // smallest, so a page wider than the window (an expanded
+                // place row, issue 14) widened the whole HStack and slid the
+                // navigation column off the left edge.
+                .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
         }
         .dsDefaults()
-        .frame(minWidth: 780, minHeight: 540)
+        .frame(minWidth: Self.minSize.width, minHeight: Self.minSize.height)
         .onAppear { model.checkHealth() }
+    }
+}
+
+/// The open page, under any banners.
+struct PageContent: View {
+    @ObservedObject var model: Model
+    let actions: AppActions
+
+    var body: some View {
+        Banners(model: model)
+        switch model.page {
+        case .positions: PositionsPane(model: model, actions: actions)
+        case .layouts: LayoutsPane(model: model)
+        case .displays: DisplaysPane(model: model)
+        case .health: HealthPane(model: model, actions: actions)
+        case .general: GeneralPane(model: model, actions: actions)
+        }
+    }
+}
+
+/// Opens every position's places, for snapshots and the fit check.
+private struct PlacesExpandedKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var placesExpanded: Bool {
+        get { self[PlacesExpandedKey.self] }
+        set { self[PlacesExpandedKey.self] = newValue }
     }
 }
 
@@ -297,6 +327,7 @@ struct PositionCard: View {
     @ObservedObject var model: Model
     let position: Position
     let actions: AppActions
+    @Environment(\.placesExpanded) private var placesExpanded
     @State private var expanded = false
     @State private var name = ""
 
@@ -350,6 +381,7 @@ struct PositionCard: View {
                 PositionDetails(model: model, position: position, actions: actions)
             }
         }
+        .onAppear { if placesExpanded { expanded = true } }
     }
 
     func label(_ screen: DisplayInfo) -> String {
@@ -417,26 +449,35 @@ struct FrameRow: View {
     var percent: Bool { frame.unit == .percent }
 
     var body: some View {
-        HStack(spacing: DS.Space.space2) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(frame.display == FrameSpec.anyDisplay ? "Every display" : (model.displays.first { $0.key == frame.display }?.label ?? frame.display))
-                    .font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text)
-                Text([frame.size ?? "any resolution", percent ? "percent" : "points"].joined(separator: " · "))
-                    .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
+        // Two lines, so the row fits the page at the window's smallest width:
+        // on one line the label, four fields, picker and buttons came to
+        // about 630 pt in a card about 470 pt wide (issue 14).
+        VStack(alignment: .leading, spacing: DS.Space.space2) {
+            HStack(spacing: DS.Space.space2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(frame.display == FrameSpec.anyDisplay ? "Every display" : (model.displays.first { $0.key == frame.display }?.label ?? frame.display))
+                        .font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text)
+                    Text([frame.size ?? "any resolution", percent ? "percent" : "points"].joined(separator: " · "))
+                        .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
+                }
+                .lineLimit(1)
+                Spacer(minLength: DS.Space.space2)
+                DSIconButton(symbol: "eye", label: "Show where this place is") { model.preview(position.id, display: frame.display) }
+                    .disabled(frame.display == FrameSpec.anyDisplay)
+                DSIconButton(symbol: "minus", label: "Remove this place", destructive: true) {
+                    model.run("positions.frame.remove", ["position": .string(position.id), "index": .number(Double(index))])
+                }
             }
-            .frame(width: 124, alignment: .leading)
-            field("x", $x)
-            field("y", $y)
-            field("w", $w)
-            field("h", $h)
-            DSPicker(accessibility: "Measured from", selection: Binding(get: { frame.effectiveArea }, set: { save(area: $0) }),
-                     options: [Area.full, Area.visible]) { $0 == .full ? "Whole display" : "Below the menu bar" }
-                .frame(width: 158)
-                .help("Whole display measures from the display's corner. Below the menu bar measures from under the menu bar and beside the Dock.")
-            DSIconButton(symbol: "eye", label: "Show where this place is") { model.preview(position.id, display: frame.display) }
-                .disabled(frame.display == FrameSpec.anyDisplay)
-            DSIconButton(symbol: "minus", label: "Remove this place", destructive: true) {
-                model.run("positions.frame.remove", ["position": .string(position.id), "index": .number(Double(index))])
+            HStack(spacing: DS.Space.space2) {
+                field("x", $x)
+                field("y", $y)
+                field("w", $w)
+                field("h", $h)
+                DSPicker(accessibility: "Measured from", selection: Binding(get: { frame.effectiveArea }, set: { save(area: $0) }),
+                         options: [Area.full, Area.visible]) { $0 == .full ? "Whole display" : "Below the menu bar" }
+                    .frame(width: 158)
+                    .help("Whole display measures from the display's corner. Below the menu bar measures from under the menu bar and beside the Dock.")
+                Spacer(minLength: 0)
             }
         }
         .onAppear(perform: fill)
