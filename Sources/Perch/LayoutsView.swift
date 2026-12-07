@@ -48,7 +48,7 @@ struct LayoutsPane: View {
 /// the buttons that put it back, update it or remove it.
 struct LayoutCard: View {
     @ObservedObject var model: Model
-    let layout: Layout
+    let layout: PerchCore.Layout
     @State private var name = ""
     @State private var recording = false
     @State private var message: String?
@@ -115,7 +115,7 @@ struct LayoutCard: View {
             return seen.insert(n).inserted ? n : nil
         }
         let shown = apps.count <= 4 ? apps.joined(separator: ", ") : apps.prefix(3).joined(separator: ", ") + " and \(apps.count - 3) more"
-        let desktops = Set(layout.windows.compactMap(\.desktop))
+        let desktops = Set(layout.windows.compactMap { $0.desktop })
         let onDesktops = desktops.count > 1 ? " · on Desktops \(desktops.sorted().map(String.init).joined(separator: ", "))" : ""
         let missing = layout.screens.filter { !connectedKeys.contains($0) }
         let notHere = missing.isEmpty ? "" : " · \(missing.joined(separator: ", ")) not connected"
