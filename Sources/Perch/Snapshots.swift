@@ -49,7 +49,11 @@ enum Snapshots {
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                                   styleMask: shot.titled ? [.titled, .fullSizeContentView] : [.borderless],
                                   backing: .buffered, defer: false)
-            window.titlebarAppearsTransparent = true
+            // Not titlebarAppearsTransparent, although the real windows are:
+            // with .titled + .fullSizeContentView + a transparent title bar,
+            // cacheDisplay draws nothing for a SwiftUI ScrollView or anything
+            // behind it (measured on macOS 26), so every Settings page came
+            // out blank. The layout is the same either way.
             window.appearance = NSAppearance(named: appearance)
             window.contentView = view
             window.setFrameOrigin(NSPoint(x: -10000, y: -10000))

@@ -14,7 +14,8 @@ struct LayoutsPane: View {
         VStack(alignment: .leading, spacing: DS.Space.space4) {
             PageHeader(title: "Layouts",
                        subtitle: "A layout remembers where each of your apps goes on the displays you have now, like your browser on the left of the big display and Messages on the right of the laptop. One shortcut puts every window back.")
-            HStack(spacing: DS.Space.space2) {
+            // With no layouts the empty state carries the button.
+            if !model.config.layouts.isEmpty {
                 Button("Save Current Windows…") { saving = true }.buttonStyle(.dsPrimary)
                     .help("Saves where every open window is now. Same as `perch layouts save`.")
             }

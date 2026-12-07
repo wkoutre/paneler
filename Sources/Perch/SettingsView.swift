@@ -560,8 +560,9 @@ struct PresetsSheet: View {
     @ObservedObject var model: Model
     let close: () -> Void
     @State private var message: String?
-    /// Tall enough for all four sets without scrolling.
-    static let size = CGSize(width: 660, height: 780)
+    /// Tall enough for all four sets without scrolling (macOS hides
+    /// overlay scroll bars until you scroll, so a cut-off set looks missing).
+    static let size = CGSize(width: 660, height: 880)
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.space4) {

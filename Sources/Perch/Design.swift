@@ -115,7 +115,6 @@ struct DSSection<Content: View, Footer: View>: View {
                 .font(DS.TextStyle.caption)
                 .foregroundStyle(DS.Palette.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, DS.Space.space1)
         }
     }
 }
