@@ -9,19 +9,9 @@ struct SettingsView: View {
     let actions: AppActions
 
     var body: some View {
-        NavigationSplitView {
-            List(Page.allCases, selection: Binding(get: { model.page }, set: { if let p = $0 { model.page = p } })) { page in
-                HStack(spacing: DS.space2) {
-                    Label(page.title, systemImage: page.symbol)
-                    Spacer()
-                    if page == .health, let worst = model.health?.worst, worst != .ok {
-                        StatusBadge(worst, "\(model.health?.needsFixing ?? 0)")
-                    }
-                }
-                .tag(page)
-            }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 220)
-        } detail: {
+        HStack(spacing: 0) {
+            Sidebar(model: model)
+            Divider().overlay(DS.hairline)
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.space4) {
                     Banners(model: model)
@@ -40,6 +30,38 @@ struct SettingsView: View {
         }
         .frame(minWidth: 720, minHeight: 520)
         .onAppear { model.checkHealth() }
+    }
+}
+
+/// The pages, as SidebarItems: symbol in accent, the selected one on accent-tint.
+struct Sidebar: View {
+    @ObservedObject var model: Model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Page.allCases) { page in
+                Button { model.page = page } label: {
+                    HStack(spacing: DS.space2) {
+                        Image(systemName: page.symbol).foregroundStyle(DS.accent).frame(width: 18)
+                        Text(page.title).font(DS.body).foregroundStyle(DS.ink)
+                        Spacer()
+                        if page == .health, let health = model.health, health.worst != .ok {
+                            StatusBadge(health.worst, "\(health.needsFixing)")
+                        }
+                    }
+                    .padding(.horizontal, DS.space2)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                    .background(RoundedRectangle(cornerRadius: DS.radiusMd).fill(model.page == page ? DS.accentTint : Color.clear))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(model.page == page ? .isSelected : [])
+            }
+            Spacer()
+        }
+        .padding(DS.space3)
+        .frame(width: 200)
+        .background(DS.card)
     }
 }
 

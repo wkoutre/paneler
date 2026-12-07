@@ -239,6 +239,7 @@ try:
     added = perch("positions", "presets", "add", "halves,maximize")
     check("ready-made halves and maximize are added", {p["id"] for p in added["added"]} >=
           {"left-half", "right-half", "maximize", "center"}, json.dumps(added))
+    perch("snap", "maximize", "--window", str(wid))  # start from a place that isn't one of left half's
     perch("snap", "left-half", "--window", str(wid))
     check("left half fills the visible area's left half", close(window_frame(wid), half), json.dumps(window_frame(wid)))
     perch("snap", "left-half", "--window", str(wid))

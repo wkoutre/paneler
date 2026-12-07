@@ -14,7 +14,7 @@ enum Snapshots {
             shots.append(("settings-\(page.rawValue)", {
                 model.page = page
                 return NSHostingView(rootView: SettingsView(model: model, actions: actions))
-            }, NSSize(width: 900, height: 680)))
+            }, NSSize(width: 900, height: page == .health || page == .general ? 1100 : 760)))
         }
         for step in 0..<WelcomeView.steps.count {
             shots.append(("welcome-\(step)", {
