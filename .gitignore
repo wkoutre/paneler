@@ -8,3 +8,4 @@ cli/node_modules/
 *.p8
 *.key
 TASKS.*.md
+__pycache__/

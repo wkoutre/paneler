@@ -211,14 +211,19 @@ try:
     preset_file.write_text(json.dumps(preset))
     positions_before = [s["id"] for s in perch("positions", "list")]
     dry = perch("import", "btt", str(preset_file), "--dry-run")
-    check("BTT import dry run finds 3 positions and skips 1, writing nothing",
-          len(dry["imported"]) == 3 and len(dry["skipped"]) == 1 and [s["id"] for s in perch("positions", "list")] == positions_before,
+    check("BTT import dry run finds 3 positions and the next-display shortcut, writing nothing",
+          len(dry["imported"]) == 3 and dry["skipped"] == [] and [a["action"] for a in dry["shortcuts"]] == ["next-display"]
+          and [s["id"] for s in perch("positions", "list")] == positions_before
+          and all(a.get("shortcut") is None for a in perch("shortcuts", "list")),
           json.dumps(dry))
     done = perch("import", "btt", str(preset_file))
     ids = {i["position"]["id"]: i["position"] for i in done["imported"]}
     check("BTT import adds the positions with their shortcuts",
           ids.get("btt-exact", {}).get("shortcut") == "ctrl+opt+cmd+f17" and set(ids) == {"btt-exact", "btt-left", "btt-thirds"},
           json.dumps(done))
+    next_display = next(a for a in perch("shortcuts", "list") if a["action"] == "next-display")
+    check("BTT's Move Window to Next Monitor becomes the next-display shortcut",
+          next_display.get("shortcut") == "ctrl+opt+cmd+f13", json.dumps(next_display))
     perch("snap", "btt-exact", "--window", str(wid))
     check("an imported exact frame lands where BTT put it", close(window_frame(wid), exact), json.dumps(window_frame(wid)))
     perch("snap", "btt-left", "--window", str(wid))
