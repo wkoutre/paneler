@@ -27,7 +27,7 @@
 	<key>SUFeedURL</key>
 	<string>https://github.com/wkoutre/perch/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string></string>
+	<string>3e+b6cO76+KP3HU3tE4cDSO3Xjd+mvF87cyQCWLFvdU=</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUAutomaticallyUpdate</key>

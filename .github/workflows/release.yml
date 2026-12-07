@@ -235,10 +235,15 @@ jobs:
           CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
           UPDATE_KEY: ${{ secrets.SPARKLE_UPDATE_KEY }}
         run: |
-          if [ -z "$CERTIFICATE_P12" ] || [ -z "$NOTARY_KEY_P8" ] || [ -z "$UPDATE_KEY" ]; then
-            echo "The release environment is missing MACOS_CERTIFICATE_P12, NOTARY_KEY_P8 or SPARKLE_UPDATE_KEY." >&2
+          if [ -z "$CERTIFICATE_P12" ] || [ -z "$UPDATE_KEY" ]; then
+            echo "The release environment is missing MACOS_CERTIFICATE_P12 or SPARKLE_UPDATE_KEY." >&2
+            exit 1
+          fi
+          if [ -z "$NOTARY_KEY_P8" ] && [ -z "$NOTARY_APPLE_ID" ]; then
+            echo "The release environment has neither NOTARY_KEY_P8 nor NOTARY_APPLE_ID to notarize with." >&2
             exit 1
           fi
           (umask 077 && printf '%s' "$UPDATE_KEY" > "$RUNNER_TEMP/update.key")
@@ -252,15 +257,21 @@ jobs:
           rm -f "$RUNNER_TEMP/cert.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain"
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          printf '%s' "$NOTARY_KEY_P8" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          if [ -n "$NOTARY_KEY_P8" ]; then
+            printf '%s' "$NOTARY_KEY_P8" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          fi
 
       - name: Build, sign, notarize
         env:
           SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
           REQUIRE_SIGNING: "1"
-        run: NOTARY_KEY="$RUNNER_TEMP/notary.p8" UPDATE_KEY="$RUNNER_TEMP/update.key" ./scripts/release.sh
+        run: |
+          if [ -f "$RUNNER_TEMP/notary.p8" ]; then export NOTARY_KEY="$RUNNER_TEMP/notary.p8"; fi
+          UPDATE_KEY="$RUNNER_TEMP/update.key" ./scripts/release.sh
 
       - name: Clean up signing material
         if: always()
