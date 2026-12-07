@@ -243,7 +243,7 @@ final class Model: ObservableObject {
                     }
                 case .failure(let f):
                     if f.code == "NO_ACCESSIBILITY" { self.promptForAccessibility() }
-                    Overlays.showHUD(f.text, isError: true)
+                    Overlays.showHUD(f.guiText, isError: true)
                 }
             }
         }

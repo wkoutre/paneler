@@ -8,21 +8,17 @@ struct DisplayMovesCard: View {
     @ObservedObject var model: Model
 
     var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: DS.space1) {
-                Text("Move between displays").font(DS.headline).foregroundStyle(DS.ink)
-                Text("Sends the window you're using to the next or previous display, left to right. It keeps its place and its share of the screen, so a left half stays a left half.")
-                    .font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
-            }
+        DSSection("Move between displays") {
             ForEach(Action.allCases, id: \.self) { action in
                 ActionShortcutRow(model: model, action: action)
             }
-            if let e = model.lastError {
-                Text(e).font(DS.callout).foregroundStyle(DS.fail).textSelection(.enabled)
-            }
-            if model.screens.count < 2 {
-                Text("Only one display is connected now, so these shortcuts have nowhere to go yet.")
-                    .font(DS.caption).foregroundStyle(DS.muted)
+        } footer: {
+            VStack(alignment: .leading, spacing: DS.Space.space2) {
+                Text(model.screens.count < 2
+                     ? "Only one display is connected now, so these shortcuts have nowhere to go yet."
+                     : "Sends the window you're using to the next or previous display, left to right. It keeps its place and its share of the screen, so a left half stays a left half.")
+                if let e = model.lastError { Note(text: e, isError: true) }
+                CommandHint(command: "perch shortcuts set next-display ctrl+opt+cmd+right")
             }
         }
     }
@@ -35,15 +31,15 @@ struct ActionShortcutRow: View {
 
     var body: some View {
         let problem = model.shortcutProblems[action.hotKeyID]
-        HStack(spacing: DS.space2) {
-            Text(action.name).font(DS.body).foregroundStyle(DS.ink)
-            Spacer()
-            if problem != nil { StatusBadge(.warn, "Taken") }
-            KeyRecorder(shortcut: model.config.shortcuts[action.rawValue], recording: $recording) { result in
-                switch result {
-                case .set(let s): model.run("shortcuts.set", ["action": .string(action.rawValue), "shortcut": .string(s)])
-                case .clear: model.run("shortcuts.clear", ["action": .string(action.rawValue)])
-                case .invalid(let message): model.lastError = message
+        SettingRow(title: action.name) {
+            HStack(spacing: DS.Space.space2) {
+                if problem != nil { StatusBadge(.warn, "Taken") }
+                KeyRecorder(shortcut: model.config.shortcuts[action.rawValue], recording: $recording) { result in
+                    switch result {
+                    case .set(let s): model.run("shortcuts.set", ["action": .string(action.rawValue), "shortcut": .string(s)])
+                    case .clear: model.run("shortcuts.clear", ["action": .string(action.rawValue)])
+                    case .invalid(let message): model.lastError = message
+                    }
                 }
             }
         }
