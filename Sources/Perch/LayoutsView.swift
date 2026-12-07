@@ -179,6 +179,8 @@ struct LayoutCard: View {
 struct SaveLayoutSheet: View {
     @ObservedObject var model: Model
     let close: () -> Void
+    /// Screenshots pass made-up windows, so no real window shows.
+    var sample: [WindowInfo]? = nil
     @State private var name = "Desk"
     @State private var auto = true
     @State private var windows: [WindowInfo] = []
@@ -220,7 +222,7 @@ struct SaveLayoutSheet: View {
     }
 
     func load() {
-        model.windowsToSave { windows = $0 }
+        if let sample { windows = sample } else { model.windowsToSave { windows = $0 } }
         if model.config.layouts.contains(where: { $0.name == name }) { name = "Layout \(model.config.layouts.count + 1)" }
     }
 

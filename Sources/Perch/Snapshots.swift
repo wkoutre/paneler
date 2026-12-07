@@ -1,4 +1,5 @@
 import AppKit
+import PerchCore
 import SwiftUI
 
 /// PERCH_SNAPSHOT_DIR=<folder>: draws every page of the Settings window, each
@@ -22,7 +23,11 @@ enum Snapshots {
             }, NSSize(width: 600, height: 520)))
         }
         shots.append(("capture", { NSHostingView(rootView: CaptureView(model: model, mode: .new, close: {})) }, NSSize(width: 380, height: 460)))
-        shots.append(("save-layout", { NSHostingView(rootView: SaveLayoutSheet(model: model, close: {})) }, NSSize(width: 560, height: 640)))
+        shots.append(("save-layout", { NSHostingView(rootView: SaveLayoutSheet(model: model, close: {}, sample: [
+            WindowInfo(id: 1, app: "Chrome", bundleID: "com.google.Chrome", title: "Perch on GitHub", frame: Rect(x: 0, y: 0, w: 1100, h: 1000), desktop: 1),
+            WindowInfo(id: 2, app: "Messages", bundleID: "com.apple.MobileSMS", title: "Messages", frame: Rect(x: 1100, y: 0, w: 500, h: 1000), desktop: 1),
+            WindowInfo(id: 3, app: "Notes", bundleID: "com.apple.Notes", title: "Groceries", frame: Rect(x: 400, y: 200, w: 600, h: 500), desktop: 2),
+        ])) }, NSSize(width: 560, height: 640)))
         shots.append(("presets", { NSHostingView(rootView: PresetsSheet(model: model, close: {})) }, NSSize(width: 640, height: 760)))
 
         var queue = [(String, NSAppearance.Name)]()

@@ -26,6 +26,6 @@ never touches real Perch settings: every step uses a fresh `PERCH_HOME`
    nothing. Look at every PNG yourself and report, per file: anything
    blank, cut off, overlapping or clipped, text you can't read against its
    background, and any difference between the light and dark versions
-   other than colour. Skip the capture and save-layout shots where they
-   show real windows from this Mac.
+   other than colour. Skip the capture shot where it shows a real window
+   from this Mac (save-layout uses made-up windows).
 4. Report pass or fail per step, with the output of anything that failed.
