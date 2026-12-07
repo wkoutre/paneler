@@ -756,6 +756,7 @@ struct HealthRow: View {
 
 struct GeneralPane: View {
     @ObservedObject var model: Model
+    @ObservedObject private var updater = Updater.shared
     let actions: AppActions
     @State private var commandMessage: String?
 
@@ -765,12 +766,13 @@ struct GeneralPane: View {
     """
 
     var body: some View {
-        PageHeader(title: "General", subtitle: "Startup, sync between Macs, and your AI agent.")
+        PageHeader(title: "General", subtitle: "Startup, updates, sync between Macs, and your AI agent.")
         DSSection("Startup") {
             Toggle("Open Perch at login", isOn: Binding(get: { model.openAtLogin }, set: { model.setOpenAtLogin($0) }))
         } footer: {
             Text("Shortcuts only work while Perch is open.")
         }
+        updatesSection
         DSSection("Sync between Macs") {
             VStack(alignment: .leading, spacing: DS.Space.space2) {
                 Text("Settings folder").foregroundStyle(DS.Palette.textSecondary)
@@ -803,6 +805,41 @@ struct GeneralPane: View {
         DSSection("Getting started") {
             SettingRow(title: "Welcome", detail: "What Perch does, the permission it needs, and ready-made positions.") {
                 Button("Show the Welcome Again", action: actions.showWelcome)
+            }
+        }
+    }
+
+    /// The same `updates.*` commands as `perch updates`.
+    @ViewBuilder var updatesSection: some View {
+        if updater.isAvailable {
+            DSSection("Updates") {
+                SettingRow(title: "Perch \(updater.state.version)",
+                           detail: updater.readyVersion.map { "Perch \($0) is ready to install." }) {
+                    HStack(spacing: DS.Space.space2) {
+                        Button("Check Now") { model.run("updates.check", reload: false) }
+                        if let version = updater.readyVersion {
+                            Button("Restart to Update to \(version)") { model.run("updates.install", reload: false) }
+                                .buttonStyle(.dsPrimary)
+                        }
+                    }
+                }
+                Toggle("Check for updates every hour", isOn: Binding(
+                    get: { updater.checksAutomatically },
+                    set: { model.run("updates.set", ["checks": .bool($0)], reload: false) }))
+                Toggle("Install updates automatically", isOn: Binding(
+                    get: { updater.installsAutomatically },
+                    set: { model.run("updates.set", ["install": .bool($0)], reload: false) }))
+            } footer: {
+                Text(updater.installsAutomatically
+                     ? "Perch downloads updates in the background and restarts into them once nobody has used the Mac for two minutes, or when it quits. Your shortcuts keep working."
+                     : "Perch asks before installing an update.")
+            }
+        } else {
+            DSSection("Updates") {
+                SettingRow(title: "Perch \(updater.state.version)",
+                           detail: "This copy doesn't update itself (a development build).") { EmptyView() }
+            } footer: {
+                Text("`perch updates status` shows the same from the command line.").textSelection(.enabled)
             }
         }
     }

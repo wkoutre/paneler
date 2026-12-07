@@ -376,6 +376,29 @@ const login = Cli.create('login', { description: 'Whether Perch opens when you l
     run: (c) => core('login.set', { on: c.args.state === 'on' }),
   })
 
+const onOff = z.enum(['on', 'off'])
+const updates = Cli.create('updates', { description: 'How Perch updates itself (this Mac only)' })
+  .command('status', {
+    description: 'The version, whether Perch checks for updates every hour, whether it installs them by itself, and any update waiting to install',
+    run: () => core('updates.status'),
+  })
+  .command('set', {
+    description: 'Turn the hourly check, or installing updates by itself, on or off. Installs happen once the Mac has been idle two minutes, or when Perch quits',
+    options: z.object({
+      checks: onOff.optional().describe('Look for a new version every hour'),
+      install: onOff.optional().describe('Download updates in the background and restart into them while the Mac is idle, instead of asking first'),
+    }),
+    run: (c) => core('updates.set', {
+      checks: c.options.checks === undefined ? undefined : c.options.checks === 'on',
+      install: c.options.install === undefined ? undefined : c.options.install === 'on',
+    }),
+  })
+  .command('check', { description: 'Look for a new version now (Perch shows what it finds)', run: () => core('updates.check') })
+  .command('install', {
+    description: 'Install the downloaded update now and restart Perch (shortcuts come back as it starts)',
+    run: () => core('updates.install'),
+  })
+
 /** BetterTouchTool's triggers: from a file, else straight from BetterTouchTool
  *  (`get_triggers` over AppleScript; macOS asks once to let this terminal
  *  control BetterTouchTool). */
@@ -525,6 +548,7 @@ export const cli = Cli.create('perch', {
   .command(config)
   .command(sync)
   .command(login)
+  .command(updates)
   .command(imports)
   .command(command)
 

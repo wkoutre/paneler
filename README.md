@@ -30,6 +30,8 @@ brew install --cask wkoutre/tap/perch
 
 Or download `Perch-macos.zip` from the [latest release](https://github.com/wkoutre/perch/releases/latest), unzip it, and move Perch.app to Applications. The first time you open it, macOS asks you to allow Perch in **System Settings › Privacy & Security › Accessibility**: that is the permission that lets one app move another app's windows. Perch asks for nothing else.
 
+Perch keeps itself up to date. It looks for a new version every hour, downloads it in the background, and restarts into it once nobody has used the Mac for two minutes (or when it quits). The menu shows **Restart to Update** while one waits. Turn either off under General, or with `perch updates set`.
+
 ## The command
 
 Perch.app includes the `perch` command. **Settings › General › Install the perch Command** (or `perch command install` from inside the app's bundle) links it into `~/.local/bin`. Homebrew links it for you.
@@ -51,6 +53,8 @@ perch layouts apply desk              # and put them all back
 perch config check
 perch sync folder "~/Library/Mobile Documents/com~apple~CloudDocs/Perch"
 perch login set on                # open Perch at login
+perch updates status              # version, and any update waiting to install
+perch updates set --install off   # ask before installing updates
 perch command install             # link perch into ~/.local/bin
 perch import btt --dry-run        # what would come over from BetterTouchTool
 ```

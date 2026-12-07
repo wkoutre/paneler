@@ -19,10 +19,20 @@ public protocol AgentHost: Sendable {
     /// Where ~/.local/bin/perch points, for `doctor`; nil when this copy of
     /// Perch has no command to link (a development build, or no app).
     func commandLink(shellPath: String?) -> CommandLink?
+    /// How Perch updates itself; changes the settings first when `change` is given.
+    func updateSettings(_ change: UpdateChange?) throws -> UpdateState
+    /// Checks for an update now, or installs the downloaded one and restarts.
+    func updateNow(_ action: UpdateAction) throws -> UpdateState
 }
 
 extension AgentHost {
     public func commandLink(shellPath: String?) -> CommandLink? { nil }
+    public func updateSettings(_ change: UpdateChange?) throws -> UpdateState {
+        throw PerchError(.notAvailable, "Updates need the Perch app running.", hint: "Open Perch.app, then run `perch updates status`.")
+    }
+    public func updateNow(_ action: UpdateAction) throws -> UpdateState {
+        throw PerchError(.notAvailable, "Updates need the Perch app running.", hint: "Open Perch.app, then run `perch updates status`.")
+    }
 }
 
 public struct InstalledCommand: Encodable, Sendable {
@@ -121,6 +131,7 @@ public final class Agent: @unchecked Sendable {
         "config.path", "config.check", "config.show",
         "sync.status", "sync.folder.set", "sync.folder.reset",
         "login.status", "login.set", "command.install",
+        "updates.status", "updates.set", "updates.check", "updates.install",
         "import.btt",
     ]
 
@@ -181,6 +192,10 @@ public final class Agent: @unchecked Sendable {
         case "login.set":
             guard let on = try input.bool("on") else { throw PerchError(.badInput, "on is required (true or false).") }
             return Login(openAtLogin: try host.openAtLogin(on))
+        case "updates.status": return try host.updateSettings(nil)
+        case "updates.set": return try updatesSet(input)
+        case "updates.check": return try host.updateNow(.check)
+        case "updates.install": return try host.updateNow(.install)
         case "import.btt": return try importBTT(input)
         case "command.install": return try host.installCommand(shellPath: try input.string("path"))
         default:
