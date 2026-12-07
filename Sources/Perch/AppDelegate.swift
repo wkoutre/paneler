@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let env = ProcessInfo.processInfo.environment
         if let a = env["PERCH_APPEARANCE"] { NSApp.appearance = NSAppearance(named: a == "dark" ? .darkAqua : .aqua) }
         if let dir = env["PERCH_SNAPSHOT_DIR"] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [self] in
                 Snapshots.run(into: URL(fileURLWithPath: dir, isDirectory: true), model: model, actions: actions)
             }
         } else if let page = env["PERCH_OPEN_SETTINGS"] {

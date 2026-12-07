@@ -18,16 +18,20 @@ never touches real Perch settings: every step uses a fresh `PERCH_HOME`
    wait $app   # it quits by itself after the last picture (about 40 s)
    ls "$shots"
    ```
-   If the app hasn't quit after 90 seconds, kill it and say so. Then put
-   the PNGs on a branch for review, without touching this branch:
-   ```sh
-   sha=$(git rev-parse --short HEAD)
-   tmp=$(mktemp -d); git worktree add --detach "$tmp" HEAD
-   (cd "$tmp" && git checkout --orphan "claude/perch-shots-$sha" && git rm -rqf . &&
-    cp "$shots"/*.png . && git add *.png && git commit -qm "Screenshots of $sha" &&
-    git push -q origin "claude/perch-shots-$sha")
-   git worktree remove --force "$tmp"
-   ```
-   Report the branch name and the list of files. Also look at a few
-   yourself and say if any is blank, cut off, or has unreadable text.
+   If the app hasn't quit after 90 seconds, kill it and say so. Push
+   nothing. Instead:
+   - Look at every PNG yourself and report, per file: anything blank, cut
+     off, overlapping or clipped, text you can't read against its
+     background, and any difference between the light and dark versions
+     other than colour.
+   - Send these to me, each in its own message, as a JPEG at most 700 px on
+     the long side, base64 on one line, starting `SHOT <name>:`:
+     ```sh
+     for n in settings-positions-light settings-positions-dark welcome-0-light capture-light settings-health-dark presets-light; do
+       sips -s format jpeg -s formatOptions 55 -Z 700 "$shots/$n.png" --out "/tmp/$n.jpg" >/dev/null
+       echo "SHOT $n: $(base64 -i /tmp/$n.jpg | tr -d '\n')" | wc -c   # must be under 60000
+     done
+     ```
+     If one is over 60000 characters, use `-Z 560`. Skip the capture shot
+     if it shows a real window from this Mac rather than the test window.
 4. Report pass or fail per step, with the output of anything that failed.
