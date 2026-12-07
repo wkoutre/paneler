@@ -191,14 +191,13 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
     func focusedElement() -> (AXUIElement, NSRunningApplication)? {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, timeout)
-        var pid: pid_t = 0
+        var focused: pid_t = 0
         if let app = copy(system, kAXFocusedApplicationAttribute) {
-            AXUIElementGetPid(app as! AXUIElement, &pid)
+            AXUIElementGetPid(app as! AXUIElement, &focused)
         }
-        if pid == 0 || pid == getpid() {
-            pid = Self.frontmost()?.processIdentifier ?? 0
-        }
-        guard pid != 0, let running = NSRunningApplication(processIdentifier: pid) else { return nil }
+        guard let pid = FrontWindow.app(focused: focused, frontmost: Self.frontmost()?.processIdentifier,
+                                        onScreen: Self.onScreenOwners(), own: getpid()),
+              let running = NSRunningApplication(processIdentifier: pid) else { return nil }
         let appEl = element(app: pid)
         if let w = copy(appEl, kAXFocusedWindowAttribute) { return (w as! AXUIElement, running) }
         if let w = copy(appEl, kAXMainWindowAttribute) { return (w as! AXUIElement, running) }
@@ -206,6 +205,7 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
     }
 
     func find(id: UInt32, pid: pid_t?) -> (AXUIElement, NSRunningApplication)? {
+        if pid == getpid() { return nil } // Never Perch: see FrontWindow.
         let apps = pid.flatMap { NSRunningApplication(processIdentifier: $0) }.map { [$0] } ?? Self.apps(matching: nil)
         for app in apps {
             for w in elements(of: element(app: app.processIdentifier)) where Self.number(of: w) == id {
@@ -218,6 +218,7 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
     /// The live element for a window Perch described earlier: by window
     /// number, else (macOS didn't give one) by title and frame.
     func element(for window: WindowInfo) -> AXUIElement? {
+        if window.pid == getpid() { return nil } // Never Perch: see FrontWindow.
         if window.id != 0, let (el, _) = find(id: window.id, pid: window.pid) { return el }
         let candidates = elements(of: element(app: window.pid))
         return candidates.first { (copy($0, kAXTitleAttribute) as? String ?? "") == window.title && readFrame($0) == window.frame }
@@ -227,7 +228,10 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
     static func apps(matching query: String?) -> [NSRunningApplication] {
         let read: @MainActor () -> [NSRunningApplication] = {
             let front = NSWorkspace.shared.frontmostApplication
-            var apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
+            // Never Perch: see FrontWindow.
+            var apps = NSWorkspace.shared.runningApplications.filter {
+                $0.activationPolicy == .regular && $0.processIdentifier != getpid()
+            }
             if let q = query?.lowercased(), !q.isEmpty {
                 apps = apps.filter {
                     $0.bundleIdentifier?.lowercased() == q || ($0.localizedName?.lowercased().contains(q) ?? false)
@@ -241,6 +245,16 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
         }
         if Thread.isMainThread { return MainActor.assumeIsolated(read) }
         return DispatchQueue.main.sync { MainActor.assumeIsolated(read) }
+    }
+
+    /// The owners of the normal (layer 0) windows on screen, front to back.
+    /// Owner and layer need no Screen Recording permission.
+    static func onScreenOwners() -> [pid_t] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.compactMap { w in
+            guard (w[kCGWindowLayer as String] as? Int) == 0 else { return nil }
+            return (w[kCGWindowOwnerPID as String] as? NSNumber).map { pid_t($0.int32Value) }
+        }
     }
 
     static func frontmost() -> NSRunningApplication? {
