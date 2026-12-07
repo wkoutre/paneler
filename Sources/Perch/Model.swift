@@ -127,7 +127,7 @@ final class Model: ObservableObject {
             let data = agent.handle(command, Input(input))
             DispatchQueue.main.async {
                 let result = Model.decode(data)
-                if showsErrors, case .failure(let f) = result { self.lastError = f.text }
+                if showsErrors, case .failure(let f) = result { self.lastError = f.guiText }
                 then?(result)
                 if reload { self.reload() }
             }
@@ -138,7 +138,20 @@ final class Model: ObservableObject {
         var code: String
         var message: String
         var hint: String?
-        var text: String { hint.map { "\(message) \($0)" } ?? message }
+        /// What the app shows (a toast, a page, a panel): the message, and a fix
+        /// in the app's words. Hints are written for the `perch` command, so
+        /// one that names a command or a flag is left out here.
+        var guiText: String {
+            switch code {
+            case "NO_WINDOW" where message == FrontWindow.perchInFront.message:
+                return "\(message) Click the window you want, then press the shortcut again."
+            case "NO_FRAME_FOR_DISPLAY":
+                return "\(message) Add a place for this display in Settings › Positions."
+            default:
+                guard let hint, !hint.contains("`"), !hint.contains("--"), !hint.contains("perch ") else { return message }
+                return "\(message) \(hint)"
+            }
+        }
     }
 
     nonisolated static func decode(_ data: Data) -> Result<Any?, PerchFailure> {
@@ -209,7 +222,7 @@ final class Model: ObservableObject {
                     }
                 case .failure(let f):
                     if f.code == "NO_ACCESSIBILITY" { self.promptForAccessibility() }
-                    Overlays.showHUD(f.text, isError: true)
+                    Overlays.showHUD(f.guiText, isError: true)
                 }
             }
         }
@@ -263,7 +276,7 @@ final class Model: ObservableObject {
                     }
                 case .failure(let f):
                     if f.code == "NO_ACCESSIBILITY" { self.promptForAccessibility() }
-                    Overlays.showHUD(f.text, isError: true)
+                    Overlays.showHUD(f.guiText, isError: true)
                 }
             }
         }
@@ -327,7 +340,7 @@ final class Model: ObservableObject {
                 let display = d?["display"] as? String ?? ""
                 Overlays.showHUD("Saved \(positionName) for \(display).")
             case .failure(let f):
-                Overlays.showHUD(f.text, isError: true)
+                Overlays.showHUD(f.guiText, isError: true)
             }
         }
     }
@@ -392,7 +405,7 @@ final class Model: ObservableObject {
                 let path = (any as? [String: Any])?["path"] as? String ?? "~/.local/bin/perch"
                 then("Installed at \(path). Run `perch --help` in a new terminal. If it isn't found, add ~/.local/bin to your PATH: export PATH=\"$HOME/.local/bin:$PATH\"")
             case .failure(let f):
-                then(f.text)
+                then(f.guiText)
             }
         }
     }

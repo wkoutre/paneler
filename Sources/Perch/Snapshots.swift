@@ -10,37 +10,58 @@ import SwiftUI
 enum Snapshots {
     static func run(into folder: URL, model: Model, actions: AppActions) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var shots: [(String, () -> NSView, NSSize)] = []
+        // size .zero: the view's own size. titled: false for sheets, which
+        // have no title bar of their own.
+        var shots: [(name: String, make: () -> NSView, size: NSSize, titled: Bool)] = []
+        // At the window's smallest width (the size it opens at), with every
+        // position's places open, so a page too wide for it shows here.
         for page in Page.allCases {
             shots.append(("settings-\(page.rawValue)", {
                 model.page = page
-                return NSHostingView(rootView: SettingsView(model: model, actions: actions))
-            }, NSSize(width: 900, height: page == .displays ? 760 : 1400)))
+                return NSHostingView(rootView: SettingsView(model: model, actions: actions).environment(\.placesExpanded, true))
+            }, NSSize(width: SettingsView.minSize.width, height: 900), true))
         }
         for step in 0..<WelcomeView.steps.count {
             shots.append(("welcome-\(step)", {
                 NSHostingView(rootView: WelcomeView(model: model, actions: actions, close: {}, initialStep: step))
-            }, NSSize(width: 600, height: 520)))
+            }, WelcomeView.size, true))
         }
-        shots.append(("capture", { NSHostingView(rootView: CaptureView(model: model, mode: .new, close: {})) }, NSSize(width: 380, height: 460)))
+        shots.append(("capture", { NSHostingView(rootView: CaptureView(model: model, mode: .new, close: {})) }, .zero, true))
         shots.append(("save-layout", { NSHostingView(rootView: SaveLayoutSheet(model: model, close: {}, sample: [
             WindowInfo(id: 1, app: "Chrome", bundleID: "com.google.Chrome", title: "Perch on GitHub", frame: Rect(x: 0, y: 0, w: 1100, h: 1000), desktop: 1),
             WindowInfo(id: 2, app: "Messages", bundleID: "com.apple.MobileSMS", title: "Messages", frame: Rect(x: 1100, y: 0, w: 500, h: 1000), desktop: 1),
             WindowInfo(id: 3, app: "Notes", bundleID: "com.apple.Notes", title: "Groceries", frame: Rect(x: 400, y: 200, w: 600, h: 500), desktop: 2),
-        ])) }, NSSize(width: 560, height: 640)))
-        shots.append(("presets", { NSHostingView(rootView: PresetsSheet(model: model, close: {})) }, NSSize(width: 640, height: 760)))
+        ])) }, .zero, false))
+        shots.append(("toast", { NSHostingView(rootView: VStack(spacing: 0) {
+            ToastView(text: "Saved Browser left.", status: .ok)
+            ToastView(text: "Perch doesn't snap or save its own windows. Click the window you want, then press the shortcut again.", status: .warn)
+        }.background(DS.Palette.canvas)) }, NSSize(width: 520, height: 220), false))
+        shots.append(("presets", { NSHostingView(rootView: PresetsSheet(model: model, close: {})) }, PresetsSheet.size, false))
 
         var queue = [(String, NSAppearance.Name)]()
-        for (name, _, _) in shots { for a in [NSAppearance.Name.aqua, .darkAqua] { queue.append((name, a)) } }
+        for shot in shots { for a in [NSAppearance.Name.aqua, .darkAqua] { queue.append((shot.name, a)) } }
         model.checkHealth()
 
         func next(_ i: Int) {
-            guard i < queue.count else { NSApp.terminate(nil); return }
+            guard i < queue.count else {
+                writeFitReport(into: folder, model: model, actions: actions)
+                NSApp.terminate(nil)
+                return
+            }
             let (name, appearance) = queue[i]
-            let (_, make, size) = shots.first { $0.0 == name }!
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+            let shot = shots.first { $0.name == name }!
+            let view = shot.make()
+            let size = shot.size == .zero ? view.fittingSize : shot.size
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                                  styleMask: shot.titled ? [.titled, .fullSizeContentView] : [.borderless],
+                                  backing: .buffered, defer: false)
+            // Not titlebarAppearsTransparent, although the real windows are:
+            // with .titled + .fullSizeContentView + a transparent title bar,
+            // cacheDisplay draws nothing for a SwiftUI ScrollView or anything
+            // behind it (measured on macOS 26), so every Settings page came
+            // out blank. The layout is the same either way.
             window.appearance = NSAppearance(named: appearance)
-            window.contentView = make()
+            window.contentView = view
             window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
             window.orderFrontRegardless()
             // Let SwiftUI lay out and the model answer before drawing.
@@ -56,5 +77,25 @@ enum Snapshots {
             }
         }
         next(0)
+    }
+
+    /// fit.txt: each page's width when offered the page's width at the
+    /// window's smallest size, places open. A page wider than that would be
+    /// laid out wider than the window (issue 14), so any "too wide" line is a
+    /// bug to fix in that page's layout.
+    static func writeFitReport(into folder: URL, model: Model, actions: AppActions) {
+        let available = SettingsView.pageMinWidth
+        var lines: [String] = []
+        for page in Page.allCases {
+            model.page = page
+            let host = NSHostingController(rootView: PageContent(model: model, actions: actions)
+                .padding(.horizontal, DS.Space.space8)
+                .environment(\.placesExpanded, true)
+                .dsDefaults())
+            let width = host.sizeThatFits(in: CGSize(width: available, height: 100_000)).width
+            let fits = width <= available + 0.5
+            lines.append("\(page.rawValue): \(Int(width.rounded())) of \(Int(available)) pt \(fits ? "fits" : "too wide")")
+        }
+        try? (lines.joined(separator: "\n") + "\n").write(to: folder.appendingPathComponent("fit.txt"), atomically: true, encoding: .utf8)
     }
 }

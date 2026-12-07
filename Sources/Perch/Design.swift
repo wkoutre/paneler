@@ -2,88 +2,358 @@ import AppKit
 import PerchCore
 import SwiftUI
 
-/// Perch's design system in SwiftUI: every token and component of the
-/// "Perch design system" (tokens.json there is the source; keep the two equal).
-enum DS {
-    // MARK: Colour (light, dark)
+// Perch's design system in SwiftUI. The tokens come from Design/tokens.json
+// (DesignTokens.swift is generated from it); the components here are the
+// "Perch design system" artifact's, drawn only from those tokens. The layout
+// and controls follow betterlink's design system, so the two apps read as one
+// family; the colour is Perch's own sky and slate.
 
-    static let ground = color(0xF8FAFC, 0x0F172A)
-    static let card = color(0xFFFFFF, 0x1E293B)
-    static let cardRaised = color(0xF1F5F9, 0x334155)
-    static let hairline = color(0xE2E8F0, 0x334155)
-    static let controlBorder = color(0x64748B, 0x94A3B8)
-    static let ink = color(0x0F172A, 0xF8FAFC)
-    static let muted = color(0x475569, 0x94A3B8)
-    static let accent = color(0x0369A1, 0x38BDF8)
-    static let accentFill = color(0x0369A1, 0x38BDF8)
-    static let onAccent = color(0xFFFFFF, 0x0F172A)
-    static let accentTint = color(0xE0F2FE, 0x0C4A6E)
-    static let ok = color(0x15803D, 0x4ADE80)
-    static let okTint = color(0xDCFCE7, 0x052E16)
-    static let warn = color(0xB45309, 0xFBBF24)
-    static let warnTint = color(0xFEF3C7, 0x422006)
-    static let fail = color(0xB91C1C, 0xF87171)
-    static let failTint = color(0xFEE2E2, 0x450A0A)
-
-    // MARK: Space and shape
-
-    static let space1: CGFloat = 4
-    static let space2: CGFloat = 8
-    static let space3: CGFloat = 12
-    static let space4: CGFloat = 16
-    static let space6: CGFloat = 24
-    static let radiusSm: CGFloat = 4
-    static let radiusMd: CGFloat = 6
-    static let radiusLg: CGFloat = 10
-
-    // MARK: Type
-
-    static let paneTitle = Font.system(size: 20, weight: .bold)
-    static let headline = Font.system(size: 13, weight: .semibold)
-    static let body = Font.system(size: 13)
-    static let callout = Font.system(size: 12)
-    static let caption = Font.system(size: 11)
-    static let coordinate = Font.system(size: 12, design: .monospaced)
-    static let keycap = Font.system(size: 12, weight: .medium, design: .monospaced)
-
-    static func color(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
-                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-        })
+extension DS {
+    /// Durations and curves. Hover and focus fade in `fast`; a press in
+    /// `press`; toasts slide and fade (Overlays). Nothing else animates.
+    enum Motion {
+        static let fast = Animation.easeOut(duration: 0.12)
+        static let press = Animation.easeOut(duration: 0.08)
+        static let toggle = Animation.spring(response: 0.25, dampingFraction: 0.85)
+        static let toastIn: TimeInterval = 0.22
+        static let toastOut: TimeInterval = 0.35
     }
 }
 
-// MARK: - Components
+// MARK: - Page and section
 
-/// A pane's title and the one line that says what it is for.
-struct PaneHeader: View {
+/// A page: a scrolling column of sections on the canvas. Only the canvas
+/// reaches under the window's transparent title bar; the scroll view starts
+/// below it, so the page title sits level with the navigation header.
+struct PageForm<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DS.Space.space6) { content }
+                .padding(.horizontal, DS.Space.space8)
+                // Below the title bar, level with the navigation header.
+                .padding(.top, DS.Space.space4)
+                .padding(.bottom, DS.Space.space8)
+                .frame(maxWidth: 760, alignment: .leading)
+                .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.automatic)
+        .background(DS.Palette.canvas.ignoresSafeArea())
+    }
+}
+
+/// A page's or sheet's title and the one line that says what it is for, on
+/// the canvas (not in a card), like System Settings' page headers.
+struct PageHeader<Accessory: View>: View {
     let title: String
     let subtitle: String
+    @ViewBuilder var accessory: Accessory
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.space1) {
-            Text(title).font(DS.paneTitle).foregroundStyle(DS.ink)
-            Text(subtitle).font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: DS.Space.space4) {
+            VStack(alignment: .leading, spacing: DS.Space.space1) {
+                Text(title).font(DS.TextStyle.title2).tracking(DS.TextStyle.title2Tracking)
+                    .foregroundStyle(DS.Palette.text)
+                    .accessibilityAddTraits(.isHeader)
+                Text(LocalizedStringKey(subtitle)).font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            accessory
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Grouped content: `card` with a hairline edge and `radius-lg`, no shadow.
+extension PageHeader where Accessory == EmptyView {
+    init(title: String, subtitle: String) {
+        self.init(title: title, subtitle: subtitle) { EmptyView() }
+    }
+}
+
+/// A titled card of rows separated by hairlines: panel, border-subtle,
+/// radius-lg and shadow-card. The title sits above the card; an optional
+/// footer (a caption) below it.
+struct DSSection<Content: View, Footer: View>: View {
+    let title: String?
+    let content: Content
+    let footer: Footer
+
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.title = title
+        self.content = content()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Space.space2) {
+            if let title {
+                Text(title)
+                    .font(DS.TextStyle.headline)
+                    .foregroundStyle(DS.Palette.text)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Group(subviews: content) { rows in
+                if !rows.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                            row
+                                .padding(.horizontal, DS.Space.space4)
+                                .padding(.vertical, DS.Space.space3)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if i < rows.count - 1 {
+                                Rectangle().fill(DS.Palette.borderSubtle).frame(height: 1)
+                                    .padding(.leading, DS.Space.space4)
+                            }
+                        }
+                    }
+                    .panelCard()
+                }
+            }
+            footer
+                .font(DS.TextStyle.caption)
+                .foregroundStyle(DS.Palette.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+extension DSSection where Footer == EmptyView {
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title, content: content, footer: { EmptyView() })
+    }
+}
+
+/// Free-form grouped content on one card (a position, a layout, a welcome
+/// idea): the same surface as a DSSection's rows.
 struct Card<Content: View>: View {
-    var padding: CGFloat = DS.space3
+    var padding: CGFloat = DS.Space.space4
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.space3) { content }
+        VStack(alignment: .leading, spacing: DS.Space.space3) { content }
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: DS.radiusLg).fill(DS.card))
-            .overlay(RoundedRectangle(cornerRadius: DS.radiusLg).strokeBorder(DS.hairline))
+            .panelCard()
     }
 }
+
+extension View {
+    /// The card surface: panel, a border-subtle edge, radius-lg, shadow-card.
+    func panelCard() -> some View {
+        background(RoundedRectangle(cornerRadius: DS.Radius.radiusLg, style: .continuous).fill(DS.Palette.panel))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.radiusLg, style: .continuous)
+                .strokeBorder(DS.Palette.borderSubtle, lineWidth: 1))
+            .shadowToken(DS.Shadow.shadowCard)
+    }
+
+    /// A shadow token, per appearance.
+    func shadowToken(_ token: (light: [DS.Shadow.Layer], dark: [DS.Shadow.Layer])) -> some View {
+        modifier(ShadowToken(token: token))
+    }
+}
+
+private struct ShadowToken: ViewModifier {
+    let token: (light: [DS.Shadow.Layer], dark: [DS.Shadow.Layer])
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        let layers = scheme == .dark ? token.dark : token.light
+        return layers.reduce(AnyView(content)) { view, l in
+            AnyView(view.shadow(color: Color(.sRGB, red: l.red, green: l.green, blue: l.blue, opacity: l.alpha),
+                                radius: l.blur / 2, x: l.x, y: l.y))
+        }
+    }
+}
+
+/// A row in a DSSection: a title with a line under it on the left, controls
+/// on the right.
+struct SettingRow<Trailing: View>: View {
+    let title: String
+    var detail: String?
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .center, spacing: DS.Space.space4) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(DS.TextStyle.body).foregroundStyle(DS.Palette.text)
+                if let detail {
+                    Text(detail).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: DS.Space.space2)
+            trailing
+        }
+    }
+}
+
+/// Nothing here yet: a tile, what would be here, and the buttons that add it.
+struct EmptyState<Actions: View>: View {
+    let symbol: String
+    let tile: Color
+    let title: String
+    let text: String
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        VStack(spacing: DS.Space.space3) {
+            NavTile(symbol: symbol, color: tile, size: 40)
+            Text(title).font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
+            Text(text).font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 420)
+            HStack(spacing: DS.Space.space2) { actions }
+                .padding(.top, DS.Space.space1)
+        }
+        .padding(.vertical, DS.Space.space8)
+        .padding(.horizontal, DS.Space.space6)
+        .frame(maxWidth: .infinity)
+        .panelCard()
+    }
+}
+
+/// A white SF Symbol on a small coloured rounded square, like System
+/// Settings' sidebar: every icon the same size, so the labels line up.
+struct NavTile: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = DS.Size.sizeTile
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.55, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size / 4, style: .continuous).fill(color.gradient))
+            .accessibilityHidden(true)
+    }
+}
+
+/// The `perch` command that does what a control does, to copy.
+struct CommandHint: View {
+    let command: String
+    @State private var copied = false
+
+    var body: some View {
+        HStack(spacing: DS.Space.space2) {
+            Image(systemName: "terminal").foregroundStyle(DS.Palette.textTertiary).accessibilityHidden(true)
+            Text(command)
+                .font(DS.TextStyle.code)
+                .foregroundStyle(DS.Palette.textTertiary)
+                .lineLimit(1).truncationMode(.middle)
+                .textSelection(.enabled)
+            Button {
+                copyToPasteboard(command)
+                copied = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 10, weight: .semibold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(copied ? DS.Palette.success : DS.Palette.textTertiary)
+            .help("Copy the command")
+            .accessibilityLabel(copied ? "Copied" : "Copy the command")
+        }
+    }
+}
+
+func copyToPasteboard(_ text: String) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+}
+
+/// A block of text to copy (the agent prompt): the canvas inside a card.
+struct Quote: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(DS.TextStyle.body)
+            .foregroundStyle(DS.Palette.text)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(DS.Space.space3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: DS.Radius.radiusMd, style: .continuous).fill(DS.Palette.canvas))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.radiusMd, style: .continuous)
+                .strokeBorder(DS.Palette.borderSubtle, lineWidth: 1))
+    }
+}
+
+// MARK: - Status
+
+enum Status: String {
+    case ok, warn, fail
+
+    var color: Color { self == .ok ? DS.Palette.success : self == .warn ? DS.Palette.warning : DS.Palette.danger }
+    var tint: Color { self == .ok ? DS.Palette.successTint : self == .warn ? DS.Palette.warningTint : DS.Palette.dangerTint }
+    var symbol: String {
+        self == .ok ? "checkmark.circle.fill" : self == .warn ? "exclamationmark.triangle.fill" : "xmark.octagon.fill"
+    }
+}
+
+/// Whether one thing works: a word and a colour, never colour alone.
+struct StatusBadge: View {
+    let status: Status
+    let label: String
+
+    init(_ status: Status, _ label: String) {
+        self.status = status
+        self.label = label
+    }
+
+    var body: some View {
+        HStack(spacing: DS.Space.space1) {
+            Image(systemName: status.symbol).imageScale(.small)
+            Text(label)
+        }
+        .font(DS.TextStyle.caption.weight(.semibold))
+        .foregroundStyle(status.color)
+        .padding(.horizontal, DS.Space.space2)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(status.tint))
+        .fixedSize()
+    }
+}
+
+/// A problem that stops Perch, with the one button that fixes it.
+struct Banner: View {
+    let status: Status
+    let text: String
+    let button: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Space.space2) {
+            Image(systemName: status.symbol).foregroundStyle(status.color)
+            Text(text).font(DS.TextStyle.body).foregroundStyle(DS.Palette.text)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: DS.Space.space2)
+            Button(button, action: action).buttonStyle(.dsSecondary)
+        }
+        .padding(DS.Space.space3)
+        .background(RoundedRectangle(cornerRadius: DS.Radius.radiusMd, style: .continuous).fill(status.tint))
+        .transition(.opacity)
+    }
+}
+
+/// A line of feedback under the control that caused it: an error in danger,
+/// anything else in secondary text.
+struct Note: View {
+    let text: String
+    var isError = false
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Space.space1) {
+            if isError { Image(systemName: Status.fail.symbol).imageScale(.small) }
+            Text(text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(DS.TextStyle.body)
+        .foregroundStyle(isError ? DS.Palette.danger : DS.Palette.textSecondary)
+    }
+}
+
+// MARK: - Keys
 
 /// A shortcut as one cap per key, in macOS order.
 struct KeyCaps: View {
@@ -92,15 +362,19 @@ struct KeyCaps: View {
     var placeholder = "Record Shortcut"
 
     var body: some View {
-        HStack(spacing: DS.space1) {
+        HStack(spacing: DS.Space.space1) {
             if recording {
-                cap("Press keys…", sans: true).overlay(RoundedRectangle(cornerRadius: DS.radiusSm).strokeBorder(DS.accent, lineWidth: 1.5))
+                cap("Press keys…", sans: true)
+                    .overlay(RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous)
+                        .strokeBorder(DS.Palette.focusRing, lineWidth: 1.5))
             } else if let text = shortcut, let s = try? Shortcut(text) {
                 ForEach(Array(KeyCaps.caps(s).enumerated()), id: \.offset) { _, c in cap(c) }
             } else {
                 cap(placeholder, sans: true, dashed: true)
             }
         }
+        .accessibilityElement()
+        .accessibilityLabel(recording ? "Press the new shortcut" : shortcut ?? placeholder)
     }
 
     static func caps(_ s: Shortcut) -> [String] {
@@ -116,65 +390,22 @@ struct KeyCaps: View {
 
     func cap(_ text: String, sans: Bool = false, dashed: Bool = false) -> some View {
         Text(text)
-            .font(sans ? DS.callout : DS.keycap)
-            .foregroundStyle(dashed ? DS.muted : DS.ink)
+            .font(sans ? DS.TextStyle.caption : DS.TextStyle.keycap)
+            .foregroundStyle(dashed ? DS.Palette.textTertiary : DS.Palette.text)
             .padding(.horizontal, 6)
             .frame(minWidth: 22, minHeight: 22)
-            .background(RoundedRectangle(cornerRadius: DS.radiusSm).fill(DS.card))
-            .overlay(RoundedRectangle(cornerRadius: DS.radiusSm)
-                .strokeBorder(DS.controlBorder, style: StrokeStyle(lineWidth: 1, dash: dashed ? [3, 2] : [])))
+            .background(RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous)
+                .fill(dashed ? Color.clear : DS.Palette.panel))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous)
+                .strokeBorder(dashed ? DS.Palette.borderStrong : DS.Palette.border,
+                              style: StrokeStyle(lineWidth: 1, dash: dashed ? [3, 2] : [])))
+            // A key's lower edge, as on a keyboard.
+            .background(RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous)
+                .fill(dashed ? Color.clear : DS.Palette.border).offset(y: 1))
     }
 }
 
-enum Status: String {
-    case ok, warn, fail
-
-    var color: Color { self == .ok ? DS.ok : self == .warn ? DS.warn : DS.fail }
-    var tint: Color { self == .ok ? DS.okTint : self == .warn ? DS.warnTint : DS.failTint }
-    var symbol: String {
-        self == .ok ? "checkmark.circle.fill" : self == .warn ? "exclamationmark.triangle.fill" : "xmark.octagon.fill"
-    }
-}
-
-/// Whether one thing works, as a pill with its symbol.
-struct StatusBadge: View {
-    let status: Status
-    let label: String
-
-    init(_ status: Status, _ label: String) {
-        self.status = status
-        self.label = label
-    }
-
-    var body: some View {
-        Label(label, systemImage: status.symbol)
-            .font(DS.caption.weight(.semibold))
-            .foregroundStyle(status.color)
-            .padding(.horizontal, DS.space2)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(status.tint))
-    }
-}
-
-/// A problem that stops Perch, with the one button that fixes it.
-struct Banner: View {
-    let status: Status
-    let text: String
-    let button: String
-    let action: () -> Void
-
-    var body: some View {
-        HStack(alignment: .top, spacing: DS.space2) {
-            Image(systemName: status.symbol).foregroundStyle(status.color)
-            Text(text).font(DS.body).foregroundStyle(DS.ink).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: DS.space2)
-            Button(button, action: action)
-        }
-        .padding(.horizontal, DS.space3)
-        .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: DS.radiusMd).fill(status.tint))
-    }
-}
+// MARK: - Place pictures
 
 /// A display drawn to scale, with frames inside it. Rects are global points.
 /// No frames: the dashed empty place from the icon.
@@ -187,20 +418,21 @@ struct FrameMap: View {
         let scale = width / max(display.w, 1)
         let height = max(display.h * scale, 24)
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: DS.radiusSm).fill(DS.cardRaised)
-            RoundedRectangle(cornerRadius: DS.radiusSm).strokeBorder(DS.controlBorder)
+            RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous).fill(DS.Palette.display)
+            RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous).strokeBorder(DS.Palette.borderStrong.opacity(0.6))
             if frames.isEmpty {
-                RoundedRectangle(cornerRadius: DS.radiusMd)
-                    .strokeBorder(DS.controlBorder, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous)
+                    .strokeBorder(DS.Palette.borderStrong, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     .padding(width * 0.18)
             }
             ForEach(Array(frames.enumerated()), id: \.offset) { i, f in
                 let r = CGRect(x: (f.x - display.x) * scale, y: (f.y - display.y) * scale, width: f.w * scale, height: f.h * scale)
                     .intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 if !r.isNull {
-                    RoundedRectangle(cornerRadius: min(DS.radiusMd, r.width / 4, r.height / 4))
-                        .fill(DS.accentTint)
-                        .overlay(RoundedRectangle(cornerRadius: min(DS.radiusMd, r.width / 4, r.height / 4)).strokeBorder(DS.accent, lineWidth: 1.5))
+                    let corner = min(DS.Radius.radiusSm, r.width / 4, r.height / 4)
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .fill(DS.Palette.accentTint)
+                        .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(DS.Palette.accent, lineWidth: 1.5))
                         .frame(width: r.width, height: r.height)
                         .offset(x: r.minX, y: r.minY)
                         .opacity(i == 0 ? 1 : 0.45)
@@ -224,18 +456,19 @@ struct LayoutMap: View {
         let scale = width / max(display.w, 1)
         let height = max(display.h * scale, 40)
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: DS.radiusSm).fill(DS.cardRaised)
-            RoundedRectangle(cornerRadius: DS.radiusSm).strokeBorder(DS.controlBorder)
+            RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous).fill(DS.Palette.display)
+            RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous).strokeBorder(DS.Palette.borderStrong.opacity(0.6))
             ForEach(Array(windows.enumerated()), id: \.offset) { _, item in
                 let r = CGRect(x: item.frame.x * scale, y: item.frame.y * scale, width: item.frame.w * scale, height: item.frame.h * scale)
                     .intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 if !r.isNull {
-                    RoundedRectangle(cornerRadius: min(DS.radiusSm, r.width / 4, r.height / 4))
-                        .fill(DS.accentTint)
-                        .overlay(RoundedRectangle(cornerRadius: min(DS.radiusSm, r.width / 4, r.height / 4)).strokeBorder(DS.accent, lineWidth: 1))
+                    let corner = min(4, r.width / 4, r.height / 4)
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .fill(DS.Palette.accentTint)
+                        .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(DS.Palette.accent, lineWidth: 1))
                         .overlay(alignment: .topLeading) {
                             if r.width > 28, r.height > 14 {
-                                Text(item.app).font(.system(size: 9, weight: .medium)).foregroundStyle(DS.ink)
+                                Text(item.app).font(.system(size: 9, weight: .medium)).foregroundStyle(DS.Palette.text)
                                     .lineLimit(1).padding(.horizontal, 3).padding(.top, 2)
                             }
                         }
@@ -249,21 +482,4 @@ struct LayoutMap: View {
         .accessibilityElement()
         .accessibilityLabel(windows.isEmpty ? "No windows on this display" : "Windows: " + windows.map(\.app).joined(separator: ", "))
     }
-}
-
-/// The primary button of a pane: `accent-fill` with `on-accent` text.
-struct PrimaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(DS.body.weight(.medium))
-            .foregroundStyle(DS.onAccent)
-            .padding(.horizontal, DS.space3)
-            .padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: DS.radiusMd).fill(DS.accentFill))
-            .opacity(configuration.isPressed ? 0.8 : 1)
-    }
-}
-
-extension ButtonStyle where Self == PrimaryButtonStyle {
-    static var perchPrimary: PrimaryButtonStyle { PrimaryButtonStyle() }
 }

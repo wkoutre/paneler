@@ -39,10 +39,16 @@ SWIFT_TEST_FLAGS ?= -Xswiftc -F -Xswiftc $(CLT_FRAMEWORKS) -Xlinker -F -Xlinker 
 	-Xlinker -rpath -Xlinker $(CLT_FRAMEWORKS) -Xlinker -rpath -Xlinker $(DEVELOPER_DIR)/Library/Developer/usr/lib
 endif
 
-.PHONY: icon cli build test test-cli test-live install clean
+.PHONY: tokens icon cli build test test-cli test-live install clean
+
+# Regenerates the Swift design tokens from Design/tokens.json (the design
+# system). `make test` checks they are current and readable.
+tokens:
+	python3 scripts/gen-tokens.py
 
 test:
 	python3 scripts/gen-changelog.py --self-test
+	python3 scripts/gen-tokens.py --check
 	$(SWIFTPM_LOCK) swift test $(SWIFT_JOBS) $(SWIFT_TEST_FLAGS)
 
 # The perch command (cli/), compiled with Bun into one executable that ships
