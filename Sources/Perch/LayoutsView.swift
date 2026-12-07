@@ -78,27 +78,27 @@ struct LayoutCard: View {
                 .help(problem ?? "Click, then press the shortcut that puts these windows back. Escape cancels, Delete clears.")
             }
             HStack(alignment: .top, spacing: DS.space4) {
-                ForEach(layout.screens, id: \.self) { key in
-                    let windows = layout.windows.filter { $0.display == key }
+                ForEach(maps, id: \.id) { map in
                     VStack(alignment: .leading, spacing: DS.space1) {
-                        LayoutMap(display: size(of: key), windows: windows.map {
+                        LayoutMap(display: size(of: map.display), windows: map.windows.map {
                             LayoutMap.Item(frame: Rect(x: $0.x, y: $0.y, w: $0.w, h: $0.h), app: $0.appName ?? $0.app)
                         })
-                        Text(label(key)).font(DS.caption).foregroundStyle(connectedKeys.contains(key) ? DS.muted : DS.warn)
+                        Text(label(map.display, desktop: map.desktop)).font(DS.caption)
+                            .foregroundStyle(connectedKeys.contains(map.display) ? DS.muted : DS.warn)
                     }
                 }
                 Spacer()
             }
             Text(summary).font(DS.callout).foregroundStyle(DS.muted).fixedSize(horizontal: false, vertical: true)
+            Toggle("Put back by itself when these displays connect", isOn: Binding(
+                get: { layout.auto ?? false },
+                set: { model.run("layouts.auto", ["layout": .string(layout.id), "on": .bool($0)]) }
+            ))
             HStack(spacing: DS.space3) {
                 Button("Put Back Now") { model.applyLayout(layout.id) }
                     .help("Moves every window of this layout on this Desktop to its place. Same as `perch layouts apply \(layout.id)`.")
-                Button("Update From Current Windows") { update() }
+                Button("Save Current Windows Again") { update() }
                     .help("Replaces what this layout remembers with where your windows are now.")
-                Toggle("Put back by itself when these displays connect", isOn: Binding(
-                    get: { layout.auto ?? false },
-                    set: { model.run("layouts.auto", ["layout": .string(layout.id), "on": .bool($0)]) }
-                ))
                 Spacer()
                 Button("Remove", role: .destructive) { model.run("layouts.remove", ["layout": .string(layout.id)]) }
                     .foregroundStyle(DS.fail)
@@ -132,10 +132,35 @@ struct LayoutCard: View {
         return Rect(x: 0, y: 0, w: 1600, h: 1000)
     }
 
-    func label(_ key: String) -> String {
+    /// One picture per display, and per Desktop when the layout spans
+    /// several, so windows on different Desktops never look stacked.
+    struct Map { var id: String; var display: String; var desktop: Int?; var windows: [LayoutWindow] }
+
+    var maps: [Map] {
+        let spans = Set(layout.windows.compactMap { $0.desktop }).count > 1
+        var out: [Map] = []
+        for key in layout.screens {
+            let windows = layout.windows.filter { $0.display == key }
+            if !spans {
+                out.append(Map(id: key, display: key, desktop: nil, windows: windows))
+                continue
+            }
+            let desktops = Array(Set(windows.map { $0.desktop ?? 0 })).sorted()
+            for d in desktops {
+                out.append(Map(id: "\(key)-\(d)", display: key, desktop: d == 0 ? nil : d,
+                               windows: windows.filter { ($0.desktop ?? 0) == d }))
+            }
+            if desktops.isEmpty { out.append(Map(id: key, display: key, desktop: nil, windows: [])) }
+        }
+        return out
+    }
+
+    func label(_ key: String, desktop: Int?) -> String {
         let row = model.displays.first { $0.key == key }
-        let name = row?.label ?? key
-        return connectedKeys.contains(key) ? name : "\(name) · not connected"
+        var parts = [row?.label ?? key]
+        if let desktop { parts.append("Desktop \(desktop)") }
+        if !connectedKeys.contains(key) { parts.append("not connected") }
+        return parts.joined(separator: " · ")
     }
 
     func update() {
