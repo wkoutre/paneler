@@ -44,7 +44,7 @@ final class Model: ObservableObject {
     @Published var shortcutProblems: [String: String] = [:]
     @Published var lastError: String?
 
-    /// The app whose window "Save Spot" and Capture mean: the last app in
+    /// The app whose window "Save Position" and Capture mean: the last app in
     /// front that isn't Perch.
     var lastApp: NSRunningApplication?
 
@@ -111,7 +111,7 @@ final class Model: ObservableObject {
                 case .success(let c):
                     self.config = c
                     self.configError = nil
-                    self.hotKeys.apply(c.spots)
+                    self.hotKeys.apply(c.positions)
                     self.shortcutProblems = self.hotKeys.problems
                 case .failure(let e):
                     self.configError = (e as? PerchError)?.description ?? "\(e)"
@@ -131,10 +131,10 @@ final class Model: ObservableObject {
     // MARK: - Actions
 
     /// A shortcut or a menu item: snap the front window. Only problems show.
-    func snap(_ spot: String) {
+    func snap(_ position: String) {
         let agent = self.agent
         queue.async {
-            let data = agent.handle("snap", Input(["spot": .string(spot)]))
+            let data = agent.handle("snap", Input(["position": .string(position)]))
             DispatchQueue.main.async {
                 switch Model.decode(data) {
                 case .success(let any):
@@ -156,28 +156,28 @@ final class Model: ObservableObject {
         return ["app": .string(app.bundleIdentifier ?? app.localizedName ?? "")]
     }
 
-    func capture(into spot: String, name: String? = nil, new: Bool = false, append: Bool = false, thisResolution: Bool = false) {
+    func capture(into position: String, name: String? = nil, new: Bool = false, append: Bool = false, thisResolution: Bool = false) {
         var input = targetInput
-        input["spot"] = .string(spot)
+        input["position"] = .string(position)
         if new { input["new"] = .bool(true) }
         if let name { input["name"] = .string(name) }
         if append { input["append"] = .bool(true) }
         if thisResolution { input["thisResolution"] = .bool(true) }
-        run("spots.capture", input) { result in
+        run("positions.capture", input) { result in
             switch result {
             case .success(let any):
                 let d = any as? [String: Any]
-                let spotName = (d?["spot"] as? [String: Any])?["name"] as? String ?? spot
+                let positionName = (d?["position"] as? [String: Any])?["name"] as? String ?? position
                 let display = d?["display"] as? String ?? ""
-                Overlays.showHUD("Saved \(spotName) for \(display).")
+                Overlays.showHUD("Saved \(positionName) for \(display).")
             case .failure(let f):
                 Overlays.showHUD(f.text, isError: true)
             }
         }
     }
 
-    func preview(_ spot: String, display: String) {
-        run("preview", ["spot": .string(spot), "display": .string(display)], reload: false)
+    func preview(_ position: String, display: String) {
+        run("preview", ["position": .string(position), "display": .string(display)], reload: false)
     }
 
     func promptForAccessibility() {

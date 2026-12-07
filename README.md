@@ -1,20 +1,20 @@
 # Perch
 
-Perch puts windows exactly where you want them. You define **spots**: a named place for a window, with one exact frame per display (and, if you like, per resolution), and a keyboard shortcut. Press the shortcut and the focused window snaps into that spot on whichever display it is on. Press it again to cycle through more frames for the same spot.
+Perch puts windows exactly where you want them. You define **positions**: a named place for a window, with one exact frame per display (and, if you like, per resolution), and a keyboard shortcut. Press the shortcut and the focused window snaps into that position on whichever display it is on. A position can hold more than one place on a display: press the shortcut again and the window moves to the next one.
 
-Everything Perch does can be done from the `perch` command, so a coding agent can set up and use your spots as well as you can. Your spots live in one file, `perch.json`, which you can keep in iCloud Drive or Dropbox to share them between Macs.
+Everything Perch does can be done from the `perch` command, so a coding agent can set up and use your positions as well as you can. Your positions live in one file, `perch.json`, which you can keep in iCloud Drive or Dropbox to share them between Macs.
 
 Free and open source (MIT). No account, no telemetry; the only network request is the update check.
 
 ## What it does
 
 - **Exact frames**: x, y, width and height in points, measured from a display's top-left corner (or its visible area below the menu bar, or any corner, or its center).
-- **Per display, per resolution**: a spot can hold a frame for your studio display, another for your laptop, and another for the laptop when it runs at a different resolution. Displays are recognized by UUID, then vendor, model and serial, so they keep their names when you rearrange or reconnect them.
+- **Per display, per resolution**: a position can hold a frame for your studio display, another for your laptop, and another for the laptop when it runs at a different resolution. Displays are recognized by UUID, then vendor, model and serial, so they keep their names when you rearrange or reconnect them.
 - **Your shortcuts**: any modifier combination with a letter, digit, arrow, F key or punctuation. Perch checks for clashes with macOS and other apps.
-- **Save where it is now**: put a window where you want it, then **Save … Window as a Spot** in the menu bar (or `perch spots capture`).
-- **Fallback**: on a display a spot has no frame for, Perch can scale a frame from another display, or tell you.
-- **Doctor**: `perch doctor` checks everything that can stop a shortcut from working (permission, perch.json, shortcuts another app holds, displays and spots with no frame) and names the command that fixes each.
-- **Coming from BetterTouchTool**: `perch import btt` (or **Import from BetterTouchTool…** in Settings › Spots) turns your BetterTouchTool window actions into spots, keyboard shortcuts included. See [Moving from BetterTouchTool](#moving-from-bettertouchtool).
+- **Save where it is now**: put a window where you want it, then **Save … Window as a Position** in the menu bar (or `perch positions capture`).
+- **Fallback**: on a display a position has no frame for, Perch can scale a frame from another display, or tell you.
+- **Doctor**: `perch doctor` checks everything that can stop a shortcut from working (permission, perch.json, shortcuts another app holds, displays and positions with no frame) and names the command that fixes each.
+- **Coming from BetterTouchTool**: `perch import btt` (or **Import from BetterTouchTool…** in Settings › Positions) turns your BetterTouchTool window actions into positions, keyboard shortcuts included. See [Moving from BetterTouchTool](#moving-from-bettertouchtool).
 - **Sync**: point Perch at a folder your sync service keeps. Conflicting copies the service leaves behind are detected and shown.
 
 ## Install
@@ -36,12 +36,12 @@ perch status
 perch doctor                      # what's wrong, and the command that fixes it
 perch displays list
 perch displays name 2 --as studio
-perch spots add --name Code --shortcut ctrl+opt+cmd+1
-perch spots frame set code --display studio --x 0 --y 0 --w 1720 --h 1440
-perch spots frame set code --display laptop --x 0 --y 0 --w 1100 --h 900 --area visible
+perch positions add --name Code --shortcut ctrl+opt+cmd+1
+perch positions frame set code --display studio --x 0 --y 0 --w 1720 --h 1440
+perch positions frame set code --display laptop --x 0 --y 0 --w 1100 --h 900 --area visible
 perch snap code --app Safari
 perch move --x 100 --y 80 --w 1200 --h 800 --display studio
-perch spots capture chat          # where the focused window is now
+perch positions capture chat          # where the focused window is now
 perch config check
 perch sync folder "~/Library/Mobile Documents/com~apple~CloudDocs/Perch"
 perch login set on                # open Perch at login
@@ -56,7 +56,7 @@ perch skills add      # as an agent skill
 perch mcp add         # as an MCP server for Claude Code, Cursor and others
 ```
 
-Errors carry a stable code (`UNKNOWN_SPOT`, `NO_FRAME_FOR_DISPLAY`, `NO_ACCESSIBILITY`, ...) and a hint naming the command that fixes them.
+Errors carry a stable code (`UNKNOWN_POSITION`, `NO_FRAME_FOR_DISPLAY`, `NO_ACCESSIBILITY`, ...) and a hint naming the command that fixes them.
 
 ## Moving from BetterTouchTool
 
@@ -68,13 +68,13 @@ perch import btt ~/Desktop/Mine.bttpreset   # or from a preset you exported (Pre
 
 Without a file, the command asks BetterTouchTool for its triggers (`get_triggers`), so macOS asks once whether your terminal may control BetterTouchTool. It reads them and changes nothing in BetterTouchTool; turn those triggers off there yourself once Perch has them.
 
-What comes over, each as a spot with the trigger's keyboard shortcut:
+What comes over, each as a position with the trigger's keyboard shortcut:
 
 - **Move Window to Specific Size and Position**: the exact frame, on the display it sits on.
 - **Halves, thirds, two thirds, quarters and maximize**: a frame for every connected display, in its visible area.
 - **Move / Resize Window to Custom Position and Size**: anchors with point or percent offsets, fixed or percent sizes, fill to the edge, margins, size limits, grid cells and grid cycles (pressing again cycles, as in BetterTouchTool), and a pinned main, built-in or specific display.
 
-What doesn't, listed with the reason: triggers that are off or only work in one app, actions that move to the next display or keep the window's current size or position, placements measured from another window, and fn shortcuts. Gestures and other non-keyboard triggers come over as spots without a shortcut. A spot that already exists is left alone unless you pass `--replace`, and a shortcut another spot uses isn't taken twice.
+What doesn't, listed with the reason: triggers that are off or only work in one app, actions that move to the next display or keep the window's current size or position, placements measured from another window, and fn shortcuts. Gestures and other non-keyboard triggers come over as positions without a shortcut. A position that already exists is left alone unless you pass `--replace`, and a shortcut another position uses isn't taken twice.
 
 ## perch.json
 
@@ -88,7 +88,7 @@ Perch writes it; you can also edit it by hand, and Perch picks up the change at 
     "studio": { "title": "Studio Display", "match": { "uuid": "…", "vendor": 1552, "model": 44568 }, "lastSize": "2560x1440" },
     "laptop": { "match": { "builtin": true }, "lastSize": "1512x982" }
   },
-  "spots": [
+  "positions": [
     {
       "id": "code",
       "name": "Code",

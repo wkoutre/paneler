@@ -2,13 +2,13 @@ import AppKit
 import PerchCore
 import SwiftUI
 
-/// The one window: Spots, Displays, General. Every change is an agent command.
+/// The one window: Positions, Displays, General. Every change is an agent command.
 struct SettingsView: View {
     @ObservedObject var model: Model
 
     var body: some View {
         TabView {
-            SpotsPane(model: model).tabItem { Label("Spots", systemImage: "macwindow") }
+            PositionsPane(model: model).tabItem { Label("Positions", systemImage: "macwindow") }
             DisplaysPane(model: model).tabItem { Label("Displays", systemImage: "display.2") }
             GeneralPane(model: model).tabItem { Label("General", systemImage: "gearshape") }
         }
@@ -58,28 +58,28 @@ struct Banners: View {
     }
 }
 
-// MARK: - Spots
+// MARK: - Positions
 
-struct SpotsPane: View {
+struct PositionsPane: View {
     @ObservedObject var model: Model
     @State private var newName = ""
     @State private var importMessage: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Put a window where you want it, then save its spot. Each spot keeps one place per display.")
+            Text("Put a window where you want it, then save its position. Each position keeps one place per display.")
                 .foregroundStyle(.secondary)
             List {
-                ForEach(model.config.spots, id: \.id) { spot in
-                    SpotRow(model: model, spot: spot)
+                ForEach(model.config.positions, id: \.id) { position in
+                    PositionRow(model: model, position: position)
                 }
             }
             .listStyle(.inset(alternatesRowBackgrounds: true))
             HStack {
-                TextField("New spot name", text: $newName).frame(maxWidth: 220).onSubmit(add)
-                Button("Add Spot", action: add).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                TextField("New position name", text: $newName).frame(maxWidth: 220).onSubmit(add)
+                Button("Add Position", action: add).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button("Import from BetterTouchTool…", action: importBTT)
-                    .help("Turns the window actions in a BetterTouchTool preset into spots, with their shortcuts. Same as `perch import btt`.")
+                    .help("Turns the window actions in a BetterTouchTool preset into positions, with their shortcuts. Same as `perch import btt`.")
                 Spacer()
                 if let app = model.lastApp?.localizedName {
                     Text("Capture uses \(app)'s front window.").font(.caption).foregroundStyle(.secondary)
@@ -111,7 +111,7 @@ struct SpotsPane: View {
         model.run("import.btt", ["json": .string(text)], showsErrors: false) { result in
             switch result {
             case .success(let any):
-                importMessage = SpotsPane.summary(any as? [String: Any] ?? [:])
+                importMessage = PositionsPane.summary(any as? [String: Any] ?? [:])
             case .failure(let f):
                 importMessage = f.text
             }
@@ -121,7 +121,7 @@ struct SpotsPane: View {
     static func summary(_ d: [String: Any]) -> String {
         let imported = (d["imported"] as? [[String: Any]]) ?? []
         let skipped = (d["skipped"] as? [[String: Any]]) ?? []
-        var lines = ["Imported \(imported.count) spot\(imported.count == 1 ? "" : "s")."]
+        var lines = ["Imported \(imported.count) position\(imported.count == 1 ? "" : "s")."]
         for i in imported {
             for note in (i["notes"] as? [String]) ?? [] { lines.append("\(i["from"] as? String ?? ""): \(note)") }
         }
@@ -132,44 +132,44 @@ struct SpotsPane: View {
     func add() {
         let name = newName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
-        model.run("spots.add", ["name": .string(name)]) { if case .success = $0 { newName = "" } }
+        model.run("positions.add", ["name": .string(name)]) { if case .success = $0 { newName = "" } }
     }
 }
 
-struct SpotRow: View {
+struct PositionRow: View {
     @ObservedObject var model: Model
-    let spot: Spot
+    let position: Position
     @State private var expanded = false
     @State private var name = ""
 
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(spot.frames.enumerated()), id: \.offset) { index, frame in
-                    FrameRow(model: model, spot: spot, index: index, frame: frame)
+                ForEach(Array(position.frames.enumerated()), id: \.offset) { index, frame in
+                    FrameRow(model: model, position: position, index: index, frame: frame)
                 }
                 HStack {
-                    Button("Capture Front Window") { model.capture(into: spot.id) }
-                    Button("Add Another to Cycle") { model.capture(into: spot.id, append: true) }
+                    Button("Capture Front Window") { model.capture(into: position.id) }
+                    Button("Add Another to Cycle") { model.capture(into: position.id, append: true) }
                         .help("Pressing the shortcut again moves the window to the next frame.")
                     Spacer()
                     Picker("Display", selection: Binding(
-                        get: { spot.display ?? "" },
-                        set: { model.run("spots.set", ["spot": .string(spot.id), "display": .string($0)]) }
+                        get: { position.display ?? "" },
+                        set: { model.run("positions.set", ["position": .string(position.id), "display": .string($0)]) }
                     )) {
                         Text("Window's display").tag("")
                         ForEach(model.displays.compactMap(\.key), id: \.self) { Text("Always \($0)").tag($0) }
                     }
                     .frame(maxWidth: 220)
                     Toggle("Scale on other displays", isOn: Binding(
-                        get: { spot.fallback == .scale },
-                        set: { model.run("spots.set", ["spot": .string(spot.id), "fallback": .string($0 ? "scale" : "none")]) }
+                        get: { position.fallback == .scale },
+                        set: { model.run("positions.set", ["position": .string(position.id), "fallback": .string($0 ? "scale" : "none")]) }
                     ))
-                    .help("On a display with no frame for this spot, scale another display's frame to fit.")
+                    .help("On a display with no frame for this position, scale another display's frame to fit.")
                 }
                 HStack {
                     Spacer()
-                    Button("Remove Spot", role: .destructive) { model.run("spots.remove", ["spot": .string(spot.id)]) }
+                    Button("Remove Position", role: .destructive) { model.run("positions.remove", ["position": .string(position.id)]) }
                 }
             }
             .padding(.vertical, 6)
@@ -178,13 +178,13 @@ struct SpotRow: View {
                 TextField("Name", text: $name)
                     .textFieldStyle(.plain)
                     .font(.headline)
-                    .onSubmit { model.run("spots.rename", ["spot": .string(spot.id), "name": .string(name)]) }
-                    .onAppear { name = spot.name }
-                    .onChange(of: spot.name) { _, new in name = new }
+                    .onSubmit { model.run("positions.rename", ["position": .string(position.id), "name": .string(name)]) }
+                    .onAppear { name = position.name }
+                    .onChange(of: position.name) { _, new in name = new }
                 Spacer()
-                Text(spot.frames.isEmpty ? "No frames" : "\(spot.frames.count) frame\(spot.frames.count == 1 ? "" : "s")")
+                Text(position.frames.isEmpty ? "No frames" : "\(position.frames.count) frame\(position.frames.count == 1 ? "" : "s")")
                     .foregroundStyle(.secondary)
-                ShortcutRecorder(model: model, spot: spot)
+                ShortcutRecorder(model: model, position: position)
             }
         }
     }
@@ -192,7 +192,7 @@ struct SpotRow: View {
 
 struct FrameRow: View {
     @ObservedObject var model: Model
-    let spot: Spot
+    let position: Position
     let index: Int
     let frame: FrameSpec
     @State private var x = ""
@@ -220,9 +220,9 @@ struct FrameRow: View {
             }
             .frame(width: 130)
             .help("Whole display measures from the display's corner. Visible area measures from below the menu bar and beside the Dock.")
-            Button { model.preview(spot.id, display: frame.display) } label: { Image(systemName: "eye") }
+            Button { model.preview(position.id, display: frame.display) } label: { Image(systemName: "eye") }
                 .help("Show where this frame is")
-            Button { model.run("spots.frame.remove", ["spot": .string(spot.id), "index": .number(Double(index))]) } label: {
+            Button { model.run("positions.frame.remove", ["position": .string(position.id), "index": .number(Double(index))]) } label: {
                 Image(systemName: "minus.circle")
             }
             .help("Remove this frame")
@@ -250,13 +250,13 @@ struct FrameRow: View {
             return
         }
         var input: [String: JSONValue] = [
-            "spot": .string(spot.id), "display": .string(frame.display),
+            "position": .string(position.id), "display": .string(frame.display),
             "x": .number(nx), "y": .number(ny), "w": .number(nw), "h": .number(nh), "area": .string(area.rawValue),
         ]
         if let s = frame.size { input["size"] = .string(s) }
         if let a = frame.anchor { input["anchor"] = .string(a.rawValue) }
         input["index"] = .number(Double(index))
-        model.run("spots.frame.set", input)
+        model.run("positions.frame.set", input)
     }
 }
 
@@ -265,18 +265,18 @@ func fmtNumber(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : Stri
 /// Click, then press the keys. Escape cancels, Delete clears.
 struct ShortcutRecorder: View {
     @ObservedObject var model: Model
-    let spot: Spot
+    let position: Position
     @State private var recording = false
     @State private var monitor: Any?
 
     var body: some View {
-        let problem = model.shortcutProblems[spot.id]
+        let problem = model.shortcutProblems[position.id]
         Button {
             recording ? stop() : start()
         } label: {
             HStack(spacing: 4) {
                 if problem != nil { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
-                Text(recording ? "Press keys…" : (spot.shortcut.flatMap { try? Shortcut($0) }?.symbols ?? "Record Shortcut"))
+                Text(recording ? "Press keys…" : (position.shortcut.flatMap { try? Shortcut($0) }?.symbols ?? "Record Shortcut"))
                     .monospaced()
             }
             .frame(minWidth: 120)
@@ -291,7 +291,7 @@ struct ShortcutRecorder: View {
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             if event.keyCode == 53 && flags.isEmpty { stop(); return nil } // Escape
             if (event.keyCode == 51 || event.keyCode == 117) && flags.isEmpty { // Delete
-                model.run("spots.shortcut.clear", ["spot": .string(spot.id)])
+                model.run("positions.shortcut.clear", ["position": .string(position.id)])
                 stop()
                 return nil
             }
@@ -302,7 +302,7 @@ struct ShortcutRecorder: View {
             if flags.contains(.command) { mods.insert(.command) }
             do {
                 let s = try Shortcut(keyCode: UInt32(event.keyCode), modifiers: mods)
-                model.run("spots.shortcut.set", ["spot": .string(spot.id), "shortcut": .string(s.description)])
+                model.run("positions.shortcut.set", ["position": .string(position.id), "shortcut": .string(s.description)])
             } catch let e as PerchError {
                 model.lastError = e.description
             } catch {}
@@ -360,7 +360,7 @@ struct DisplayRowView: View {
             }
             if let k = row.key {
                 Button("Forget") { model.run("displays.forget", ["display": .string(k), "force": .bool(true)]) }
-                    .help("Forget this display and remove its frames from every spot.")
+                    .help("Forget this display and remove its frames from every position.")
             }
         }
     }
@@ -405,7 +405,7 @@ struct GeneralPane: View {
             } header: {
                 Text("Sync")
             } footer: {
-                Text("Pick a folder your sync service keeps (iCloud Drive, Dropbox, Google Drive, Box). perch.json moves there, and every Mac that picks the same folder shares your spots.")
+                Text("Pick a folder your sync service keeps (iCloud Drive, Dropbox, Google Drive, Box). perch.json moves there, and every Mac that picks the same folder shares your positions.")
                     .foregroundStyle(.secondary)
             }
             Section {

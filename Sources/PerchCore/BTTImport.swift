@@ -5,7 +5,7 @@ import Foundation
 /// window placements Perch can take over, with their keyboard shortcuts.
 ///
 /// Pure: it turns JSON into `Item`s. Agent's `import.btt` decides displays,
-/// spot ids and what to keep. Field names and action numbers follow BTT's
+/// position ids and what to keep. Field names and action numbers follow BTT's
 /// action and trigger JSON reference (docs.folivora.ai).
 public enum BTTImport {
     /// One BTT trigger that places a window.
@@ -290,7 +290,7 @@ public enum BTTImport {
                 return
             }
             if let app, app != BTTImport.globalApp, !app.isEmpty {
-                skipped.append(Skipped(name: label, reason: "It only works in \(app). Perch spots work in every app."))
+                skipped.append(Skipped(name: label, reason: "It only works in \(app). Perch positions work in every app."))
                 return
             }
             var notes: [String] = []
@@ -348,7 +348,7 @@ public enum BTTImport {
         func keyboardShortcut(_ d: [String: Any], into item: inout Item) {
             guard let code = keyCode(d) else {
                 if let cls = d["BTTTriggerClass"] as? String, cls != "BTTTriggerTypeKeyboardShortcut" {
-                    item.notes.append("In BetterTouchTool this runs from a \(Reader.triggerKind(cls)), which Perch can't copy. Give the spot a shortcut in Perch.")
+                    item.notes.append("In BetterTouchTool this runs from a \(Reader.triggerKind(cls)), which Perch can't copy. Give the position a shortcut in Perch.")
                 }
                 return
             }
@@ -395,7 +395,7 @@ public enum BTTImport {
             case 446: return specificPosition(a)
             case 251: return customMoveResize(a)
             case 47, 48, 97, 98: return .failure(FailureReason(
-                "It moves the window to the next display or centers it at its current size. Perch spots always set an exact frame."))
+                "It moves the window to the next display or centers it at its current size. Perch positions always set an exact frame."))
             default: return nil
             }
         }
@@ -516,7 +516,7 @@ public enum BTTImport {
 
         static func corner(_ n: Int, area: Bool) -> Corner? {
             // BTTOriginToUse: 5-8 are edge centers; BTTScreenOrigin: 5/6 are the
-            // pointer and the window's own spot, then 7-10 are edge centers.
+            // pointer and the window's own position, then 7-10 are edge centers.
             switch n {
             case 0: return .center
             case 1: return .topLeft
@@ -538,10 +538,10 @@ public enum BTTImport {
         func anchored() -> Swift.Result<Anchored, FailureReason> {
             func f(_ s: String) -> Swift.Result<Anchored, FailureReason> { .failure(FailureReason(s)) }
             guard flag("BTTChangeWindowWidth"), flag("BTTChangeWindowHeight") else {
-                return f("It keeps the window's own width or height. Perch spots always set both.")
+                return f("It keeps the window's own width or height. Perch positions always set both.")
             }
             guard flag("BTTChangeXOrigin"), flag("BTTChangeYOrigin") else {
-                return f("It keeps the window where it is on one axis. Perch spots always set both.")
+                return f("It keeps the window where it is on one axis. Perch positions always set both.")
             }
             let screenOrigin = int("BTTScreenOrigin") ?? 1
             if screenOrigin == 5 || screenOrigin == 6 { return f("It places the window relative to the pointer or to itself, not to the display.") }

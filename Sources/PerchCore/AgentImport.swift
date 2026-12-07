@@ -1,24 +1,24 @@
 import Foundation
 
 extension Agent {
-    public struct ImportedSpot: Encodable {
-        var spot: SpotView
+    public struct ImportedPosition: Encodable {
+        var position: PositionView
         /// The trigger's name or shortcut in BetterTouchTool.
         var from: String
         var notes: [String]
     }
 
     public struct Imported: Encodable {
-        var imported: [ImportedSpot]
+        var imported: [ImportedPosition]
         var skipped: [BTTImport.Skipped]
         /// Displays Perch named on the way, so frames have a display to belong to.
         var namedDisplays: [String]
         var dryRun: Bool
     }
 
-    /// `import.btt`: turns BetterTouchTool window actions into spots.
+    /// `import.btt`: turns BetterTouchTool window actions into positions.
     /// Input: `json` (the exported triggers), `dryRun`, `replace` (overwrite
-    /// spots with the same id instead of leaving them alone).
+    /// positions with the same id instead of leaving them alone).
     func importBTT(_ input: Input) throws -> Imported {
         let text = try input.requireString("json")
         let dryRun = try input.bool("dryRun") ?? false
@@ -55,9 +55,9 @@ extension Agent {
         }
         var usedIds = Set<String>()
         for (n, item) in parsed.items.enumerated() {
-            let label = item.name ?? item.shortcut.map { "BTT \($0)" } ?? "BetterTouchTool spot \(n + 1)"
+            let label = item.name ?? item.shortcut.map { "BTT \($0)" } ?? "BetterTouchTool position \(n + 1)"
             var notes = item.notes
-            var spot = Spot(id: "", name: item.name ?? item.shortcut.map { "Spot \($0)" } ?? "BetterTouchTool spot \(n + 1)")
+            var position = Position(id: "", name: item.name ?? item.shortcut.map { "Position \($0)" } ?? "BetterTouchTool position \(n + 1)")
 
             switch item.placement {
             case .absolute(let r):
@@ -68,7 +68,7 @@ extension Agent {
                     continue
                 }
                 let rel = r.relative(to: d.frame).rounded
-                spot.frames = [FrameSpec(display: key(for: d), x: rel.x, y: rel.y, w: rel.w, h: rel.h)]
+                position.frames = [FrameSpec(display: key(for: d), x: rel.x, y: rel.y, w: rel.w, h: rel.h)]
             case .relative(let rel):
                 var targets = displays
                 if let pin = rel.pin {
@@ -83,50 +83,50 @@ extension Agent {
                         continue
                     }
                     targets = [found]
-                    spot.display = key(for: found)
+                    position.display = key(for: found)
                 }
                 for d in targets {
                     let area = rel.visible ? d.visibleFrame : d.frame
                     for r in rel.frames(in: area) {
                         let f = r.relative(to: area).rounded
-                        spot.frames.append(FrameSpec(display: key(for: d), x: f.x, y: f.y, w: f.w, h: f.h,
+                        position.frames.append(FrameSpec(display: key(for: d), x: f.x, y: f.y, w: f.w, h: f.h,
                                                      area: rel.visible ? .visible : nil))
                     }
                 }
                 // Measured on each display, so other displays and resolutions scale.
-                spot.fallback = .scale
+                position.fallback = .scale
             }
 
             // An id from the name, unique in the file and in this import.
-            var id = Validation.slug(from: spot.name)
+            var id = Validation.slug(from: position.name)
             if id.isEmpty || !Validation.isSlug(id) { id = "btt-\(n + 1)" }
             if usedIds.contains(id) {
                 var k = 2
-                while usedIds.contains("\(id)-\(k)") || (config.spot("\(id)-\(k)") != nil) { k += 1 }
+                while usedIds.contains("\(id)-\(k)") || (config.position("\(id)-\(k)") != nil) { k += 1 }
                 id = "\(id)-\(k)"
             }
             usedIds.insert(id)
-            spot.id = id
-            let existing = config.spotIndex(id)
+            position.id = id
+            let existing = config.positionIndex(id)
             if existing != nil && !replace {
-                result.skipped.append(.init(name: label, reason: "There's already a spot \"\(id)\". Run again with --replace to overwrite it."))
+                result.skipped.append(.init(name: label, reason: "There's already a position \"\(id)\". Run again with --replace to overwrite it."))
                 continue
             }
 
             if let s = item.shortcut {
-                if let other = config.spots.first(where: { $0.id != id && $0.shortcut.flatMap { try? Shortcut($0) } == (try? Shortcut(s)) }) {
-                    notes.append("\(s) already opens \"\(other.name)\" in Perch, so this spot has no shortcut.")
-                } else if let taken = result.imported.first(where: { $0.spot.shortcut == s }) {
-                    notes.append("\(s) is also on \"\(taken.spot.name)\" in BetterTouchTool; Perch kept it there.")
+                if let other = config.positions.first(where: { $0.id != id && $0.shortcut.flatMap { try? Shortcut($0) } == (try? Shortcut(s)) }) {
+                    notes.append("\(s) already opens \"\(other.name)\" in Perch, so this position has no shortcut.")
+                } else if let taken = result.imported.first(where: { $0.position.shortcut == s }) {
+                    notes.append("\(s) is also on \"\(taken.position.name)\" in BetterTouchTool; Perch kept it there.")
                 } else {
-                    spot.shortcut = s
+                    position.shortcut = s
                 }
             } else if let problem = item.shortcutProblem {
                 notes.append("Its shortcut wasn't kept: \(problem)")
             }
 
-            if let i = existing { config.spots[i] = spot } else { config.spots.append(spot) }
-            result.imported.append(ImportedSpot(spot: SpotView(spot), from: label, notes: notes))
+            if let i = existing { config.positions[i] = position } else { config.positions.append(position) }
+            result.imported.append(ImportedPosition(position: PositionView(position), from: label, notes: notes))
         }
         return result
     }

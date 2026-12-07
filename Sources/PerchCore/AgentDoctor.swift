@@ -73,12 +73,12 @@ extension Agent {
 
         let problems = host.shortcutProblems()
         if problems.isEmpty {
-            let n = config.spots.filter { $0.shortcut != nil }.count
-            add("shortcuts", .ok, n == 0 ? "No spot has a shortcut yet." : "All \(count(n, "shortcut")) work.")
+            let n = config.positions.filter { $0.shortcut != nil }.count
+            add("shortcuts", .ok, n == 0 ? "No position has a shortcut yet." : "All \(count(n, "shortcut")) work.")
         } else {
             let lines = problems.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "; ")
             add("shortcuts", .warn, "\(count(problems.count, "shortcut")) didn't register: \(lines)",
-                fix: "Pick another key for each.", command: "perch spots shortcut set <spot> <keys>")
+                fix: "Pick another key for each.", command: "perch positions shortcut set <position> <keys>")
         }
 
         let displays = try system.displays()
@@ -89,31 +89,31 @@ extension Agent {
         } else {
             for d in unnamed {
                 let label = d.name.isEmpty ? "Display \(d.id)" : d.name
-                add("displays", .warn, "\(label) (\(d.size)) has no name in Perch, so spots have no frames there.",
-                    fix: "Name it, or capture a spot on it (that names it too).",
+                add("displays", .warn, "\(label) (\(d.size)) has no name in Perch, so positions have no frames there.",
+                    fix: "Name it, or capture a position on it (that names it too).",
                     command: "perch displays name \(d.id) --as <key>")
             }
         }
 
-        // A spot works on a display when snapping there finds a frame or a
+        // A position works on a display when snapping there finds a frame or a
         // scaled one: ask the resolver itself, so this can't drift from it.
         var gaps = 0
-        for spot in config.spots {
-            let targets = spot.display.map { key in displays.filter { names[$0.id] == key } } ?? displays.filter { names[$0.id] != nil }
+        for position in config.positions {
+            let targets = position.display.map { key in displays.filter { names[$0.id] == key } } ?? displays.filter { names[$0.id] != nil }
             for d in targets {
                 let probe = WindowInfo(id: 0, pid: 0, app: "", title: "", frame: d.frame)
                 do {
-                    _ = try SpotResolver.resolve(spot: spot, config: config, window: probe, displays: displays,
+                    _ = try PositionResolver.resolve(position: position, config: config, window: probe, displays: displays,
                                                  displayOverride: names[d.id])
                 } catch let e as PerchError where e.code == .noFrameForDisplay {
                     gaps += 1
                     add("frames", .warn, e.message,
-                        fix: "Move a window onto \(SpotResolver.title(names[d.id]!, config)), put it where \(spot.name) should be, and capture it. Or let it scale from another display.",
-                        command: "perch spots capture \(spot.id)")
+                        fix: "Move a window onto \(PositionResolver.title(names[d.id]!, config)), put it where \(position.name) should be, and capture it. Or let it scale from another display.",
+                        command: "perch positions capture \(position.id)")
                 }
             }
         }
-        if gaps == 0 { add("frames", .ok, "Every spot has a frame on every connected display it can use.") }
+        if gaps == 0 { add("frames", .ok, "Every position has a frame on every connected display it can use.") }
 
         let conflicts = store.conflictCopies()
         if conflicts.isEmpty {

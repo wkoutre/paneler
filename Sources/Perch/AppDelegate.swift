@@ -114,21 +114,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(bad)
             menu.addItem(.separator())
         }
-        if model.config.spots.isEmpty {
-            let none = NSMenuItem(title: "No spots yet", action: nil, keyEquivalent: "")
+        if model.config.positions.isEmpty {
+            let none = NSMenuItem(title: "No positions yet", action: nil, keyEquivalent: "")
             none.isEnabled = false
             menu.addItem(none)
         }
-        for spot in model.config.spots {
-            let i = item(spot.name, #selector(snapSpot(_:)))
-            i.representedObject = spot.id
-            if let text = spot.shortcut, let s = try? Shortcut(text) { i.setShortcut(s) }
-            if let problem = model.shortcutProblems[spot.id] { i.toolTip = problem }
+        for position in model.config.positions {
+            let i = item(position.name, #selector(snapPosition(_:)))
+            i.representedObject = position.id
+            if let text = position.shortcut, let s = try? Shortcut(text) { i.setShortcut(s) }
+            if let problem = model.shortcutProblems[position.id] { i.toolTip = problem }
             menu.addItem(i)
         }
         menu.addItem(.separator())
         let app = model.lastApp?.localizedName
-        menu.addItem(item(app.map { "Save \($0)'s Window as a Spot…" } ?? "Save Front Window as a Spot…", #selector(saveSpot)))
+        menu.addItem(item(app.map { "Save \($0)'s Window as a Position…" } ?? "Save Front Window as a Position…", #selector(savePosition)))
         menu.addItem(.separator())
         if Updater.shared.isAvailable { menu.addItem(item("Check for Updates…", #selector(checkForUpdates))) }
         menu.addItem(item("Settings…", #selector(showSettingsAction), key: ","))
@@ -143,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func checkForUpdates() { Updater.shared.checkNow() }
 
-    @objc private func snapSpot(_ sender: NSMenuItem) {
+    @objc private func snapPosition(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
         model.snap(id)
     }
@@ -157,19 +157,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func quit() { NSApp.terminate(nil) }
 
-    /// Asks which spot the front window's place is for: a new one, or another
+    /// Asks which position the front window's place is for: a new one, or another
     /// display's frame for one you have.
-    @objc private func saveSpot() {
+    @objc private func savePosition() {
         let alert = NSAlert()
         let appName = model.lastApp?.localizedName ?? "the front app"
-        alert.messageText = "Save \(appName)'s window as a spot"
-        alert.informativeText = "Perch remembers exactly where the window is now, on this display. Snap it back with the spot's shortcut."
+        alert.messageText = "Save \(appName)'s window as a position"
+        alert.informativeText = "Perch remembers exactly where the window is now, on this display. Snap it back with the position's shortcut."
         let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 260, height: 26))
-        picker.addItem(withTitle: "New spot")
+        picker.addItem(withTitle: "New position")
         // perch.json can change while the dialog is open (a CLI edit, a sync),
         // so the choice is kept as the ids the picker showed, not an index.
-        let ids = model.config.spots.map(\.id)
-        for spot in model.config.spots { picker.addItem(withTitle: spot.name) }
+        let ids = model.config.positions.map(\.id)
+        for position in model.config.positions { picker.addItem(withTitle: position.name) }
         let name = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         name.placeholderString = "Name, e.g. Code"
         let stack = NSStackView(views: [picker, name])
@@ -212,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 extension NSMenuItem {
-    /// Shows a spot's shortcut beside it, as menus show their own.
+    /// Shows a position's shortcut beside it, as menus show their own.
     func setShortcut(_ s: Shortcut) {
         let special: [String: Int] = ["left": NSLeftArrowFunctionKey, "right": NSRightArrowFunctionKey, "up": NSUpArrowFunctionKey,
                                       "down": NSDownArrowFunctionKey, "return": 0x0D, "tab": 0x09, "space": 0x20, "escape": 0x1B,

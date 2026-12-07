@@ -24,12 +24,12 @@ enum Fixture {
                 "studio": DisplayEntry(title: "Studio", match: DisplayMatch(uuid: "BBBB-STUDIO", vendor: 1552, model: 44_592, serial: 777),
                                        lastSize: "2560x1440"),
             ],
-            spots: [
-                Spot(id: "code", name: "Code", shortcut: "ctrl+opt+cmd+1", frames: [
+            positions: [
+                Position(id: "code", name: "Code", shortcut: "ctrl+opt+cmd+1", frames: [
                     FrameSpec(display: "studio", x: 0, y: 0, w: 1700, h: 1440),
                     FrameSpec(display: "laptop", x: 0, y: 0, w: 1200, h: 900, area: .visible),
                 ]),
-                Spot(id: "chat", name: "Chat", shortcut: "ctrl+opt+cmd+2", frames: [
+                Position(id: "chat", name: "Chat", shortcut: "ctrl+opt+cmd+2", frames: [
                     FrameSpec(display: "studio", x: 0, y: 0, w: 860, h: 1440, anchor: .topRight),
                 ]),
             ]

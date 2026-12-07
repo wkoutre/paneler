@@ -142,12 +142,12 @@ const frame = {
   anchor,
 }
 
-const spotArg = z.object({ spot: z.string().describe('Spot id or name, from `perch spots list`') })
+const positionArg = z.object({ position: z.string().describe('Position id or name, from `perch positions list`') })
 
 // Commands.
 
 const displays = Cli.create('displays', {
-  description: 'Displays: what is connected, and the short keys (like studio or laptop) your spots use for them',
+  description: 'Displays: what is connected, and the short keys (like studio or laptop) your positions use for them',
 })
   .command('list', {
     description: 'Connected displays (id, key, name, resolution in points and pixels, scale, frame, visible area, UUID, vendor, model, serial), then known ones that aren\'t connected',
@@ -163,9 +163,9 @@ const displays = Cli.create('displays', {
     run: (c) => core('displays.name', { display: c.args.display, as: c.options.as, title: c.options.title }),
   })
   .command('forget', {
-    description: 'Forget a display. Refused while spots use it, unless --force, which also removes those frames',
+    description: 'Forget a display. Refused while positions use it, unless --force, which also removes those frames',
     args: z.object({ display: z.string().describe('The display\'s key') }),
-    options: z.object({ force: z.boolean().optional().describe('Also remove its frames from every spot') }),
+    options: z.object({ force: z.boolean().optional().describe('Also remove its frames from every position') }),
     run: (c) => core('displays.forget', { display: c.args.display, force: c.options.force }),
   })
 
@@ -180,48 +180,48 @@ const windows = Cli.create('windows', { description: 'Windows Perch can move' })
     run: () => core('windows.focused'),
   })
 
-const frames = Cli.create('frame', { description: 'A spot\'s frames: one place per display (and optionally per resolution)' })
+const frames = Cli.create('frame', { description: 'A position\'s frames: one place per display (and optionally per resolution)' })
   .command('set', {
-    description: 'Set the spot\'s frame for a display. Replaces the frame for the same display and resolution, unless --append (cycle) or --index',
-    args: spotArg,
+    description: 'Set the position\'s frame for a display. Replaces the frame for the same display and resolution, unless --append (another place, for pressing the shortcut again) or --index',
+    args: positionArg,
     options: z.object({
       display: z.string().describe('Display key from `perch displays list`'),
       size: z.string().optional().describe('Only at this resolution in points, e.g. 2560x1440 (default: any resolution)'),
       ...frame,
-      append: z.boolean().optional().describe('Add another frame for the same display; pressing the shortcut again cycles through them'),
-      index: z.number().int().optional().describe('Replace the frame at this index (from `perch spots show`)'),
+      append: z.boolean().optional().describe('Add another place on the same display; pressing the shortcut again moves the window to the next one'),
+      index: z.number().int().optional().describe('Replace the frame at this index (from `perch positions show`)'),
     }),
-    run: (c) => core('spots.frame.set', { spot: c.args.spot, ...c.options }),
+    run: (c) => core('positions.frame.set', { position: c.args.position, ...c.options }),
   })
   .command('remove', {
-    description: 'Remove the spot\'s frames for a display (and resolution), or one frame by --index',
-    args: spotArg,
+    description: 'Remove the position\'s frames for a display (and resolution), or one frame by --index',
+    args: positionArg,
     options: z.object({
       display: z.string().optional().describe('Display key'),
       size: z.string().optional().describe('The resolution the frame is for, e.g. 2560x1440'),
       index: z.number().int().optional().describe('Remove only the frame at this index'),
     }),
-    run: (c) => core('spots.frame.remove', { spot: c.args.spot, ...c.options }),
+    run: (c) => core('positions.frame.remove', { position: c.args.position, ...c.options }),
   })
 
-const shortcut = Cli.create('shortcut', { description: 'A spot\'s global keyboard shortcut' })
+const shortcut = Cli.create('shortcut', { description: 'A position\'s global keyboard shortcut' })
   .command('set', {
     description: 'Set the shortcut, e.g. ctrl+opt+cmd+1 or cmd+shift+left. Modifiers: ctrl, opt, shift, cmd. Keys: a-z, 0-9, f1-f20, arrows, space, return, tab, punctuation names',
     args: z.object({
-      spot: z.string().describe('Spot id or name'),
+      position: z.string().describe('Position id or name'),
       shortcut: z.string().describe('e.g. ctrl+opt+cmd+1'),
     }),
-    run: (c) => core('spots.shortcut.set', c.args),
+    run: (c) => core('positions.shortcut.set', c.args),
   })
-  .command('clear', { description: 'Remove the shortcut', args: spotArg, run: (c) => core('spots.shortcut.clear', c.args) })
+  .command('clear', { description: 'Remove the shortcut', args: positionArg, run: (c) => core('positions.shortcut.clear', c.args) })
 
-const spots = Cli.create('spots', {
-  description: 'Spots: named places for a window, with one exact frame per display, and a shortcut',
+const positions = Cli.create('positions', {
+  description: 'Positions: named places for a window, with one exact frame per display, and a shortcut',
 })
-  .command('list', { description: 'Every spot with its shortcut and frames', run: () => core('spots.list') })
-  .command('show', { description: 'One spot', args: spotArg, run: (c) => core('spots.show', c.args) })
+  .command('list', { description: 'Every position with its shortcut and frames', run: () => core('positions.list') })
+  .command('show', { description: 'One position', args: positionArg, run: (c) => core('positions.show', c.args) })
   .command('add', {
-    description: 'Add a spot',
+    description: 'Add a position',
     options: z.object({
       name: z.string().describe('e.g. Code'),
       id: z.string().optional().describe('Id for commands (default: made from the name)'),
@@ -229,21 +229,21 @@ const spots = Cli.create('spots', {
       display: z.string().optional().describe('Always snap onto this display key, wherever the window is'),
       fallback: z.enum(['none', 'scale']).optional().describe('On a display with no frame: none (say so) or scale another display\'s frame'),
     }),
-    run: (c) => core('spots.add', c.options),
+    run: (c) => core('positions.add', c.options),
   })
   .command('capture', {
-    description: 'Save where a window is now as the spot\'s frame for its display. Creates the spot, and names the display, if needed',
-    args: spotArg,
+    description: 'Save where a window is now as the position\'s frame for its display. Creates the position, and names the display, if needed',
+    args: positionArg,
     options: z.object({
       ...target,
-      name: z.string().optional().describe('Name for a new spot (default: the spot argument)'),
-      new: z.boolean().optional().describe('Only create a new spot; refuse (SPOT_EXISTS) if one with this id or name exists'),
+      name: z.string().optional().describe('Name for a new position (default: the position argument)'),
+      new: z.boolean().optional().describe('Only create a new position; refuse (POSITION_EXISTS) if one with this id or name exists'),
       'this-resolution': z.boolean().optional().describe('Only use this frame at the display\'s current resolution'),
       area,
-      append: z.boolean().optional().describe('Add another frame for this display to cycle through, instead of replacing'),
+      append: z.boolean().optional().describe('Add another place on this display (pressing the shortcut again moves to it), instead of replacing'),
     }),
-    run: (c) => core('spots.capture', {
-      spot: c.args.spot,
+    run: (c) => core('positions.capture', {
+      position: c.args.position,
       window: c.options.window,
       app: c.options.app,
       name: c.options.name,
@@ -254,31 +254,31 @@ const spots = Cli.create('spots', {
     }),
   })
   .command('set', {
-    description: 'Pin a spot to a display (--display none unpins) or set its fallback',
-    args: spotArg,
+    description: 'Pin a position to a display (--display none unpins) or set its fallback',
+    args: positionArg,
     options: z.object({
       display: z.string().optional().describe('Display key, or none'),
       fallback: z.enum(['none', 'scale']).optional(),
     }),
-    run: (c) => core('spots.set', { spot: c.args.spot, ...c.options }),
+    run: (c) => core('positions.set', { position: c.args.position, ...c.options }),
   })
   .command('rename', {
-    description: 'Rename a spot (its id stays)',
-    args: spotArg,
+    description: 'Rename a position (its id stays)',
+    args: positionArg,
     options: z.object({ name: z.string() }),
-    run: (c) => core('spots.rename', { spot: c.args.spot, name: c.options.name }),
+    run: (c) => core('positions.rename', { position: c.args.position, name: c.options.name }),
   })
-  .command('remove', { description: 'Remove a spot', args: spotArg, run: (c) => core('spots.remove', c.args) })
+  .command('remove', { description: 'Remove a position', args: positionArg, run: (c) => core('positions.remove', c.args) })
   .command(frames)
   .command(shortcut)
 
-const shortcuts = Cli.create('shortcuts', { description: 'Every spot\'s shortcut' })
+const shortcuts = Cli.create('shortcuts', { description: 'Every position\'s shortcut' })
   .command('check', {
     description: 'Problems with shortcuts: invalid, used twice, a macOS shortcut, or held by another app',
     run: () => core('shortcuts.check'),
   })
 
-const config = Cli.create('config', { description: 'perch.json, the one file that holds your displays and spots' })
+const config = Cli.create('config', { description: 'perch.json, the one file that holds your displays and positions' })
   .command('path', { description: 'Where perch.json and this Mac\'s own files are', run: () => core('config.path') })
   .command('check', {
     description: 'Check perch.json (or another file) for problems, without changing anything',
@@ -288,7 +288,7 @@ const config = Cli.create('config', { description: 'perch.json, the one file tha
   .command('show', { description: 'The whole of perch.json', run: () => core('config.show') })
 
 const sync = Cli.create('sync', {
-  description: 'Share spots between Macs: put perch.json in a folder your sync service keeps (iCloud Drive, Dropbox, Google Drive, Box)',
+  description: 'Share positions between Macs: put perch.json in a folder your sync service keeps (iCloud Drive, Dropbox, Google Drive, Box)',
 })
   .command('status', { description: 'The settings folder, and any conflicting copies a sync service left', run: () => core('sync.status') })
   .command('folder', {
@@ -362,13 +362,13 @@ export function bttTriggers(file: string | undefined, run = spawnSync): string {
 const imports = Cli.create('import', { description: 'Bring window positions over from another app' })
   .command('btt', {
     description:
-      'Turn BetterTouchTool window actions into spots, with their keyboard shortcuts: exact positions, halves, thirds, quarters, ' +
+      'Turn BetterTouchTool window actions into positions, with their keyboard shortcuts: exact positions, halves, thirds, quarters, ' +
       'custom anchors and grid cycles. Reads BetterTouchTool directly, or a preset file it exported. Lists what it skipped and why. ' +
-      'Existing spots with the same name are left alone unless --replace',
+      'Existing positions with the same name are left alone unless --replace',
     args: z.object({ file: z.string().optional().describe('An exported .bttpreset or JSON file (default: ask BetterTouchTool)') }),
     options: z.object({
       'dry-run': z.boolean().optional().describe('Show what would be imported, without changing anything'),
-      replace: z.boolean().optional().describe('Overwrite spots that have the same id'),
+      replace: z.boolean().optional().describe('Overwrite positions that have the same id'),
     }),
     run: (c) => core('import.btt', {
       json: bttTriggers(c.args.file),
@@ -385,34 +385,39 @@ const command = Cli.create('command', { description: 'The perch command itself' 
 
 export const cli = Cli.create('perch', {
   description:
-    'Snap windows to exact frames you define, per display and resolution, with your own shortcuts. ' +
-    'Everything the Perch window can do: displays, spots, frames, shortcuts, snapping and moving windows, and syncing perch.json between Macs. ' +
+    'Snap windows to exact places you define, per display and resolution, with your own shortcuts. ' +
+    'Words: a position is a named place for a window with a keyboard shortcut (like "Left half" or "Code"); ' +
+    'it holds a frame (x, y, w, h) for each display, and can hold several frames on one display, which pressing the shortcut again steps through. ' +
+    'A display key is the name you give a display (like "studio"). ' +
+    'To set Perch up for someone: run `perch doctor`, then `perch displays list`, then add positions with `perch positions add` and `perch positions frame set`, ' +
+    'or capture where a window is now with `perch positions capture`. ' +
+    'Everything the Perch window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing perch.json between Macs. ' +
     'Coordinates are points; a frame is measured from its display\'s top-left corner.',
   // Set at build time from Info.plist (the Makefile's cli target).
   version: process.env.PERCH_VERSION ?? 'dev',
   update: false,
 })
   .command('status', {
-    description: 'Permission, settings folder, spots, displays, problems in perch.json, shortcut problems, sync conflicts',
+    description: 'Permission, settings folder, positions, displays, problems in perch.json, shortcut problems, sync conflicts',
     run: () => core('status'),
   })
   .command('doctor', {
     description:
       'Check everything that can stop a shortcut from working: Accessibility, perch.json, shortcuts other apps hold, unnamed displays, ' +
-      'spots with no frame on a connected display, sync conflicts, Open at Login and the perch command. Each check has a status ' +
+      'positions with no frame on a connected display, sync conflicts, Open at Login and the perch command. Each check has a status ' +
       '(ok, warn, fail), what is wrong, and the command that fixes it. ok is false when anything fails',
     run: () => core('doctor', { path: process.env.PATH }),
   })
   .command('snap', {
-    description: 'Snap a window into a spot: the frame for the display it is on (or --display). Pressing again on a spot with several frames cycles. Returns the requested and actual frame',
-    args: spotArg,
+    description: 'Snap a window into a position: the frame for the display it is on (or --display). On a position with several places on one display, pressing again moves to the next. Returns the requested and actual frame',
+    args: positionArg,
     options: z.object({
       ...target,
       display: z.string().optional().describe('Snap onto this display (key, id, main or builtin) instead of the window\'s own'),
       'dry-run': z.boolean().optional().describe('Say where it would go, without moving it'),
     }),
     run: (c) => core('snap', {
-      spot: c.args.spot,
+      position: c.args.position,
       window: c.options.window,
       app: c.options.app,
       display: c.options.display,
@@ -420,7 +425,7 @@ export const cli = Cli.create('perch', {
     }),
   })
   .command('move', {
-    description: 'Move and resize a window to an exact frame, once, without a spot',
+    description: 'Move and resize a window to an exact frame, once, without a position',
     options: z.object({
       ...frame,
       ...target,
@@ -433,15 +438,15 @@ export const cli = Cli.create('perch', {
     },
   })
   .command('preview', {
-    description: 'Outline where a spot would put a window, for a moment, without moving anything',
-    args: spotArg,
+    description: 'Outline where a position would put a window, for a moment, without moving anything',
+    args: positionArg,
     options: z.object({
       display: z.string().optional().describe('Display key (default: the focused window\'s display)'),
       ...target,
     }),
-    run: (c) => core('preview', { spot: c.args.spot, ...c.options }),
+    run: (c) => core('preview', { position: c.args.position, ...c.options }),
   })
-  .command(spots)
+  .command(positions)
   .command(displays)
   .command(windows)
   .command(shortcuts)

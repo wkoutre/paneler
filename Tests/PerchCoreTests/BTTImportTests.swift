@@ -65,16 +65,16 @@ private func imported(_ d: [String: Any]) -> [[String: Any]] { (d["imported"] as
 private func skipped(_ d: [String: Any]) -> [[String: Any]] { (d["skipped"] as? [[String: Any]]) ?? [] }
 
 @Suite struct BTTImportTests {
-    @Test func exactFrameBecomesASpotOnTheDisplayThatHoldsIt() throws {
+    @Test func exactFrameBecomesAPositionOnTheDisplayThatHoldsIt() throws {
         let (a, _) = agent(config: PerchConfig())
         // Studio sits left of the laptop at (-2560, -458).
         let json = BTT.preset([BTT.key(19, name: "Editor", actions: [BTT.specific("{{-2560, -458}, {1700, 1440}}")])])
         let d = runImport(a, json)
         #expect(skipped(d).isEmpty)
-        let spot = try a.store.load().spot("editor")
-        #expect(spot?.shortcut == "ctrl+opt+cmd+2")
-        #expect(spot?.frames.count == 1)
-        let f = try #require(spot?.frames.first)
+        let position = try a.store.load().position("editor")
+        #expect(position?.shortcut == "ctrl+opt+cmd+2")
+        #expect(position?.frames.count == 1)
+        let f = try #require(position?.frames.first)
         #expect(Rect(x: f.x, y: f.y, w: f.w, h: f.h) == Rect(x: 0, y: 0, w: 1700, h: 1440))
         #expect(try a.store.load().displays[f.display]?.match.uuid == "BBBB-STUDIO")
         #expect((d["namedDisplays"] as? [String])?.count == 1)
@@ -85,21 +85,21 @@ private func skipped(_ d: [String: Any]) -> [[String: Any]] { (d["skipped"] as? 
         let json = BTT.preset([BTT.key(20, name: "Wide", actions: [BTT.specific("{{100, 50}, {1000, 800}}")])])
         let d = runImport(a, json)
         #expect((d["namedDisplays"] as? [String]) == [])
-        #expect(try a.store.load().spot("wide")?.frames.first?.display == "laptop")
+        #expect(try a.store.load().position("wide")?.frames.first?.display == "laptop")
     }
 
     @Test func fixedSnapsMeasureEveryDisplaysVisibleArea() throws {
         let (a, _) = agent(config: PerchConfig())
         let json = BTT.preset([BTT.key(123, name: "Left", actions: [["BTTPredefinedActionType": 19]])])
         _ = runImport(a, json)
-        let spot = try #require(try a.store.load().spot("left"))
-        #expect(spot.fallback == .scale)
-        #expect(spot.frames.count == 2)
-        for f in spot.frames {
+        let position = try #require(try a.store.load().position("left"))
+        #expect(position.fallback == .scale)
+        #expect(position.frames.count == 2)
+        for f in position.frames {
             #expect(f.area == .visible)
             #expect(f.x == 0 && f.y == 0)
         }
-        let byDisplay = Dictionary(uniqueKeysWithValues: spot.frames.map { ($0.w, $0.h) }.map { ($0.0, $0.1) })
+        let byDisplay = Dictionary(uniqueKeysWithValues: position.frames.map { ($0.w, $0.h) }.map { ($0.0, $0.1) })
         #expect(byDisplay[756] == 944) // laptop: half of 1512, visible height 944
         #expect(byDisplay[1280] == 1407) // studio
     }
@@ -107,18 +107,18 @@ private func skipped(_ d: [String: Any]) -> [[String: Any]] { (d["skipped"] as? 
     @Test func customMoveResizeLeftHalfWithFill() throws {
         let (a, _) = agent(config: PerchConfig())
         _ = runImport(a, BTT.preset([BTT.key(18, actions: [BTT.custom(BTT.leftHalf, name: "Left half")])]))
-        let spot = try #require(try a.store.load().spot("left-half"))
-        #expect(spot.shortcut == "ctrl+opt+cmd+1")
-        let laptop = try #require(spot.frames.first { $0.w == 756 })
+        let position = try #require(try a.store.load().position("left-half"))
+        #expect(position.shortcut == "ctrl+opt+cmd+1")
+        let laptop = try #require(position.frames.first { $0.w == 756 })
         #expect(laptop.h == 944 && laptop.area == .visible)
     }
 
     @Test func gridCycleKeepsEveryStepInOrder() throws {
         let (a, _) = agent(config: PerchConfig())
         _ = runImport(a, BTT.preset([BTT.key(17, name: "Thirds", actions: [BTT.custom(BTT.thirds)])]))
-        let spot = try #require(try a.store.load().spot("thirds"))
+        let position = try #require(try a.store.load().position("thirds"))
         let laptopKey = try #require(try a.store.load().displays.first { $0.value.match.builtin == true }?.key)
-        let frames = spot.frames.filter { $0.display == laptopKey }
+        let frames = position.frames.filter { $0.display == laptopKey }
         // 1512 wide, two 10 pt gaps: a cell is 497.33.
         #expect(frames.map { $0.x } == [507, 0, 507])
         #expect(frames.map { $0.w } == [497, 1005, 1005])
@@ -170,7 +170,7 @@ private func skipped(_ d: [String: Any]) -> [[String: Any]] { (d["skipped"] as? 
         ]
         let d = runImport(a, BTT.preset([gesture]))
         let first = try #require(imported(d).first)
-        #expect((first["spot"] as? [String: Any])?["shortcut"] == nil)
+        #expect((first["position"] as? [String: Any])?["shortcut"] == nil)
         #expect((first["notes"] as? [String])?.contains { $0.contains("trackpad gesture") } == true)
     }
 
@@ -182,28 +182,28 @@ private func skipped(_ d: [String: Any]) -> [[String: Any]] { (d["skipped"] as? 
             BTT.key(20, name: "Notes again", actions: [BTT.specific("{{0, 0}, {500, 600}}")]),
         ]))
         let config = try a.store.load()
-        #expect(config.spot("mail")?.shortcut == nil)
-        #expect(config.spot("notes")?.shortcut == "ctrl+opt+cmd+3")
-        #expect(config.spot("notes-again")?.shortcut == nil)
-        #expect(config.spot("code")?.shortcut == "ctrl+opt+cmd+1")
+        #expect(config.position("mail")?.shortcut == nil)
+        #expect(config.position("notes")?.shortcut == "ctrl+opt+cmd+3")
+        #expect(config.position("notes-again")?.shortcut == nil)
+        #expect(config.position("code")?.shortcut == "ctrl+opt+cmd+1")
         #expect(imported(d).count == 3)
     }
 
     @Test func fnShortcutsAreDropped() throws {
         let (a, _) = agent(config: PerchConfig())
         let d = runImport(a, BTT.preset([BTT.key(18, 8_388_608 + 1_048_576, name: "Fn", actions: [BTT.specific("{{0, 0}, {800, 600}}")])]))
-        #expect(try a.store.load().spot("fn")?.shortcut == nil)
+        #expect(try a.store.load().position("fn")?.shortcut == nil)
         #expect((imported(d).first?["notes"] as? [String])?.first?.contains("fn") == true)
     }
 
-    @Test func existingSpotsStayUnlessReplace() throws {
+    @Test func existingPositionsStayUnlessReplace() throws {
         let (a, _) = agent()
         let json = BTT.preset([BTT.key(30, name: "Code", actions: [BTT.specific("{{0, 0}, {800, 600}}")])])
         let d = runImport(a, json)
         #expect(imported(d).isEmpty)
-        #expect(try a.store.load().spot("code")?.frames.count == 2)
+        #expect(try a.store.load().position("code")?.frames.count == 2)
         _ = runImport(a, json, replace: true)
-        #expect(try a.store.load().spot("code")?.frames.count == 1)
+        #expect(try a.store.load().position("code")?.frames.count == 1)
     }
 
     @Test func dryRunWritesNothing() throws {
@@ -211,7 +211,7 @@ private func skipped(_ d: [String: Any]) -> [[String: Any]] { (d["skipped"] as? 
         let d = runImport(a, BTT.preset([BTT.key(18, name: "X", actions: [BTT.specific("{{0, 0}, {800, 600}}")])]), dryRun: true)
         #expect(imported(d).count == 1)
         #expect(d["dryRun"] as? Bool == true)
-        #expect(try a.store.load().spots.isEmpty)
+        #expect(try a.store.load().positions.isEmpty)
         #expect(try a.store.load().displays.isEmpty)
     }
 
@@ -223,7 +223,7 @@ private func skipped(_ d: [String: Any]) -> [[String: Any]] { (d["skipped"] as? 
         let json = String(data: try JSONSerialization.data(withJSONObject: [t]), encoding: .utf8)!
         let (a, _) = agent(config: PerchConfig())
         _ = runImport(a, json)
-        let f = try #require(try a.store.load().spot("old")?.frames.first)
+        let f = try #require(try a.store.load().position("old")?.frames.first)
         #expect((f.x, f.y, f.w, f.h) == (10, 20, 800, 600))
     }
 

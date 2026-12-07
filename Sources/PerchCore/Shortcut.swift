@@ -135,7 +135,7 @@ public struct Shortcut: Equatable, Hashable, Sendable, CustomStringConvertible {
         "left": 0x7B, "right": 0x7C, "down": 0x7D, "up": 0x7E,
     ]
 
-    /// macOS shortcuts a spot shouldn't take, keyed by canonical spelling
+    /// macOS shortcuts a position shouldn't take, keyed by canonical spelling
     /// (`description`), so any way of writing one matches. Every entry of
     /// `systemShortcutList` must parse (ShortcutTests checks).
     public static let systemShortcuts: [String: String] = Dictionary(

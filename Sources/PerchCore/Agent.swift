@@ -4,9 +4,9 @@ import Foundation
 /// app over its socket; tests use the default (nothing registered).
 public protocol AgentHost: Sendable {
     var version: String { get }
-    /// Spot id → why its shortcut isn't registered (another app holds it, …).
+    /// Position id → why its shortcut isn't registered (another app holds it, …).
     func shortcutProblems() -> [String: String]
-    /// Shows where a spot would put a window, for a moment.
+    /// Shows where a position would put a window, for a moment.
     func preview(_ placement: Placement) throws
     /// perch.json changed through a command: re-register shortcuts now.
     func configChanged()
@@ -113,8 +113,8 @@ public final class Agent: @unchecked Sendable {
     public static let commands: [String] = [
         "status", "doctor", "displays.list", "displays.name", "displays.forget",
         "windows.list", "windows.focused",
-        "spots.list", "spots.show", "spots.add", "spots.rename", "spots.remove", "spots.set",
-        "spots.shortcut.set", "spots.shortcut.clear", "spots.frame.set", "spots.frame.remove", "spots.capture",
+        "positions.list", "positions.show", "positions.add", "positions.rename", "positions.remove", "positions.set",
+        "positions.shortcut.set", "positions.shortcut.clear", "positions.frame.set", "positions.frame.remove", "positions.capture",
         "snap", "move", "preview", "shortcuts.check",
         "config.path", "config.check", "config.show",
         "sync.status", "sync.folder.set", "sync.folder.reset",
@@ -142,17 +142,17 @@ public final class Agent: @unchecked Sendable {
         case "displays.forget": return try displaysForget(input)
         case "windows.list": return try system.windows(app: try input.string("app"))
         case "windows.focused": return try system.focusedWindow()
-        case "spots.list": return try store.load().spots.map(SpotView.init)
-        case "spots.show": return SpotView(try spot(try input.requireString("spot"), in: store.load()))
-        case "spots.add": return try changing { try spotsAdd(input, &$0) }
-        case "spots.rename": return try changing { try spotsRename(input, &$0) }
-        case "spots.remove": return try changing { try spotsRemove(input, &$0) }
-        case "spots.set": return try changing { try spotsSet(input, &$0) }
-        case "spots.shortcut.set": return try changing { try shortcutSet(input, &$0) }
-        case "spots.shortcut.clear": return try changing { try shortcutClear(input, &$0) }
-        case "spots.frame.set": return try changing { try frameSet(input, &$0) }
-        case "spots.frame.remove": return try changing { try frameRemove(input, &$0) }
-        case "spots.capture": return try capture(input)
+        case "positions.list": return try store.load().positions.map(PositionView.init)
+        case "positions.show": return PositionView(try position(try input.requireString("position"), in: store.load()))
+        case "positions.add": return try changing { try positionsAdd(input, &$0) }
+        case "positions.rename": return try changing { try positionsRename(input, &$0) }
+        case "positions.remove": return try changing { try positionsRemove(input, &$0) }
+        case "positions.set": return try changing { try positionsSet(input, &$0) }
+        case "positions.shortcut.set": return try changing { try shortcutSet(input, &$0) }
+        case "positions.shortcut.clear": return try changing { try shortcutClear(input, &$0) }
+        case "positions.frame.set": return try changing { try frameSet(input, &$0) }
+        case "positions.frame.remove": return try changing { try frameRemove(input, &$0) }
+        case "positions.capture": return try capture(input)
         case "snap": return try snap(input)
         case "move": return try move(input)
         case "preview": return try preview(input)
@@ -181,7 +181,7 @@ public final class Agent: @unchecked Sendable {
         var accessibility: Bool
         var settingsFolder: String
         var configFile: String
-        var spots: Int
+        var positions: Int
         var displays: [DisplayView]
         var problems: [ValidationIssue]
         var shortcutProblems: [String: String]
@@ -195,7 +195,7 @@ public final class Agent: @unchecked Sendable {
             accessibility: system.hasAccessibility(),
             settingsFolder: locations.settings.path,
             configFile: locations.configFile.path,
-            spots: config.spots.count,
+            positions: config.positions.count,
             displays: try displayViews(config),
             problems: Validation.check(config),
             shortcutProblems: host.shortcutProblems(),
@@ -264,7 +264,7 @@ public final class Agent: @unchecked Sendable {
         if config.displays[ref] != nil { return ref }
         let d = try connectedDisplay(ref, config, displays)
         guard let key = DisplayMatcher.assign(config.displays, to: displays)[d.id] else {
-            throw PerchError(.noFrameForDisplay, "Display \(d.id) has no key yet, so no spot has a frame for it.",
+            throw PerchError(.noFrameForDisplay, "Display \(d.id) has no key yet, so no position has a frame for it.",
                              hint: "perch displays name \(d.id) --as <key>")
         }
         return key
@@ -305,10 +305,10 @@ public final class Agent: @unchecked Sendable {
 
     static func renameDisplay(_ old: String, to new: String, in config: inout PerchConfig) {
         config.displays[new] = config.displays.removeValue(forKey: old)
-        for i in config.spots.indices {
-            if config.spots[i].display == old { config.spots[i].display = new }
-            for j in config.spots[i].frames.indices where config.spots[i].frames[j].display == old {
-                config.spots[i].frames[j].display = new
+        for i in config.positions.indices {
+            if config.positions[i].display == old { config.positions[i].display = new }
+            for j in config.positions[i].frames.indices where config.positions[i].frames[j].display == old {
+                config.positions[i].frames[j].display = new
             }
         }
     }
@@ -320,16 +320,16 @@ public final class Agent: @unchecked Sendable {
         let force = try input.bool("force") ?? false
         let removed: Int = try changing { config in
             guard config.displays[key] != nil else { throw PerchError(.unknownDisplay, "No display is named \"\(key)\".") }
-            let uses = config.spots.reduce(0) { $0 + $1.frames.filter { $0.display == key }.count }
-            let pins = config.spots.filter { $0.display == key }.map(\.id)
+            let uses = config.positions.reduce(0) { $0 + $1.frames.filter { $0.display == key }.count }
+            let pins = config.positions.filter { $0.display == key }.map(\.id)
             if (uses > 0 || !pins.isEmpty) && !force {
-                throw PerchError(.badInput, "\(uses) frame(s) and \(pins.count) pinned spot(s) use \(key).",
-                                 hint: "Add --force to remove those frames and unpin those spots too.")
+                throw PerchError(.badInput, "\(uses) frame(s) and \(pins.count) pinned position(s) use \(key).",
+                                 hint: "Add --force to remove those frames and unpin those positions too.")
             }
             config.displays[key] = nil
-            for i in config.spots.indices {
-                config.spots[i].frames.removeAll { $0.display == key }
-                if config.spots[i].display == key { config.spots[i].display = nil }
+            for i in config.positions.indices {
+                config.positions[i].frames.removeAll { $0.display == key }
+                if config.positions[i].display == key { config.positions[i].display = nil }
             }
             return uses
         }
@@ -340,7 +340,7 @@ public final class Agent: @unchecked Sendable {
     /// else from its name, unique among `config.displays`.
     static func suggestedKey(for d: DisplayInfo, in config: PerchConfig) -> String {
         let base = d.builtin ? "laptop" : Validation.slug(from: d.name.isEmpty ? "display" : d.name)
-        var key = base == "spot" ? "display" : base
+        var key = base == "position" ? "display" : base
         var n = 2
         while config.displays[key] != nil {
             key = "\(base)-\(n)"
@@ -349,9 +349,9 @@ public final class Agent: @unchecked Sendable {
         return key
     }
 
-    // MARK: - Spots
+    // MARK: - Positions
 
-    public struct SpotView: Encodable {
+    public struct PositionView: Encodable {
         var id: String
         var name: String
         var shortcut: String?
@@ -359,7 +359,7 @@ public final class Agent: @unchecked Sendable {
         var display: String?
         var fallback: String?
         var frames: [FrameSpec]
-        init(_ s: Spot) {
+        init(_ s: Position) {
             id = s.id
             name = s.name
             shortcut = s.shortcut
@@ -370,15 +370,15 @@ public final class Agent: @unchecked Sendable {
         }
     }
 
-    func spot(_ ref: String, in config: PerchConfig) throws -> Spot {
-        if let s = config.spot(ref) { return s }
-        if let s = config.spots.first(where: { $0.name.caseInsensitiveCompare(ref) == .orderedSame }) { return s }
-        throw PerchError(.unknownSpot, "There's no spot \"\(ref)\".", hint: "Run `perch spots list`.")
+    func position(_ ref: String, in config: PerchConfig) throws -> Position {
+        if let s = config.position(ref) { return s }
+        if let s = config.positions.first(where: { $0.name.caseInsensitiveCompare(ref) == .orderedSame }) { return s }
+        throw PerchError(.unknownPosition, "There's no position \"\(ref)\".", hint: "Run `perch positions list`.")
     }
 
-    func spotIndex(_ ref: String, in config: PerchConfig) throws -> Int {
-        let s = try spot(ref, in: config)
-        return config.spotIndex(s.id)!
+    func positionIndex(_ ref: String, in config: PerchConfig) throws -> Int {
+        let s = try position(ref, in: config)
+        return config.positionIndex(s.id)!
     }
 
     /// Applies an edit to perch.json, then tells the app.
@@ -389,59 +389,59 @@ public final class Agent: @unchecked Sendable {
         return result
     }
 
-    func spotsAdd(_ input: Input, _ config: inout PerchConfig) throws -> SpotView {
+    func positionsAdd(_ input: Input, _ config: inout PerchConfig) throws -> PositionView {
         let name = try input.requireString("name")
         let id = try input.string("id") ?? Validation.slug(from: name)
-        guard Validation.isSlug(id) else { throw PerchError(.badInput, "\"\(id)\" can't be a spot id.", hint: "Use lowercase letters, digits and dashes.") }
-        guard config.spot(id) == nil else {
-            throw PerchError(.spotExists, "There's already a spot \"\(id)\".", hint: "Pick another --id.")
+        guard Validation.isSlug(id) else { throw PerchError(.badInput, "\"\(id)\" can't be a position id.", hint: "Use lowercase letters, digits and dashes.") }
+        guard config.position(id) == nil else {
+            throw PerchError(.positionExists, "There's already a position \"\(id)\".", hint: "Pick another --id.")
         }
-        var spot = Spot(id: id, name: name)
-        if let s = try input.string("shortcut") { spot.shortcut = try Shortcut(s).description }
-        if let d = try input.string("display"), !d.isEmpty { spot.display = d }
-        spot.fallback = try input.enumValue("fallback", Fallback.self)
-        config.spots.append(spot)
-        return SpotView(spot)
+        var position = Position(id: id, name: name)
+        if let s = try input.string("shortcut") { position.shortcut = try Shortcut(s).description }
+        if let d = try input.string("display"), !d.isEmpty { position.display = d }
+        position.fallback = try input.enumValue("fallback", Fallback.self)
+        config.positions.append(position)
+        return PositionView(position)
     }
 
-    func spotsRename(_ input: Input, _ config: inout PerchConfig) throws -> SpotView {
-        let i = try spotIndex(try input.requireString("spot"), in: config)
-        config.spots[i].name = try input.requireString("name")
-        return SpotView(config.spots[i])
+    func positionsRename(_ input: Input, _ config: inout PerchConfig) throws -> PositionView {
+        let i = try positionIndex(try input.requireString("position"), in: config)
+        config.positions[i].name = try input.requireString("name")
+        return PositionView(config.positions[i])
     }
 
     public struct Removed: Encodable { var removed: String }
 
-    func spotsRemove(_ input: Input, _ config: inout PerchConfig) throws -> Removed {
-        let i = try spotIndex(try input.requireString("spot"), in: config)
-        return Removed(removed: config.spots.remove(at: i).id)
+    func positionsRemove(_ input: Input, _ config: inout PerchConfig) throws -> Removed {
+        let i = try positionIndex(try input.requireString("position"), in: config)
+        return Removed(removed: config.positions.remove(at: i).id)
     }
 
-    func spotsSet(_ input: Input, _ config: inout PerchConfig) throws -> SpotView {
-        let i = try spotIndex(try input.requireString("spot"), in: config)
+    func positionsSet(_ input: Input, _ config: inout PerchConfig) throws -> PositionView {
+        let i = try positionIndex(try input.requireString("position"), in: config)
         if input.has("display") {
             let d = try input.string("display") ?? ""
-            config.spots[i].display = (d.isEmpty || d == "none") ? nil : d
+            config.positions[i].display = (d.isEmpty || d == "none") ? nil : d
         }
-        if input.has("fallback") { config.spots[i].fallback = try input.enumValue("fallback", Fallback.self) }
-        return SpotView(config.spots[i])
+        if input.has("fallback") { config.positions[i].fallback = try input.enumValue("fallback", Fallback.self) }
+        return PositionView(config.positions[i])
     }
 
-    func shortcutSet(_ input: Input, _ config: inout PerchConfig) throws -> SpotView {
-        let i = try spotIndex(try input.requireString("spot"), in: config)
+    func shortcutSet(_ input: Input, _ config: inout PerchConfig) throws -> PositionView {
+        let i = try positionIndex(try input.requireString("position"), in: config)
         let s = try Shortcut(try input.requireString("shortcut"))
-        if let other = config.spots.first(where: { $0.id != config.spots[i].id && $0.shortcut.flatMap { try? Shortcut($0) } == s }) {
+        if let other = config.positions.first(where: { $0.id != config.positions[i].id && $0.shortcut.flatMap { try? Shortcut($0) } == s }) {
             throw PerchError(.shortcutTaken, "\(s) is already the shortcut for \(other.name).",
-                             hint: "Clear it there first with `perch spots shortcut clear \(other.id)`.")
+                             hint: "Clear it there first with `perch positions shortcut clear \(other.id)`.")
         }
-        config.spots[i].shortcut = s.description
-        return SpotView(config.spots[i])
+        config.positions[i].shortcut = s.description
+        return PositionView(config.positions[i])
     }
 
-    func shortcutClear(_ input: Input, _ config: inout PerchConfig) throws -> SpotView {
-        let i = try spotIndex(try input.requireString("spot"), in: config)
-        config.spots[i].shortcut = nil
-        return SpotView(config.spots[i])
+    func shortcutClear(_ input: Input, _ config: inout PerchConfig) throws -> PositionView {
+        let i = try positionIndex(try input.requireString("position"), in: config)
+        config.positions[i].shortcut = nil
+        return PositionView(config.positions[i])
     }
 
     func frameSpec(_ input: Input, display: String) throws -> FrameSpec {
@@ -455,56 +455,56 @@ public final class Agent: @unchecked Sendable {
         )
     }
 
-    /// Puts `spec` in the spot: replaces the frame for the same display and
+    /// Puts `spec` in the position: replaces the frame for the same display and
     /// resolution, or adds one (`append` adds another to cycle through).
-    static func place(_ spec: FrameSpec, in spot: inout Spot, append: Bool) -> Int {
-        if !append, let j = spot.frames.firstIndex(where: { $0.sameSlot(as: spec) }) {
-            spot.frames[j] = spec
+    static func place(_ spec: FrameSpec, in position: inout Position, append: Bool) -> Int {
+        if !append, let j = position.frames.firstIndex(where: { $0.sameSlot(as: spec) }) {
+            position.frames[j] = spec
             return j
         }
-        spot.frames.append(spec)
-        return spot.frames.count - 1
+        position.frames.append(spec)
+        return position.frames.count - 1
     }
 
-    func frameSet(_ input: Input, _ config: inout PerchConfig) throws -> SpotView {
-        let i = try spotIndex(try input.requireString("spot"), in: config)
+    func frameSet(_ input: Input, _ config: inout PerchConfig) throws -> PositionView {
+        let i = try positionIndex(try input.requireString("position"), in: config)
         let display = try input.requireString("display")
         guard config.displays[display] != nil else {
             throw PerchError(.unknownDisplay, "No display is named \"\(display)\".", hint: "Name it with `perch displays name`.")
         }
         let spec = try frameSpec(input, display: display)
         if let index = try input.int("index") {
-            guard config.spots[i].frames.indices.contains(index) else {
-                throw PerchError(.badInput, "\(config.spots[i].name) has no frame \(index).")
+            guard config.positions[i].frames.indices.contains(index) else {
+                throw PerchError(.badInput, "\(config.positions[i].name) has no frame \(index).")
             }
-            config.spots[i].frames[index] = spec
+            config.positions[i].frames[index] = spec
         } else {
-            _ = Agent.place(spec, in: &config.spots[i], append: try input.bool("append") ?? false)
+            _ = Agent.place(spec, in: &config.positions[i], append: try input.bool("append") ?? false)
         }
-        return SpotView(config.spots[i])
+        return PositionView(config.positions[i])
     }
 
-    func frameRemove(_ input: Input, _ config: inout PerchConfig) throws -> SpotView {
-        let i = try spotIndex(try input.requireString("spot"), in: config)
+    func frameRemove(_ input: Input, _ config: inout PerchConfig) throws -> PositionView {
+        let i = try positionIndex(try input.requireString("position"), in: config)
         if let index = try input.int("index") {
-            guard config.spots[i].frames.indices.contains(index) else {
-                throw PerchError(.badInput, "\(config.spots[i].name) has no frame \(index).")
+            guard config.positions[i].frames.indices.contains(index) else {
+                throw PerchError(.badInput, "\(config.positions[i].name) has no frame \(index).")
             }
-            config.spots[i].frames.remove(at: index)
-            return SpotView(config.spots[i])
+            config.positions[i].frames.remove(at: index)
+            return PositionView(config.positions[i])
         }
         let display = try input.requireString("display")
         let size = try input.string("size").flatMap(DisplaySize.init)?.description
-        let before = config.spots[i].frames.count
-        config.spots[i].frames.removeAll { $0.display == display && $0.size == size }
-        if config.spots[i].frames.count == before {
-            throw PerchError(.badInput, "\(config.spots[i].name) has no frame for \(display)\(size.map { " at \($0)" } ?? "").")
+        let before = config.positions[i].frames.count
+        config.positions[i].frames.removeAll { $0.display == display && $0.size == size }
+        if config.positions[i].frames.count == before {
+            throw PerchError(.badInput, "\(config.positions[i].name) has no frame for \(display)\(size.map { " at \($0)" } ?? "").")
         }
-        return SpotView(config.spots[i])
+        return PositionView(config.positions[i])
     }
 
     public struct Captured: Encodable {
-        var spot: SpotView
+        var position: PositionView
         var created: Bool
         var display: String
         var namedDisplay: Bool
@@ -512,13 +512,13 @@ public final class Agent: @unchecked Sendable {
         var window: WindowInfo
     }
 
-    /// Saves the window's current frame as the spot's frame for its display.
-    /// Creates the spot (with `name`) and names the display when needed.
+    /// Saves the window's current frame as the position's frame for its display.
+    /// Creates the position (with `name`) and names the display when needed.
     func capture(_ input: Input) throws -> Captured {
         let window = try targetWindow(input)
         let displays = try system.displays()
         guard let d = displayFor(window: window.frame, in: displays) else { throw PerchError(.noDisplay, "macOS reports no displays.") }
-        let ref = try input.requireString("spot")
+        let ref = try input.requireString("position")
         let perResolution = try input.bool("thisResolution") ?? false
         let area = try input.enumValue("area", Area.self)
         let append = try input.bool("append") ?? false
@@ -537,25 +537,25 @@ public final class Agent: @unchecked Sendable {
             config.displays[key!]?.lastSize = d.size
             var created = false
             let i: Int
-            if let existing = try? self.spotIndex(ref, in: config) {
+            if let existing = try? self.positionIndex(ref, in: config) {
                 if onlyNew {
-                    throw PerchError(.spotExists, "There's already a spot \"\(config.spots[existing].name)\".",
-                                     hint: "Pick another name, or save into that spot.")
+                    throw PerchError(.positionExists, "There's already a position \"\(config.positions[existing].name)\".",
+                                     hint: "Pick another name, or save into that position.")
                 }
                 i = existing
             } else {
                 let name = try input.string("name") ?? ref
                 let id = Validation.isSlug(ref) ? ref : Validation.slug(from: ref)
-                guard config.spot(id) == nil else { throw PerchError(.spotExists, "There's already a spot \"\(id)\".") }
-                config.spots.append(Spot(id: id, name: name))
-                i = config.spots.count - 1
+                guard config.position(id) == nil else { throw PerchError(.positionExists, "There's already a position \"\(id)\".") }
+                config.positions.append(Position(id: id, name: name))
+                i = config.positions.count - 1
                 created = true
             }
             let measuredIn = (area ?? .full) == .full ? d.frame : d.visibleFrame
             let r = window.frame.relative(to: measuredIn).rounded
             let spec = FrameSpec(display: key!, size: perResolution ? d.size : nil, x: r.x, y: r.y, w: r.w, h: r.h, area: area)
-            _ = Agent.place(spec, in: &config.spots[i], append: append)
-            result = Captured(spot: SpotView(config.spots[i]), created: created, display: key!,
+            _ = Agent.place(spec, in: &config.positions[i], append: append)
+            result = Captured(position: PositionView(config.positions[i]), created: created, display: key!,
                               namedDisplay: namedDisplay, frame: spec, window: window)
         }
         return result!
@@ -608,17 +608,17 @@ public final class Agent: @unchecked Sendable {
 
     func snap(_ input: Input) throws -> Moved {
         let config = try store.load()
-        let s = try spot(try input.requireString("spot"), in: config)
+        let s = try position(try input.requireString("position"), in: config)
         let window = try targetWindow(input)
         let displays = try system.displays()
-        let placement = try SpotResolver.resolve(spot: s, config: config, window: window, displays: displays,
+        let placement = try PositionResolver.resolve(position: s, config: config, window: window, displays: displays,
                                                  displayOverride: try displayKey(try input.string("display"), config, displays))
         return try apply(placement.target, to: window, placement: placement, dryRun: try input.bool("dryRun") ?? false)
     }
 
-    /// Snaps by spot id, for the app's shortcuts.
-    public func snap(spot id: String) throws -> Moved {
-        try snap(Input(["spot": .string(id)]))
+    /// Snaps by position id, for the app's shortcuts.
+    public func snap(position id: String) throws -> Moved {
+        try snap(Input(["position": .string(id)]))
     }
 
     func move(_ input: Input) throws -> Moved {
@@ -639,35 +639,35 @@ public final class Agent: @unchecked Sendable {
 
     func preview(_ input: Input) throws -> Placement {
         let config = try store.load()
-        let s = try spot(try input.requireString("spot"), in: config)
+        let s = try position(try input.requireString("position"), in: config)
         let displays = try system.displays()
         let window: WindowInfo
         if let ref = try input.string("display") {
             let d = try connectedDisplay(ref, config, displays)
             window = WindowInfo(id: 0, app: "", frame: Rect(x: d.frame.midX, y: d.frame.midY, w: 1, h: 1))
-            let placement = try SpotResolver.resolve(spot: s, config: config, window: window, displays: displays,
+            let placement = try PositionResolver.resolve(position: s, config: config, window: window, displays: displays,
                                                      displayOverride: DisplayMatcher.assign(config.displays, to: displays)[d.id])
             try host.preview(placement)
             return placement
         }
         window = try targetWindow(input)
-        let placement = try SpotResolver.resolve(spot: s, config: config, window: window, displays: displays)
+        let placement = try PositionResolver.resolve(position: s, config: config, window: window, displays: displays)
         try host.preview(placement)
         return placement
     }
 
     // MARK: - Shortcuts, config, sync
 
-    public struct ShortcutCheck: Encodable { var spot: String; var shortcut: String?; var keys: String?; var problems: [String] }
+    public struct ShortcutCheck: Encodable { var position: String; var shortcut: String?; var keys: String?; var problems: [String] }
 
     func shortcutsCheck() throws -> [ShortcutCheck] {
         let config = try store.load()
         let issues = Validation.check(config)
         let registered = host.shortcutProblems()
-        return config.spots.map { s in
-            var problems = issues.filter { $0.path == "spots[\(s.id)].shortcut" }.map(\.message)
+        return config.positions.map { s in
+            var problems = issues.filter { $0.path == "positions[\(s.id)].shortcut" }.map(\.message)
             if let r = registered[s.id] { problems.append(r) }
-            return ShortcutCheck(spot: s.id, shortcut: s.shortcut, keys: s.shortcut.flatMap { try? Shortcut($0) }?.symbols, problems: problems)
+            return ShortcutCheck(position: s.id, shortcut: s.shortcut, keys: s.shortcut.flatMap { try? Shortcut($0) }?.symbols, problems: problems)
         }
     }
 
