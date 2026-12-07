@@ -57,19 +57,20 @@
       }
     },
     "frame": {
-      "description": "Where a window goes on one display, in points. Several frames for the same display cycle on each press.",
+      "description": "Where a window goes on one display. Several frames for the same display: pressing the shortcut again moves to the next.",
       "type": "object",
       "required": ["display", "x", "y", "w", "h"],
       "additionalProperties": false,
       "properties": {
-        "display": { "type": "string" },
+        "display": { "type": "string", "description": "A display key, or \"*\" for every display the position has no frame of its own for." },
         "size": { "$ref": "#/$defs/size", "description": "Only at this resolution; omit for any resolution." },
         "x": { "type": "number" },
         "y": { "type": "number" },
         "w": { "type": "number", "exclusiveMinimum": 0 },
         "h": { "type": "number", "exclusiveMinimum": 0 },
         "area": { "enum": ["full", "visible"], "description": "full (default): from the display's top-left. visible: from below the menu bar and beside the Dock." },
-        "anchor": { "enum": ["top-left", "top-right", "bottom-left", "bottom-right", "center"], "description": "Which corner x and y are measured from (default top-left)." }
+        "anchor": { "enum": ["top-left", "top-right", "bottom-left", "bottom-right", "center"], "description": "Which corner x and y are measured from (default top-left)." },
+        "unit": { "enum": ["points", "percent"], "description": "points (default), or percent of the area's width (x, w) and height (y, h)." }
       }
     },
     "size": { "type": "string", "pattern": "^[0-9]+x[0-9]+$" }

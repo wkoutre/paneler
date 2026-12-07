@@ -58,7 +58,7 @@ def window_frame(wid):
 
 home = Path(tempfile.mkdtemp(prefix="perch-e2e-"))
 os.chmod(home, 0o700)
-ENV = {**os.environ, "PERCH_HOME": str(home), "PERCH_NO_LAUNCH": "1"}
+ENV = {**os.environ, "PERCH_HOME": str(home), "PERCH_NO_LAUNCH": "1", "PERCH_NO_WELCOME": "1"}
 procs = []
 try:
     if not PERCH.exists():

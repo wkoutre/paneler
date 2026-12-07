@@ -94,7 +94,14 @@ public enum Validation {
             if position.frames.isEmpty { warn("\(p).frames", "No frames yet, so the shortcut does nothing.") }
             for (i, f) in position.frames.enumerated() {
                 let fp = "\(p).frames[\(i)]"
-                if config.displays[f.display] == nil { error("\(fp).display", "No display is named \"\(f.display)\".") }
+                if f.display != FrameSpec.anyDisplay, config.displays[f.display] == nil {
+                    error("\(fp).display", "No display is named \"\(f.display)\".")
+                }
+                if f.unit == .percent {
+                    for (name, v) in [("x", f.x), ("y", f.y), ("w", f.w), ("h", f.h)] where !(0...100).contains(v) {
+                        error("\(fp).\(name)", "A percent is from 0 to 100.")
+                    }
+                }
                 if let s = f.size, DisplaySize(s) == nil { error("\(fp).size", "\"\(s)\" isn't a size like 2560x1440.") }
                 for (name, v) in [("x", f.x), ("y", f.y), ("w", f.w), ("h", f.h)] where !v.isFinite {
                     error("\(fp).\(name)", "Must be a number.")
