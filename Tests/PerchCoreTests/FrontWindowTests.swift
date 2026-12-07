@@ -30,8 +30,11 @@ import Testing
         #expect(FrontWindow.of(focused: 0, frontmost: nil, own: perch) == .none)
     }
 
-    @Test func theMessageSaysPerchWindowsCantBeSnapped() {
+    /// Shortcuts, `perch snap`/`move` and capture all return it, so it names
+    /// no single command, and its hint gives the CLI's way out too.
+    @Test func theMessageSaysPerchLeavesItsOwnWindowsAlone() {
         #expect(FrontWindow.perchInFront.code == .noWindow)
-        #expect(FrontWindow.perchInFront.message == "Perch's own windows can't be snapped.")
+        #expect(FrontWindow.perchInFront.message == "Perch doesn't snap or save its own windows.")
+        #expect(FrontWindow.perchInFront.hint?.contains("--app or --window") == true)
     }
 }

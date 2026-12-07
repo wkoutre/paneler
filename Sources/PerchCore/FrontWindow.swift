@@ -25,9 +25,10 @@ public enum FrontWindow: Equatable, Sendable {
     }
 
     /// What a command that needs the front window says when Perch's own
-    /// window is in front: snapping it is never allowed.
+    /// window is in front: a shortcut shows it in the HUD, the CLI returns it,
+    /// and the Capture panel shows no window until another app is clicked.
     public static let perchInFront = PerchError(
-        .noWindow, "Perch's own windows can't be snapped.",
-        hint: "Click the window you want to move, then press the shortcut again."
+        .noWindow, "Perch doesn't snap or save its own windows.",
+        hint: "Click the window you want, then press the shortcut again, or pass --app or --window."
     )
 }
