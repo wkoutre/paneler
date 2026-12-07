@@ -70,7 +70,21 @@ ensure_env() {
 # else: a tag rule left over from the old tag-triggered flow would let any
 # pushed v* tag carrying its own workflow reach the keys.
 allow_only_main() {
-  local policies="repos/$REPO/environments/$1/deployment-branch-policies"
+  local env="repos/$REPO/environments/$1"
+  local policies="$env/deployment-branch-policies"
+  # An environment a workflow run created by naming it (the first release run
+  # on main does this) allows every branch, and GitHub answers 404 for its
+  # branch rules until it is switched to custom rules. Switch it, keeping the
+  # wait timer and required reviewers it already has: PUT replaces them.
+  if [ "$(gh api "$env" --jq '.deployment_branch_policy.custom_branch_policies // false')" != true ]; then
+    gh api "$env" --jq '{
+        wait_timer: ([.protection_rules[]? | select(.type=="wait_timer") | .wait_timer] | first // 0),
+        reviewers: ([.protection_rules[]? | select(.type=="required_reviewers") | .reviewers[]
+                     | {type, id: .reviewer.id}] | if length == 0 then null else . end),
+        deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}
+      }' | gh api -X PUT "$env" --input - >/dev/null
+    echo "  limited $1 to chosen branches (it allowed every branch)"
+  fi
   if gh api "$policies" --jq '.branch_policies[] | select(.type=="branch") | .name' | grep -qx 'main'; then
     echo "  branch rule main already there"
   else
