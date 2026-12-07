@@ -8,6 +8,9 @@
 #   NOTARY_KEY          path to an App Store Connect API key (.p8)
 #   NOTARY_KEY_ID       that key's id
 #   NOTARY_ISSUER       its issuer id
+#   or, instead of the key:
+#   NOTARY_APPLE_ID     the Apple ID of a member of the signing team
+#   NOTARY_PASSWORD     an app-specific password for it (account.apple.com)
 #   UPDATE_KEY          path to the update signing key (scripts/update-key.swift);
 #                       signs the zip for Sparkle and writes dist/appcast.xml
 # REQUIRE_SIGNING=1 fails instead of falling back to an unsigned build.
@@ -24,6 +27,8 @@ SIGN_IDENTITY=${SIGN_IDENTITY:-}
 NOTARY_KEY=${NOTARY_KEY:-}
 NOTARY_KEY_ID=${NOTARY_KEY_ID:-}
 NOTARY_ISSUER=${NOTARY_ISSUER:-}
+NOTARY_APPLE_ID=${NOTARY_APPLE_ID:-}
+NOTARY_PASSWORD=${NOTARY_PASSWORD:-}
 UPDATE_KEY=${UPDATE_KEY:-}
 REPO=${GITHUB_REPOSITORY:-wkoutre/perch}
 BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Info.plist)
@@ -40,8 +45,24 @@ if [ -n "$NOTARY_KEY" ] && { [ -z "$NOTARY_KEY_ID" ] || [ -z "$NOTARY_ISSUER" ];
   echo "NOTARY_KEY is set, but NOTARY_KEY_ID or NOTARY_ISSUER is not." >&2
   exit 1
 fi
-if [ "${REQUIRE_SIGNING:-0}" = 1 ] && { [ -z "$SIGN_IDENTITY" ] || [ -z "$NOTARY_KEY" ] || [ -z "$UPDATE_KEY" ]; }; then
-  echo "REQUIRE_SIGNING=1, but SIGN_IDENTITY, NOTARY_KEY or UPDATE_KEY is not set." >&2
+if [ -n "$NOTARY_APPLE_ID" ] && [ -z "$NOTARY_PASSWORD" ]; then
+  echo "NOTARY_APPLE_ID is set, but NOTARY_PASSWORD is not." >&2
+  exit 1
+fi
+# How notarytool signs in: an App Store Connect key, or an Apple ID with an
+# app-specific password (for when App Store Connect won't make a key).
+NOTARIZE=0
+if [ -n "$NOTARY_KEY" ]; then
+  NOTARIZE=1
+  set -- --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+elif [ -n "$NOTARY_APPLE_ID" ]; then
+  TEAM_ID=$(printf '%s' "$SIGN_IDENTITY" | sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p')
+  [ -n "$TEAM_ID" ] || { echo "NOTARY_APPLE_ID needs SIGN_IDENTITY ending in (<team id>)." >&2; exit 1; }
+  NOTARIZE=1
+  set -- --apple-id "$NOTARY_APPLE_ID" --team-id "$TEAM_ID" --password "$NOTARY_PASSWORD"
+fi
+if [ "${REQUIRE_SIGNING:-0}" = 1 ] && { [ -z "$SIGN_IDENTITY" ] || [ "$NOTARIZE" = 0 ] || [ -z "$UPDATE_KEY" ]; }; then
+  echo "REQUIRE_SIGNING=1, but SIGN_IDENTITY, a notary key or Apple ID, or UPDATE_KEY is not set." >&2
   exit 1
 fi
 if [ -n "$UPDATE_KEY" ]; then
@@ -68,16 +89,15 @@ fi
 rm -f "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 
-if [ -n "$SIGN_IDENTITY" ] && [ -n "$NOTARY_KEY" ]; then
-  xcrun notarytool submit "$ZIP" --wait \
-    --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+if [ -n "$SIGN_IDENTITY" ] && [ "$NOTARIZE" = 1 ]; then
+  xcrun notarytool submit "$ZIP" --wait "$@"
   xcrun stapler staple "$APP"
   # Zip again so the download carries the stapled ticket.
   rm -f "$ZIP"
   ditto -c -k --keepParent "$APP" "$ZIP"
   spctl --assess --type execute --verbose=2 "$APP"
 else
-  echo "Notarization skipped: NOTARY_KEY not set or the app is unsigned."
+  echo "Notarization skipped: no notary key or Apple ID, or the app is unsigned."
 fi
 
 # The same zip under a name that never changes, so a page can always link

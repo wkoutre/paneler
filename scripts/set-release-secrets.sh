@@ -167,28 +167,51 @@ unset PW
 say "3/5  Signing identity"
 printf '%s' "$IDENT" | put MACOS_SIGN_IDENTITY
 
-say "4/5  Notarization key (.p8)"
+say "4/5  Notarization"
 P8_GUESS=$(ls -t ~/Desktop/AuthKey_*.p8 ~/Downloads/AuthKey_*.p8 2>/dev/null | head -1 || true)
-read -r -p "  Path to AuthKey_XXXXXXXXXX.p8 [${P8_GUESS:-none found}]: " P8
-P8=${P8:-$P8_GUESS}; P8=${P8/#\~/$HOME}
-[ -n "$P8" ] && [ -f "$P8" ] || die "No .p8 file. Make one in App Store Connect (RELEASING.md part 2)."
-KEY_ID=$(basename "$P8" | sed -n 's/^AuthKey_\([A-Z0-9]\{10\}\)\.p8$/\1/p')
-if [ -n "$KEY_ID" ]; then
-  echo "  Key ID from the file name: $KEY_ID"
+echo "  Apple notarizes with an App Store Connect API key (.p8), or with your Apple ID"
+echo "  and an app-specific password (use this when App Store Connect won't make a key)."
+read -r -p "  k = .p8 key, a = Apple ID [${P8_GUESS:+k}${P8_GUESS:-a}]: " HOW
+HOW=${HOW:-${P8_GUESS:+k}}; HOW=${HOW:-a}
+if [ "$HOW" = k ]; then
+  read -r -p "  Path to AuthKey_XXXXXXXXXX.p8 [${P8_GUESS:-none found}]: " P8
+  P8=${P8:-$P8_GUESS}; P8=${P8/#\~/$HOME}
+  [ -n "$P8" ] && [ -f "$P8" ] || die "No .p8 file. Make one in App Store Connect (RELEASING.md part 2)."
+  KEY_ID=$(basename "$P8" | sed -n 's/^AuthKey_\([A-Z0-9]\{10\}\)\.p8$/\1/p')
+  if [ -n "$KEY_ID" ]; then
+    echo "  Key ID from the file name: $KEY_ID"
+  else
+    read -r -p "  Key ID (10 characters): " KEY_ID
+  fi
+  [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || die "A Key ID is 10 letters and digits."
+  read -r -p "  Issuer ID (the UUID above the keys table): " ISSUER
+  [[ "$ISSUER" =~ ^[0-9a-fA-F-]{36}$ ]] || die "An Issuer ID looks like 57246542-96fe-1a63-e053-0824d011072a."
+  base64 -i "$P8" | put NOTARY_KEY_P8
+  printf '%s' "$KEY_ID" | put NOTARY_KEY_ID
+  printf '%s' "$ISSUER" | put NOTARY_ISSUER
+  for old in NOTARY_APPLE_ID NOTARY_PASSWORD; do gh secret delete "$old" --env release --repo "$REPO" >/dev/null 2>&1 || true; done
 else
-  read -r -p "  Key ID (10 characters): " KEY_ID
+  P8=
+  TEAM=$(printf '%s' "$IDENT" | sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p')
+  read -r -p "  Apple ID (email) of a member of team $TEAM: " APPLE_ID
+  [[ "$APPLE_ID" == *@* ]] || die "That doesn't look like an Apple ID email."
+  echo "  Make an app-specific password at https://account.apple.com › Sign-In and Security ›"
+  echo "  App-Specific Passwords › +, named perch-notarize. It looks like abcd-efgh-ijkl-mnop."
+  read -r -s -p "  App-specific password: " APP_PW; echo
+  [[ "$APP_PW" =~ ^[a-z]{4}-[a-z]{4}-[a-z]{4}-[a-z]{4}$ ]] || die "An app-specific password looks like abcd-efgh-ijkl-mnop."
+  # Prove it works before storing it: notarytool lists past submissions.
+  xcrun notarytool history --apple-id "$APPLE_ID" --team-id "$TEAM" --password "$APP_PW" >/dev/null 2>&1 \
+    || die "Apple refused that Apple ID, team and password. Check them and run again."
+  echo "  Apple accepted it"
+  printf '%s' "$APPLE_ID" | put NOTARY_APPLE_ID
+  printf '%s' "$APP_PW" | put NOTARY_PASSWORD
+  for old in NOTARY_KEY_P8 NOTARY_KEY_ID NOTARY_ISSUER; do gh secret delete "$old" --env release --repo "$REPO" >/dev/null 2>&1 || true; done
 fi
-[[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || die "A Key ID is 10 letters and digits."
-base64 -i "$P8" | put NOTARY_KEY_P8
-printf '%s' "$KEY_ID" | put NOTARY_KEY_ID
-read -r -p "  Issuer ID (the UUID above the keys table): " ISSUER
-[[ "$ISSUER" =~ ^[0-9a-fA-F-]{36}$ ]] || die "An Issuer ID looks like 57246542-96fe-1a63-e053-0824d011072a."
-printf '%s' "$ISSUER" | put NOTARY_ISSUER
 
 update_key
 
 say "5/5  Check"
 gh secret list --env release --repo "$REPO"
 echo
-echo "Done. Keep the .p12, its password and the .p8 in your password manager, then delete the files:"
-echo "  rm \"$P12\" \"$P8\""
+echo "Done. Keep the .p12, its password${P8:+ and the .p8} in your password manager, then delete the files:"
+echo "  rm \"$P12\"${P8:+ \"$P8\"}"
