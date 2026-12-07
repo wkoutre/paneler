@@ -23,9 +23,8 @@ extension DS {
 // MARK: - Page and section
 
 /// A page: a scrolling column of sections on the canvas. Only the canvas
-/// reaches under the window's transparent title bar; the scroll view stays
-/// below it (a scroll view under the title bar draws through the system's
-/// scroll edge layer, which window snapshots render blank).
+/// reaches under the window's transparent title bar; the scroll view starts
+/// below it, so the page title sits level with the navigation header.
 struct PageForm<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
