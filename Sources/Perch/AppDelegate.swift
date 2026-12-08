@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import PerchCore
 import PerchSystem
 import ServiceManagement
@@ -11,7 +12,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var watcher: ConfigWatcher?
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
-    private var welcomeWindow: NSWindow?
+    private var tourWindow: NSWindow?
+    private var tour: TourModel!
+    /// The dot on the menu bar icon while something is new. It goes once the
+    /// menu has been opened this run; the menu keeps offering What's New.
+    private let newsDot = NSView()
+    private var newsNoticed = false
+    private var tourWatch: AnyCancellable?
+    private var replacingTour = false
     private let capturePanel = CapturePanel()
     private let saveLayoutPanel = SaveLayoutPanel()
     private var dragSnap: DragSnap?
@@ -20,7 +28,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         AppActions(
             newPosition: { [weak self] in self?.newPosition() },
             addPlace: { [weak self] id, append in self?.addPlace(id, append: append) },
-            showWelcome: { [weak self] in self?.showWelcome() }
+            showTour: { [weak self] mode, topic in self?.showTour(mode, topic: topic) },
+            showSettings: { [weak self] page in
+                if let page { self?.model.page = page }
+                self?.showSettings(offerTour: false)
+            },
+            tour: tour
         )
     }
 
@@ -37,6 +50,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let agent = Agent(system: MacWindowSystem(), locations: locations, host: host)
         model = Model(agent: agent)
         host.model = model
+        host.app = self
+        tour = TourModel(model: model, welcomedBeforeTour: host.welcomedBeforeTour)
+        tour.onEnd = { [weak self] mode in self?.tourEnded(mode) }
         model.onSettingsFolderChange = { [weak self] folder in self?.watch(folder) }
         model.onSaveLayout = { [weak self] id in
             guard let self else { return }
@@ -56,6 +72,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = Updater.shared
         setUpStatusItem()
         model.reload()
+        tourWatch = tour.objectWillChange.sink { [weak self] in
+            DispatchQueue.main.async { self?.updateNewsDot() }
+        }
 
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
@@ -87,8 +106,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        // PERCH_APPEARANCE, PERCH_OPEN_SETTINGS=<page>, PERCH_SHOW=welcome|capture:
-        // for screenshots and tests, without touching the Mac's own settings.
+        // PERCH_APPEARANCE, PERCH_OPEN_SETTINGS=<page>, PERCH_SHOW=capture,
+        // PERCH_TOUR=off|welcome|new: for screenshots and tests, without
+        // touching the Mac's own settings.
         let env = ProcessInfo.processInfo.environment
         if let a = env["PERCH_APPEARANCE"] { NSApp.appearance = NSAppearance(named: a == "dark" ? .darkAqua : .aqua) }
         if let dir = env["PERCH_SNAPSHOT_DIR"] {
@@ -97,13 +117,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         } else if let page = env["PERCH_OPEN_SETTINGS"] {
             model.page = Page(rawValue: page) ?? .positions
-            showSettings()
-        } else if env["PERCH_SHOW"] == "welcome"
-                    || (!UserDefaults.standard.bool(forKey: AppDelegate.welcomedKey) && env["PERCH_NO_WELCOME"] != "1") {
-            showWelcome()
+            showSettings(offerTour: false)
+        } else if offerTourAtLaunch(env) {
+            // The first run, once (docs/tour.md). What's New never opens by itself.
         } else if !model.accessibility {
             model.promptForAccessibility()
-            showSettings()
+            showSettings(offerTour: false)
         }
         if env["PERCH_SHOW"] == "capture" { newPosition() }
     }
@@ -131,6 +150,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setUpStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "macwindow.badge.plus", accessibilityDescription: "Perch")
+        if let button = item.button {
+            newsDot.wantsLayer = true
+            newsDot.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
+            newsDot.layer?.cornerRadius = 3
+            newsDot.translatesAutoresizingMaskIntoConstraints = false
+            newsDot.isHidden = true
+            newsDot.setAccessibilityElement(false)
+            button.addSubview(newsDot)
+            NSLayoutConstraint.activate([
+                newsDot.widthAnchor.constraint(equalToConstant: 6), newsDot.heightAnchor.constraint(equalToConstant: 6),
+                newsDot.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -2),
+                newsDot.topAnchor.constraint(equalTo: button.topAnchor, constant: 3),
+            ])
+        }
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
@@ -139,6 +172,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        newsNoticed = true
+        updateNewsDot()
         if !model.accessibility {
             menu.addItem(item("Allow Perch to Move Windows…", #selector(openAccessibility), symbol: "lock.open"))
             menu.addItem(.separator())
@@ -206,6 +241,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if updater.isAvailable {
             menu.addItem(item("Check for Updates…", #selector(checkForUpdates), symbol: "arrow.triangle.2.circlepath"))
         }
+        let news = tour.news
+        if news.isEmpty {
+            menu.addItem(item("Show the Tour…", #selector(showTourAction), symbol: "sparkles"))
+        } else {
+            let whatsNew = item("What's New in Perch…", #selector(showTourAction), symbol: "sparkles")
+            whatsNew.toolTip = news.map(\.step.title).joined(separator: "\n")
+            menu.addItem(whatsNew)
+        }
         menu.addItem(item("Settings…", #selector(showSettingsAction), key: ",", symbol: "gearshape"))
         menu.addItem(item("Quit Perch", #selector(quit), key: "q"))
     }
@@ -270,6 +313,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func showSettingsAction() { showSettings() }
 
+    @objc private func showTourAction() { showTour(tour.news.isEmpty ? .replay : .whatsNew) }
+
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc private func newPositionAction() { newPosition() }
@@ -290,7 +335,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Settings
 
-    func showSettings() {
+    /// Settings, opened by the person: the moment for the first run if it
+    /// hasn't happened yet (Perch was started by the perch command, say).
+    func showSettings(offerTour: Bool = true) {
+        if offerTour, !tour.seen.welcomed, tourOverride != "off", showTour(.welcome) { return }
         if settingsWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 880, height: 640),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -311,27 +359,83 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
-    static let welcomedKey = "PerchWelcomed"
+    // MARK: - Tour
 
-    func showWelcome() {
-        if welcomeWindow == nil {
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: WelcomeView.size),
+    /// Where the welcome Perch had before the tour (0.1.16 and older) noted
+    /// it was seen. Read once, so a Mac that saw it starts the tour from there.
+    nonisolated static let welcomedKey = "PerchWelcomed"
+
+    /// PERCH_TOUR (off, welcome, new); the older PERCH_NO_WELCOME=1 and
+    /// PERCH_SHOW=welcome still work.
+    private var tourOverride: String? {
+        let env = ProcessInfo.processInfo.environment
+        if let o = env["PERCH_TOUR"] { return o }
+        if env["PERCH_NO_WELCOME"] == "1" { return "off" }
+        if env["PERCH_SHOW"] == "welcome" { return "welcome" }
+        return nil
+    }
+
+    /// The first run, once, when the person started Perch. Started by the
+    /// perch command (an agent setting Perch up), it waits for the person to
+    /// open Settings instead of covering their screen.
+    private func offerTourAtLaunch(_ env: [String: String]) -> Bool {
+        let override = tourOverride
+        if env["PERCH_LAUNCHED_BY"] == "cli", override == nil { return false }
+        guard let mode = Tour.modeAtLaunch(seen: tour.seen, override: override) else { return false }
+        return showTour(mode)
+    }
+
+    /// Opens the tour window on a plan. False when there is nothing to show.
+    @discardableResult
+    func showTour(_ mode: TourPlan.Mode, topic: String? = nil) -> Bool {
+        // Another showing asked for while one is open replaces it: the old one
+        // ends (caught up), without closing the window or opening Settings.
+        if tour.session != nil {
+            replacingTour = true
+            tour.finish()
+            replacingTour = false
+        }
+        guard tour.start(mode, topic: topic) else { return false }
+        if tourWindow == nil {
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: TourLayout.window),
                                   styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-            window.title = "Welcome to Perch"
+            window.title = "Perch Tour"
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: WelcomeView(model: model, actions: actions) { [weak self] in
-                self?.welcomeWindow?.close()
-                self?.showSettings()
-            })
+            window.contentView = NSHostingView(rootView: TourView(tour: tour, model: model, actions: actions))
             window.center()
-            welcomeWindow = window
+            // Closing the window is Skip: the tour is over and doesn't come back by itself.
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.tour.finish() }
+            }
+            tourWindow = window
         }
-        UserDefaults.standard.set(true, forKey: AppDelegate.welcomedKey)
         model.reload()
         NSApp.activate()
-        welcomeWindow?.makeKeyAndOrderFront(nil)
+        tourWindow?.makeKeyAndOrderFront(nil)
+        return true
+    }
+
+    /// The tour finished, was skipped or closed. After the first run, Settings
+    /// opens on Positions, where the shortcuts are.
+    private func tourEnded(_ mode: TourPlan.Mode) {
+        if replacingTour { return }
+        if tourWindow?.isVisible == true { tourWindow?.close() }
+        if mode == .welcome { showSettings(offerTour: false) }
+    }
+
+    private func updateNewsDot() {
+        newsDot.isHidden = newsNoticed || tour.news.isEmpty
+        statusItem?.button?.setAccessibilityLabel(newsDot.isHidden ? "Perch" : "Perch, something new")
+    }
+
+    /// A `perch tour` command changed what was seen.
+    func tourReloaded() { tour.reload() }
+
+    /// `perch tour show` or `perch tour new`, from the agent queue.
+    func showTour(_ request: TourRequest) {
+        showTour(request.mode, topic: request.topic)
     }
 }
 
@@ -363,6 +467,21 @@ extension NSMenuItem {
 /// The app's side of the agent commands that need the running app.
 final class AppHost: AgentHost, @unchecked Sendable {
     weak var model: Model?
+    weak var app: AppDelegate?
+
+    func showTour(_ request: TourRequest) throws {
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.app?.showTour(request) } }
+    }
+
+    func tourChanged() {
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.app?.tourReloaded() } }
+    }
+
+    /// Only for the Mac's own Perch: a PERCH_HOME starts as a new Mac.
+    var welcomedBeforeTour: Bool {
+        if let home = ProcessInfo.processInfo.environment["PERCH_HOME"], !home.isEmpty { return false }
+        return UserDefaults.standard.bool(forKey: AppDelegate.welcomedKey)
+    }
 
     var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"

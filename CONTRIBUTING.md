@@ -40,7 +40,8 @@ It needs a logged-in session and Accessibility allowed for `dist/Perch.app`. If 
 ## Pull requests
 
 - Squash-merged; the title becomes the release note (AGENTS.md, "The changelog").
-- Every change goes through CI: `swift-test` (Linux core and CLI tests, plus the macOS build) and `zizmor` (workflow security).
+- Every change goes through CI: `swift-test` (Linux core and CLI tests, plus the macOS build), `zizmor` (workflow security) and `tour`.
+- A PR that changes the app or the command either changes `Tour/tour.json` or says why not on a `Tour:` line (AGENTS.md, "The tour"; docs/tour.md).
 - Actions are pinned to commit SHAs, every job declares its permissions, and Dependabot proposes updates after a week's cooldown.
 
 ## License

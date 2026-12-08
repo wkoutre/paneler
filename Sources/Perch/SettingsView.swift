@@ -41,6 +41,7 @@ struct PageContent: View {
     let actions: AppActions
 
     var body: some View {
+        TourNewsBanner(tour: actions.tour, actions: actions)
         Banners(model: model)
         switch model.page {
         case .positions: PositionsPane(model: model, actions: actions)
@@ -179,11 +180,15 @@ private struct NavHeader: View {
     }
 }
 
-/// What the window asks the app to do: open the capture panel or the welcome.
+/// What a window asks the app to do: open the capture panel, the tour, or
+/// Settings on a page.
 struct AppActions {
     var newPosition: () -> Void
     var addPlace: (_ position: String, _ append: Bool) -> Void
-    var showWelcome: () -> Void
+    var showTour: (_ mode: TourPlan.Mode, _ topic: String?) -> Void
+    var showSettings: (_ page: Page?) -> Void
+    /// The tour, for its banner and General › Tour.
+    let tour: TourModel
 }
 
 /// Problems that stop Perch: permission, a broken perch.json, sync conflicts.
@@ -237,7 +242,7 @@ struct PositionsPane: View {
                     Button("Ready-Made Positions…") { showPresets = true }
                 }
                 Spacer(minLength: 0)
-                Button("Import from BTT…", action: importBTT)
+                Button("Import from BTT…") { model.importBTT { importMessage = $0 } }
                     .buttonStyle(.dsGhost)
                     .help("Turns the window actions in a BetterTouchTool preset into positions, with their shortcuts. Same as `perch import btt`.")
             }
@@ -256,30 +261,6 @@ struct PositionsPane: View {
         }
         Color.clear.frame(height: 1)
             .sheet(isPresented: $showPresets) { PresetsSheet(model: model) { showPresets = false } }
-    }
-
-    /// Picks an exported preset (BetterTouchTool › Presets › Export) and
-    /// imports its window actions.
-    func importBTT() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.message = "Choose a preset you exported from BetterTouchTool (Presets › Export)."
-        panel.prompt = "Import"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else {
-            importMessage = "Couldn't read \(url.lastPathComponent)."
-            return
-        }
-        model.run("import.btt", ["json": .string(text)], showsErrors: false) { result in
-            switch result {
-            case .success(let any):
-                importMessage = PositionsPane.summary(any as? [String: Any] ?? [:])
-            case .failure(let f):
-                importMessage = f.guiText
-            }
-        }
     }
 
     static func summary(_ d: [String: Any]) -> String {
@@ -852,7 +833,7 @@ struct GeneralPane: View {
                     Text(model.settingsFolder.path).font(DS.TextStyle.code).foregroundStyle(DS.Palette.text)
                         .textSelection(.enabled).lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    Button("Choose Folder…", action: chooseFolder)
+                    Button("Choose Folder…") { model.chooseSyncFolder() }
                     Button("This Mac Only") { model.run("sync.folder.reset") }
                 }
             }
@@ -874,11 +855,7 @@ struct GeneralPane: View {
             Text("Also: `perch skills add` installs Perch's skills for your agent, and `perch mcp add` adds Perch as an MCP server.")
                 .textSelection(.enabled)
         }
-        DSSection("Getting started") {
-            SettingRow(title: "Welcome", detail: "What Perch does, the permission it needs, and ready-made positions.") {
-                Button("Show the Welcome Again", action: actions.showWelcome)
-            }
-        }
+        TourSection(tour: actions.tour, actions: actions)
     }
 
     /// The same `updates.*` commands as `perch updates`.
@@ -916,13 +893,4 @@ struct GeneralPane: View {
         }
     }
 
-    func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.prompt = "Use This Folder"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        model.run("sync.folder.set", ["path": .string(url.path)])
-    }
 }

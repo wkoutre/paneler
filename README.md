@@ -20,6 +20,7 @@ Free and open source (MIT). No account, no telemetry; the only network request i
 - **Fallback**: on a display a position has no frame for, Perch can scale a frame from another display, or tell you.
 - **Doctor**: `perch doctor` checks everything that can stop a shortcut from working (permission, perch.json, shortcuts another app holds, displays and positions with no frame) and names the command that fixes each.
 - **Coming from BetterTouchTool**: `perch import btt` (or **Import from BetterTouchTool…** in Settings › Positions) turns your BetterTouchTool window actions into positions, keyboard shortcuts included. See [Moving from BetterTouchTool](#moving-from-bettertouchtool).
+- **A tour**: the first time Perch starts it walks through what it does, one step at a time, each with the real control and the `perch` command that does the same. After an update, **What's New in Perch…** in the menu (and a line at the top of Settings) shows only what changed. It never opens by itself after an update. `perch tour status` lists every step for an agent setting Perch up.
 - **Sync**: point Perch at a folder your sync service keeps. Conflicting copies the service leaves behind are detected and shown.
 
 ## Install
@@ -63,6 +64,7 @@ perch updates status              # version, and any update waiting to install
 perch updates set --install off   # ask before installing updates
 perch command install             # link perch into ~/.local/bin
 perch import btt --dry-run        # what would come over from BetterTouchTool
+perch tour status                 # every step of the tour, what's new, and each step's command
 ```
 
 Every command takes `--json`, and `perch --llms` prints the whole command reference for an agent. To give your agent the commands as tools:

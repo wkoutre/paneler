@@ -451,6 +451,40 @@ final class Model: ObservableObject {
         }
     }
 
+    /// Choose Folder… for sync: macOS's folder picker, then the same
+    /// `sync.folder.set` the CLI runs.
+    func chooseSyncFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Use This Folder"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        run("sync.folder.set", ["path": .string(url.path)])
+    }
+
+    /// Import from BTT…: picks an exported preset (BetterTouchTool › Presets ›
+    /// Export) and runs the same `import.btt` the CLI runs; `then` gets what to say.
+    func importBTT(then: @escaping (String) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a preset you exported from BetterTouchTool (Presets › Export)."
+        panel.prompt = "Import"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else {
+            then("Couldn't read \(url.lastPathComponent).")
+            return
+        }
+        run("import.btt", ["json": .string(text)], showsErrors: false) { result in
+            switch result {
+            case .success(let any): then(PositionsPane.summary(any as? [String: Any] ?? [:]))
+            case .failure(let f): then(f.guiText)
+            }
+        }
+    }
+
     /// Install the perch Command: the same `command.install` the CLI runs.
     func installCommand(then: @escaping (String) -> Void) {
         run("command.install", reload: false, showsErrors: false) { result in
