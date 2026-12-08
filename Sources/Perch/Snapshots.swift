@@ -157,7 +157,8 @@ enum Snapshots {
                                       step: step)
     }
 
-    /// fit.txt: each page's width when offered the page's width at the
+    /// fit.txt: each tour step's height in the tour window, and each page's
+    /// width when offered the page's width at the
     /// window's smallest size, places open, then each Save Layout step and a
     /// layout card across three displays with an ultrawide. Anything wider
     /// than its window would be laid out wider than it, centred and cut off
@@ -183,6 +184,22 @@ enum Snapshots {
         let steps: [(String, SaveLayoutSheet.Step)] = [("save-layout-choose", .choose), ("save-layout-update", .update("desk")), ("save-layout-new", .new)]
         for (name, step) in steps {
             measure(name, SaveLayoutSheet(model: model, close: {}, sample: saveLayoutSample(step), measuring: true), in: SaveLayoutSheet.width)
+        }
+        // Each tour step, with its card, in the space between the tour
+        // window's header and footer, as What's New shows it (a badge and,
+        // for a raised revision, the changed sentence). Taller scrolls, with
+        // the command out of sight: a bug to fix in the step or its card.
+        for topic in TourRegistry.topics {
+            for step in topic.steps {
+                let note: TourPlan.Note = step.revision > 1 ? .updated(step.changed) : .new
+                let entry = TourPlan.Entry(topic: topic, step: step, note: note)
+                let host = NSHostingController(rootView: TourStepContent(entry: entry) {
+                    TourControlCard(step: step, model: model, tour: actions.tour, actions: actions)
+                }.dsDefaults())
+                let height = host.sizeThatFits(in: CGSize(width: TourLayout.window.width, height: 100_000)).height
+                let fits = height <= TourLayout.stepHeight + 0.5
+                lines.append("tour \(step.id): \(Int(height.rounded())) of \(Int(TourLayout.stepHeight)) pt \(fits ? "fits" : "too tall")")
+            }
         }
         try? (lines.joined(separator: "\n") + "\n").write(to: folder.appendingPathComponent("fit.txt"), atomically: true, encoding: .utf8)
     }

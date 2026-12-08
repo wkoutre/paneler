@@ -209,7 +209,7 @@ struct TourControlView: View {
         case .syncFolder:
             Card {
                 Text("Settings folder").foregroundStyle(DS.Palette.textSecondary)
-                Text(model.settingsFolder.path).font(DS.TextStyle.code).foregroundStyle(DS.Palette.text)
+                Text((model.settingsFolder.path as NSString).abbreviatingWithTildeInPath).font(DS.TextStyle.code).foregroundStyle(DS.Palette.text)
                     .textSelection(.enabled).lineLimit(1).truncationMode(.middle)
                 Button("Choose Folder…") { model.chooseSyncFolder() }
             }

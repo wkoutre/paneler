@@ -8,9 +8,11 @@ import SwiftUI
 // steps with TourStepPage, in the tour window.
 
 enum TourLayout {
-    /// The tour window. Every step fits it with its card (the snapshots
-    /// show each one); a taller one scrolls.
-    static let window = CGSize(width: 660, height: 600)
+    /// The tour window. Every step fits it with its card: the snapshots'
+    /// fit.txt measures each one ("too tall" is a bug); a taller one scrolls.
+    static let window = CGSize(width: 660, height: 680)
+    /// The height a step has between the header and the footer.
+    static var stepHeight: CGFloat { window.height - header - footer }
     static let column: CGFloat = 500
     static let wideColumn: CGFloat = 580
     static let header: CGFloat = 52
@@ -64,6 +66,8 @@ struct TourView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // A step that scrolls stays between the header and the footer.
+            .clipped()
             footer(session)
         }
         .frame(width: TourLayout.window.width, height: TourLayout.window.height)
@@ -97,7 +101,8 @@ struct TourView: View {
                 Spacer()
                 // Skipping is always one click away and loses nothing: every
                 // step stays under General › Tour and the menu bar.
-                Button(session.plan.mode == .welcome ? "Skip Tour" : "Close") { tour.finish() }
+                // On the last page there's nothing left to skip.
+                Button(session.plan.mode == .welcome && !session.isLast ? "Skip Tour" : "Close") { tour.finish() }
                     .buttonStyle(.dsGhost)
                     .keyboardShortcut(.cancelAction)
                     .help("Every step stays in Settings › General › Tour, to open again.")
@@ -153,6 +158,7 @@ struct TourStepPage<Control: View>: View {
         ViewThatFits(in: .vertical) {
             TourStepContent(entry: entry) { control }
             ScrollView { TourStepContent(entry: entry) { control } }
+                .scrollIndicators(.visible)
         }
     }
 }

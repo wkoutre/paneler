@@ -362,7 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Where the welcome Perch had before the tour (0.1.16 and older) noted
     /// it was seen. Read once, so a Mac that saw it starts the tour from there.
-    static let welcomedKey = "PerchWelcomed"
+    nonisolated static let welcomedKey = "PerchWelcomed"
 
     /// PERCH_TOUR (off, welcome, new); the older PERCH_NO_WELCOME=1 and
     /// PERCH_SHOW=welcome still work.
