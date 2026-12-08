@@ -148,7 +148,7 @@ public final class Agent: @unchecked Sendable {
         "sync.status", "sync.folder.set", "sync.folder.reset",
         "login.status", "login.set", "command.install",
         "updates.status", "updates.set", "updates.check", "updates.install",
-        "import.btt",
+        "import.btt", "support",
     ] + tourCommands
 
     /// Runs a command and returns the envelope as JSON bytes. Never throws.
@@ -225,6 +225,7 @@ public final class Agent: @unchecked Sendable {
         case "import.btt": return try importBTT(input)
         case "tour.status", "tour.show", "tour.done", "tour.reset": return try tour(command, input)
         case "command.install": return try host.installCommand(shellPath: try input.string("path"))
+        case "support": return Support.view
         default:
             throw PanelerError(.unknownCommand, "There's no command \"\(command)\".", hint: "Run `paneler --help`.")
         }
