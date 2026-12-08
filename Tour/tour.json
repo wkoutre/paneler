@@ -361,7 +361,8 @@
   "exempt": {
     "pages": {},
     "commands": {
-      "tour": "The tour's own commands: show it, see what is new, or mark it seen."
+      "tour": "The tour's own commands: show it, see what is new, or mark it seen.",
+      "support": "Only the link to chip in for Paneler; nothing to learn or set up."
     },
     "settings": {}
   }

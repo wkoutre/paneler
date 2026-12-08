@@ -659,6 +659,10 @@ export const cli = Cli.create('paneler', {
       return core('move', { ...rest, dryRun })
     },
   })
+  .command('support', {
+    description: 'Paneler is free and open source. The link where you can pay what it is worth to you, if you want to',
+    run: () => core('support'),
+  })
   .command('preview', {
     description: 'Outline where a position would put a window, for a moment, without moving anything',
     args: positionArg,

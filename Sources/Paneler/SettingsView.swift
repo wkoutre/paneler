@@ -856,6 +856,15 @@ struct GeneralPane: View {
                 .textSelection(.enabled)
         }
         TourSection(tour: actions.tour, actions: actions)
+        DSSection("Support Paneler") {
+            HStack(spacing: DS.Space.space3) {
+                Text(Support.text).foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Link("Chip In…", destination: Support.url).fixedSize()
+            }
+        } footer: {
+            Text("`paneler support` gives the same link.").textSelection(.enabled)
+        }
     }
 
     /// The same `updates.*` commands as `paneler updates`.

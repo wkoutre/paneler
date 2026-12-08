@@ -58,6 +58,7 @@ describe('paneler CLI', () => {
   // one test running every case outgrew it on macOS's slower spawns.
   const cases: [string[], string, Record<string, unknown>][] = [
     [['status'], 'status', {}],
+    [['support'], 'support', {}],
     [['doctor'], 'doctor', { path: process.env.PATH }],
     [['positions', 'presets', 'add', 'halves,thirds'], 'positions.presets.add', { sets: 'halves,thirds' }],
     [['layouts', 'save', 'Desk', '--shortcut', 'ctrl+opt+cmd+l', '--auto'], 'layouts.save', { layout: 'Desk', shortcut: 'ctrl+opt+cmd+l', auto: true }],

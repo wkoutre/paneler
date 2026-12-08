@@ -25,6 +25,14 @@ import Testing
         }
     }
 
+    @Test func supportGivesThePolarLink() {
+        let (a, _) = agent()
+        let r = call(a, "support")
+        let data = r["data"] as? [String: Any]
+        #expect((data?["url"] as? String)?.hasPrefix("https://buy.polar.sh/") == true)
+        #expect((data?["text"] as? String)?.isEmpty == false)
+    }
+
     @Test func snapMovesTheFocusedWindowExactly() {
         let sys = FakeSystem()
         let (a, _) = agent(sys)
