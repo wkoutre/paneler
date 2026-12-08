@@ -133,6 +133,15 @@ public struct ZoneHit: Codable, Equatable, Sendable {
     public var displayID: UInt32
     /// Where the window goes, global top-left points.
     public var target: Rect
+
+    public init(kind: Kind, edge: ScreenEdge?, position: String, name: String, displayID: UInt32, target: Rect) {
+        self.kind = kind
+        self.edge = edge
+        self.position = position
+        self.name = name
+        self.displayID = displayID
+        self.target = target
+    }
 }
 
 /// A drop zone on one display, for drawing.
@@ -140,6 +149,12 @@ public struct ShownZone: Codable, Equatable, Sendable {
     public var position: String
     public var name: String
     public var rect: Rect
+
+    public init(position: String, name: String, rect: Rect) {
+        self.position = position
+        self.name = name
+        self.rect = rect
+    }
 }
 
 public enum DropZones {
