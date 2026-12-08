@@ -9,7 +9,7 @@ struct DisplayMovesCard: View {
 
     var body: some View {
         DSSection("Move between displays") {
-            ForEach(Action.allCases, id: \.self) { action in
+            ForEach(Action.displayMoves, id: \.self) { action in
                 ActionShortcutRow(model: model, action: action)
             }
         } footer: {

@@ -25,9 +25,9 @@
       "items": { "$ref": "#/$defs/layout" }
     },
     "shortcuts": {
-      "description": "Shortcuts for Perch's own actions: next-display and previous-display move the front window to the next or previous display (left to right), keeping its place and share of the screen. `perch shortcuts set` writes these.",
+      "description": "Shortcuts for Perch's own actions: next-display and previous-display move the front window to the next or previous display (left to right), keeping its place and share of the screen; save-layout opens the Save Layout window, to update a layout with the windows as they are now or save them as a new one. `perch shortcuts set` writes these.",
       "type": "object",
-      "propertyNames": { "enum": ["next-display", "previous-display"] },
+      "propertyNames": { "enum": ["next-display", "previous-display", "save-layout"] },
       "additionalProperties": { "type": "string" }
     }
   },

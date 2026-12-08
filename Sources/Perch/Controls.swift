@@ -137,6 +137,8 @@ struct DSTextField: View {
     var monospaced = false
     var invalid = false
     var alignment: TextAlignment = .leading
+    /// Takes the keyboard as it appears, for the one field a sheet is for.
+    var autofocus = false
     var onSubmit: (() -> Void)?
     @FocusState private var focused: Bool
     @State private var atFocus = ""
@@ -158,6 +160,7 @@ struct DSTextField: View {
             }
             .modifier(FieldChrome(focused: focused, invalid: invalid))
             .accessibilityLabel(label)
+            .onAppear { if autofocus { DispatchQueue.main.async { focused = true } } }
     }
 }
 

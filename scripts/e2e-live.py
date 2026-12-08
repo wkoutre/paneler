@@ -272,6 +272,22 @@ try:
     applied = perch("layouts", "apply", "e2e-desk")
     check("applying the layout puts the window back", close(window_frame(wid), placed) and applied["missing"] == [],
           json.dumps(applied))
+    # Updating a layout: a dry run says what changes and saves nothing, --new
+    # refuses a name that's taken, --update replaces the windows.
+    perch("move", "--window", str(wid), "--x", "300", "--y", "150", "--w", "640", "--h", "420", "--display", "e2e")
+    third = window_frame(wid)
+    preview = perch("layouts", "save", "e2e-desk", "--update", "--dry-run", "--apps", "perch-e2e-window")
+    moved = (preview.get("changes") or {}).get("moved", [])
+    check("an update's dry run says the window moved", preview["dryRun"] and len(moved) == 1 and not preview["created"],
+          json.dumps(preview))
+    still = perch("layouts", "apply", "e2e-desk", "--dry-run")
+    check("a dry run saves nothing", close(still["moved"][0]["requested"], placed), json.dumps(still))
+    code, text = perch("layouts", "save", "E2E Desk", "--new", "--apps", "perch-e2e-window", ok=False)
+    check("--new refuses a layout that exists", code != 0 and "LAYOUT_EXISTS" in text, text)
+    updated = perch("layouts", "save", "e2e-desk", "--update", "--apps", "perch-e2e-window")
+    after = perch("layouts", "apply", "e2e-desk", "--dry-run")
+    check("--update saves where the window is now", not updated["created"] and close(after["moved"][0]["requested"], third)
+          and updated["layout"]["shortcut"] == "ctrl+opt+cmd+f16", json.dumps(updated))
     time.sleep(0.5)
     layout_keys = [c for c in perch("shortcuts", "check") if c.get("layout") == "e2e-desk"]
     check("the layout's shortcut registers with macOS", len(layout_keys) == 1 and layout_keys[0]["problems"] == [],
@@ -284,10 +300,11 @@ try:
     # Next / previous display: the window keeps its place and share of the screen.
     perch("shortcuts", "set", "next-display", "ctrl+opt+cmd+f15")
     perch("shortcuts", "set", "previous-display", "ctrl+opt+cmd+f14")
+    perch("shortcuts", "set", "save-layout", "ctrl+opt+cmd+f13")
     time.sleep(0.5)
     action_keys = [c for c in perch("shortcuts", "check") if c.get("action")]
-    check("next and previous display shortcuts register with macOS",
-          len(action_keys) == 2 and all(c["problems"] == [] for c in action_keys), json.dumps(action_keys))
+    check("next display, previous display and save layout shortcuts register with macOS",
+          len(action_keys) == 3 and all(c["problems"] == [] for c in action_keys), json.dumps(action_keys))
     code, text = perch("positions", "shortcut", "set", "left", "ctrl+opt+cmd+f15", ok=False)
     check("a position can't take an action's shortcut", code != 0 and "SHORTCUT_TAKEN" in text, text)
     screens = sorted((d for d in perch("displays", "list") if d.get("connected")),

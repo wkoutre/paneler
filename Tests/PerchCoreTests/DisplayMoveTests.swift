@@ -103,7 +103,7 @@ import Testing
         #expect(try a.store.load().shortcuts == ["next-display": "ctrl+opt+cmd+right"])
 
         let list = call(a, "shortcuts.list")["data"] as! [[String: Any]]
-        #expect(list.map { $0["action"] as? String } == ["next-display", "previous-display"])
+        #expect(list.map { $0["action"] as? String } == ["next-display", "previous-display", "save-layout"])
         #expect(list[1]["shortcut"] == nil)
 
         let check = call(a, "shortcuts.check")["data"] as! [[String: Any]]
