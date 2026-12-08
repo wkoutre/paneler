@@ -85,6 +85,10 @@ struct SaveLayoutSheet: View {
     var sample: Sample? = nil
     /// The panel follows the sheet's height as steps change and load.
     var onSize: ((CGSize) -> Void)? = nil
+    /// For the snapshot fit check: no fixed width, so a step laid out wider
+    /// than the panel reports its real width instead of being centred and
+    /// cut off on both sides.
+    var measuring = false
 
     @State private var step: Step = .choose
     /// The highlighted choice: a layout id, or nil for a new layout.
@@ -128,7 +132,7 @@ struct SaveLayoutSheet: View {
             }
         }
         .padding(DS.Space.space8)
-        .frame(width: SaveLayoutSheet.width)
+        .frame(width: measuring ? nil : SaveLayoutSheet.width)
         .background(DS.Palette.canvas)
         .dsDefaults()
         // Its own height, whatever size the panel is at the moment.
@@ -290,27 +294,23 @@ struct SaveLayoutSheet: View {
                 Text(title).foregroundStyle(DS.Palette.textSecondary).lineLimit(1).truncationMode(.tail)
             }
             Spacer(minLength: DS.Space.space2)
-            Text(where_).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary).lineLimit(1).fixedSize()
+            // Wraps rather than widening the row: long display names
+            // ("from Odyssey G95NC to Built-in Retina Display") must fit.
+            Text(where_).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
+                .multilineTextAlignment(.trailing).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
         }
         .accessibilityElement(children: .combine)
     }
 
-    /// The windows as they'd be saved, one picture per display.
+    /// The windows as they'd be saved, one picture per display. The row
+    /// shares the sheet's width, however many displays the layout has.
     func maps(_ windows: [LayoutWindow], screens: [String]) -> some View {
-        let width = screens.count > 1 ? (SaveLayoutSheet.width - DS.Space.space8 * 2 - DS.Space.space4) / 2 : 300
-        return HStack(alignment: .top, spacing: DS.Space.space4) {
-            ForEach(screens, id: \.self) { key in
-                VStack(alignment: .leading, spacing: DS.Space.space1) {
-                    LayoutMap(display: size(of: key, windows), windows: windows.filter { $0.display == key }.map {
-                        LayoutMap.Item(frame: Rect(x: $0.x, y: $0.y, w: $0.w, h: $0.h), app: $0.appName ?? $0.app)
-                    }, width: width)
-                    Text(displayLabel(key)).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
-                }
-            }
-        }
-        // No Spacer: the HStack's spacing before it made the row 16 pt wider
-        // than the sheet, which pushed the whole step left.
-        .frame(maxWidth: .infinity, alignment: .leading)
+        LayoutMapsRow(columns: screens.map { key in
+            LayoutMapsRow.Column(id: key, display: size(of: key, windows), windows: windows.filter { $0.display == key }.map {
+                LayoutMap.Item(frame: Rect(x: $0.x, y: $0.y, w: $0.w, h: $0.h), app: $0.appName ?? $0.app)
+            }, label: displayLabel(key))
+        }, maxMapWidth: screens.count > 1 ? 260 : 300)
     }
 
     func size(of key: String, _ windows: [LayoutWindow]) -> Rect {
