@@ -6,7 +6,7 @@ never touches real Perch settings: every step uses a fresh `PERCH_HOME`
 
 1. `make test` and `make test-cli`. Expect every test to pass.
 2. `make build`, then `make test-live`. Expect "All live checks passed",
-   including the ready-made position and layout checks near the end. The
+   including the ready-made position, layout and drag-to-snap checks near the end. The drag checks post real mouse drags of the test window's title bar (the pointer moves on screen while they run). The
    layout checks move only the test window.
 3. Screenshots for visual review. Perch draws its own windows to PNGs (no
    Screen Recording permission needed) and quits:
@@ -17,6 +17,7 @@ never touches real Perch settings: every step uses a fresh `PERCH_HOME`
    sleep 3
    p positions presets add halves,maximize
    p displays name main --as desk --title "Desk display"
+   p zones add left-half    # so the Drop Zones page lists a drop zone
    # A made-up layout, so the Layouts page has a card to draw (no window moves).
    python3 scripts/seed-layout.py "$home/perch.json" desk
    wait $app   # it quits by itself after the last picture (about 40 s)

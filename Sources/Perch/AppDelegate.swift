@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
     private let capturePanel = CapturePanel()
+    private var dragSnap: DragSnap?
 
     private var actions: AppActions {
         AppActions(
@@ -46,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self.server = server
 
         watch(locations.settings)
+        dragSnap = DragSnap(model: model)
         _ = Updater.shared
         setUpStatusItem()
         model.reload()
@@ -365,6 +367,8 @@ final class AppHost: AgentHost, @unchecked Sendable {
         if Thread.isMainThread { return MainActor.assumeIsolated { model?.hotKeys.problems ?? [:] } }
         return DispatchQueue.main.sync { MainActor.assumeIsolated { model?.hotKeys.problems ?? [:] } }
     }
+
+    func systemTiling() -> SystemTiling? { MacTiling.read() }
 
     func preview(_ placement: Placement) throws {
         let target = placement.target

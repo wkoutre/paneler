@@ -116,6 +116,17 @@ extension Agent {
         }
         if gaps == 0 { add("frames", .ok, "Every position has a frame on every connected display it can use.") }
 
+        // Drag to snap: macOS's own tiling answers the same drops at the edges.
+        if !config.zones.isEnabled {
+            add("zones", .ok, "Drag to snap is off.")
+        } else if let tiling = host.systemTiling(), !tiling.takenEdges.isEmpty {
+            add("zones", .warn, "macOS's own tiling handles windows dropped at the screen edges, so Perch's edges are left to it.",
+                fix: "In System Settings › Desktop & Dock, turn off \"Drag windows to screen edges to tile\" and \"Drag windows to menu bar to fill screen\". Your drop zones work either way.",
+                command: "perch zones status")
+        } else {
+            add("zones", .ok, "Windows dropped at a screen edge or on a drop zone snap there.")
+        }
+
         let conflicts = store.conflictCopies()
         if conflicts.isEmpty {
             add("sync", .ok, locations.settings == locations.local

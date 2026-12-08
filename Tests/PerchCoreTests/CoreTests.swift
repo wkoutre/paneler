@@ -399,6 +399,8 @@ import Testing
                                  windows: [LayoutWindow(app: "com.apple.Safari", appName: "Safari", title: "Home", display: "studio",
                                                         x: 0, y: 0, w: 100, h: 100, size: "2560x1440", desktop: 2)])]
         config.shortcuts = [Action.nextDisplay.rawValue: "ctrl+opt+cmd+right"]
+        config.positions[0].dropZone = true
+        config.zones = ZoneSettings(enabled: false, edges: ["bottom": "bottom-half"], reveal: .option)
         let written = try JSONSerialization.jsonObject(with: Files.encoder.encode(config)) as! [String: Any]
 
         #expect(Set(written.keys).isSubset(of: properties(schema)))
@@ -423,6 +425,12 @@ import Testing
         let names = ((schema["properties"] as! [String: Any])["shortcuts"] as! [String: Any])["propertyNames"] as! [String: Any]
         #expect(Set(names["enum"] as! [String]) == Set(Action.allCases.map(\.rawValue)))
         #expect(written["shortcuts"] != nil)
+        let zones = (schema["properties"] as! [String: Any])["zones"] as! [String: Any]
+        #expect(Set((written["zones"] as! [String: Any]).keys).isSubset(of: properties(zones)))
+        let zoneProps = zones["properties"] as! [String: Any]
+        let edgeNames = ((zoneProps["edges"] as! [String: Any])["propertyNames"] as! [String: Any])["enum"] as! [String]
+        #expect(Set(edgeNames) == Set(ScreenEdge.allCases.map(\.rawValue)))
+        #expect(Set((zoneProps["reveal"] as! [String: Any])["enum"] as! [String]) == Set(ZoneReveal.allCases.map(\.rawValue)))
         #expect(written["$schema"] as? String == schema["$id"] as? String)
     }
 }

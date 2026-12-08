@@ -44,7 +44,7 @@ private func status(_ out: [String: Any], _ id: String) -> [String] {
         #expect(data["ok"] as? Bool == true)
         let all = data["checks"] as! [[String: Any]]
         #expect(Set(all.map { $0["id"] as! String }) ==
-                ["accessibility", "config", "validation", "shortcuts", "displays", "frames", "sync", "login", "command"])
+                ["accessibility", "config", "validation", "shortcuts", "displays", "frames", "zones", "sync", "login", "command"])
         #expect(all.allSatisfy { $0["status"] as? String == "ok" }, "\(all)")
     }
 
