@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let newsDot = NSView()
     private var newsNoticed = false
     private var tourWatch: AnyCancellable?
+    private var replacingTour = false
     private let capturePanel = CapturePanel()
     private let saveLayoutPanel = SaveLayoutPanel()
     private var dragSnap: DragSnap?
@@ -387,7 +388,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Opens the tour window on a plan. False when there is nothing to show.
     @discardableResult
     func showTour(_ mode: TourPlan.Mode, topic: String? = nil) -> Bool {
-        if tour.session != nil { tour.finish() }
+        // Another showing asked for while one is open replaces it: the old one
+        // ends (caught up), without closing the window or opening Settings.
+        if tour.session != nil {
+            replacingTour = true
+            tour.finish()
+            replacingTour = false
+        }
         guard tour.start(mode, topic: topic) else { return false }
         if tourWindow == nil {
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: TourLayout.window),
@@ -413,6 +420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The tour finished, was skipped or closed. After the first run, Settings
     /// opens on Positions, where the shortcuts are.
     private func tourEnded(_ mode: TourPlan.Mode) {
+        if replacingTour { return }
         if tourWindow?.isVisible == true { tourWindow?.close() }
         if mode == .welcome { showSettings(offerTour: false) }
     }
