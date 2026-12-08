@@ -37,6 +37,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
     }
 
+    /// An accessory app gets no menus of its own, but macOS still routes ⌘W,
+    /// ⌘C, ⌘V and the rest through the main menu while one of its windows is
+    /// in front. Without it those keys do nothing in Settings.
+    private func setUpMainMenu() {
+        let main = NSMenu()
+        func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
+            let menu = NSMenu(title: title)
+            items.forEach(menu.addItem)
+            let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            holder.submenu = menu
+            main.addItem(holder)
+            return menu
+        }
+        func item(_ title: String, _ action: Selector, _ key: String, _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let mi = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            mi.keyEquivalentModifierMask = mods
+            return mi
+        }
+        _ = submenu("Paneler", [
+            item("Hide Paneler", #selector(NSApplication.hide(_:)), "h"),
+            item("Quit Paneler", #selector(NSApplication.terminate(_:)), "q"),
+        ])
+        _ = submenu("Edit", [
+            item("Undo", Selector(("undo:")), "z"),
+            item("Redo", Selector(("redo:")), "z", [.command, .shift]),
+            .separator(),
+            item("Cut", #selector(NSText.cut(_:)), "x"),
+            item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Select All", #selector(NSText.selectAll(_:)), "a"),
+        ])
+        let window = submenu("Window", [
+            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            // Same as the red button: the window closes and Paneler keeps running.
+            item("Close", #selector(NSWindow.performClose(_:)), "w"),
+        ])
+        NSApp.mainMenu = main
+        NSApp.windowsMenu = window
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Perch is now Paneler. Sparkle keeps an updated app's file name, so a
         // Mac that ran Perch has the new app at .../Perch.app: rename it and
@@ -80,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         watch(locations.settings)
         dragSnap = DragSnap(model: model)
         _ = Updater.shared
+        setUpMainMenu()
         setUpStatusItem()
         model.reload()
         tourWatch = tour.objectWillChange.sink { [weak self] in
