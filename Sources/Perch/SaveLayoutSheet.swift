@@ -2,8 +2,54 @@ import AppKit
 import PerchCore
 import SwiftUI
 
-/// Save or Update a Layout: the save-layout shortcut, the menu and the
-/// Layouts page open it. First it asks which layout the windows go to (one
+/// The Save Layout panel: floats over every app and takes the keyboard
+/// without making Perch the active app. macOS may refuse to activate a menu
+/// bar app from a hot key (measured on macOS 26: Settings came up behind the
+/// focus, so Return and Escape went to the app in front). A non-activating
+/// panel can be the key window while that app stays active, so typing,
+/// Return and Escape reach the panel, and closing it leaves you where you were.
+@MainActor
+final class SaveLayoutPanel {
+    private var panel: NSPanel?
+
+    func show(model: Model, updating: String?) {
+        close()
+        let panel = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: SaveLayoutSheet.width, height: 400),
+                             styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
+                             backing: .buffered, defer: false)
+        panel.title = "Save Layout"
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.level = .floating
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = false
+        panel.isReleasedWhenClosed = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.backgroundColor = NSColor(DS.Palette.canvas)
+        let host = NSHostingView(rootView: SaveLayoutSheet(model: model, updating: updating) { [weak self] in self?.close() })
+        // The panel grows and shrinks with each step.
+        host.sizingOptions = [.intrinsicContentSize]
+        panel.contentView = host
+        panel.setContentSize(host.fittingSize)
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+        self.panel = panel
+    }
+
+    func close() {
+        panel?.orderOut(nil)
+        panel = nil
+    }
+
+    /// Titled panels can be key; this one must be, for its fields and keys.
+    private final class KeyPanel: NSPanel {
+        override var canBecomeKey: Bool { true }
+    }
+}
+
+/// Save or Update a Layout, in the Save Layout panel: the save-layout
+/// shortcut, the menu and the Layouts page open it. First it asks which layout the windows go to (one
 /// you have, or a new one). Updating shows what changes before saving; a new
 /// layout asks for its name, a shortcut and Put back. Return goes on, Escape
 /// cancels, ⌘[ goes back.
@@ -40,6 +86,9 @@ struct SaveLayoutSheet: View {
     @State private var auto = true
     @State private var message: String?
     @State private var started = false
+    /// A save is on its way: Return in the name field and the default
+    /// button never save twice.
+    @State private var saving = false
     @FocusState private var listFocused: Bool
 
     static let width: CGFloat = 600
@@ -174,12 +223,12 @@ struct SaveLayoutSheet: View {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 120)
             }
             if let message { Note(text: message, isError: true) }
+            CommandHint(command: "perch layouts save \(id) --update")
             HStack(spacing: DS.Space.space2) {
                 if updating == nil {
                     Button("Back") { step = .choose; message = nil }.buttonStyle(.dsSecondaryLarge)
                         .keyboardShortcut("[", modifiers: .command)
                 }
-                CommandHint(command: "perch layouts save \(id) --update")
                 Spacer()
                 Button("Cancel", action: close).buttonStyle(.dsSecondaryLarge).keyboardShortcut(.cancelAction)
                 Button("Update Layout") { saveUpdate(id) }.buttonStyle(.dsPrimaryLarge)
@@ -280,7 +329,10 @@ struct SaveLayoutSheet: View {
     }
 
     func saveUpdate(_ id: String) {
+        guard !saving else { return }
+        saving = true
         model.saveLayout(["layout": .string(id), "update": .bool(true)]) { result in
+            saving = false
             switch result {
             case .success(let saved):
                 Overlays.showHUD("Updated \(saved.layout.name): \(saved.layout.windows.count) window\(saved.layout.windows.count == 1 ? "" : "s").")
@@ -298,7 +350,7 @@ struct SaveLayoutSheet: View {
                        subtitle: "Perch remembers where each of these windows is, on the displays you have now. Minimized and full-screen windows are left out.")
             DSSection("Layout") {
                 SettingRow(title: "Name") {
-                    DSTextField(label: "Layout name", text: $name, prompt: "Layout name, e.g. Desk", autofocus: true).frame(width: 260)
+                    DSTextField(label: "Layout name", text: $name, prompt: "Layout name, e.g. Desk", autofocus: true, onReturn: saveNew).frame(width: 260)
                 }
                 SettingRow(title: "Shortcut", detail: "Puts these windows back. You can add one later.") {
                     KeyRecorder(shortcut: shortcut, recording: $recording) { result in
@@ -316,7 +368,7 @@ struct SaveLayoutSheet: View {
                     Text(model.accessibility ? "No windows to save. Open the apps you want and put them in place." : "Perch needs permission to see windows.")
                         .foregroundStyle(DS.Palette.textSecondary)
                 }
-                ForEach(windows.prefix(8), id: \.id) { w in
+                ForEach(windows.prefix(6), id: \.id) { w in
                     HStack(spacing: DS.Space.space2) {
                         Text(w.app).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text).frame(width: 130, alignment: .leading)
                         Text(w.title.isEmpty ? "Untitled" : w.title).foregroundStyle(DS.Palette.textSecondary).lineLimit(1)
@@ -324,15 +376,15 @@ struct SaveLayoutSheet: View {
                         if let d = w.desktop { Text("Desktop \(d)").font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary) }
                     }
                 }
-                if windows.count > 8 { Text("and \(windows.count - 8) more").foregroundStyle(DS.Palette.textTertiary) }
+                if windows.count > 6 { Text("and \(windows.count - 6) more").foregroundStyle(DS.Palette.textTertiary) }
             }
             if let message { Note(text: message, isError: true) }
+            CommandHint(command: "perch layouts save \"\(name)\" --new")
             HStack(spacing: DS.Space.space2) {
                 if !layouts.isEmpty && updating == nil {
                     Button("Back") { step = .choose; message = nil }.buttonStyle(.dsSecondaryLarge)
                         .keyboardShortcut("[", modifiers: .command)
                 }
-                CommandHint(command: "perch layouts save \"\(name)\" --new")
                 Spacer()
                 Button("Cancel", action: close).buttonStyle(.dsSecondaryLarge).keyboardShortcut(.cancelAction)
                 Button("Save Layout", action: saveNew).buttonStyle(.dsPrimaryLarge).keyboardShortcut(.defaultAction)
@@ -351,10 +403,12 @@ struct SaveLayoutSheet: View {
 
     func saveNew() {
         let text = name.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty, !saving else { return }
+        saving = true
         var input: [String: JSONValue] = ["layout": .string(text), "name": .string(text), "new": .bool(true), "auto": .bool(auto)]
         if let shortcut { input["shortcut"] = .string(shortcut) }
         model.saveLayout(input) { result in
+            saving = false
             switch result {
             case .success(let saved):
                 let n = saved.layout.windows.count

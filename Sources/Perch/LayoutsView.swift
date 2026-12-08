@@ -41,10 +41,6 @@ struct LayoutsPane: View {
                     .foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        Color.clear.frame(height: 1)
-            .sheet(isPresented: $model.savingLayout, onDismiss: { model.savingLayoutEnded() }) {
-                SaveLayoutSheet(model: model, updating: model.savingLayoutTarget) { model.savingLayout = false }
-            }
     }
 }
 

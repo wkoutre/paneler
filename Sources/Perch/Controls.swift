@@ -140,6 +140,8 @@ struct DSTextField: View {
     /// Takes the keyboard as it appears, for the one field a sheet is for.
     var autofocus = false
     var onSubmit: (() -> Void)?
+    /// Return in the field only (not leaving it): a sheet's main button.
+    var onReturn: (() -> Void)?
     @FocusState private var focused: Bool
     @State private var atFocus = ""
 
@@ -154,7 +156,7 @@ struct DSTextField: View {
             .font(monospaced && !text.isEmpty ? DS.TextStyle.code : DS.TextStyle.body)
             .foregroundStyle(DS.Palette.text)
             .focused($focused)
-            .onSubmit { onSubmit?() }
+            .onSubmit { onSubmit?(); onReturn?() }
             .onChange(of: focused) { _, now in
                 if now { atFocus = text } else if text != atFocus { onSubmit?() }
             }

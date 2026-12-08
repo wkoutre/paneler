@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
     private let capturePanel = CapturePanel()
+    private let saveLayoutPanel = SaveLayoutPanel()
 
     private var actions: AppActions {
         AppActions(
@@ -36,8 +37,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model = Model(agent: agent)
         host.model = model
         model.onSettingsFolderChange = { [weak self] folder in self?.watch(folder) }
-        model.onSaveLayoutShortcut = { [weak self] in self?.saveLayout() }
-        model.onCloseSettings = { [weak self] in self?.closeSettingsAfterSave() }
+        model.onSaveLayout = { [weak self] id in
+            guard let self else { return }
+            self.saveLayoutPanel.show(model: self.model, updating: id)
+        }
 
         // CLI requests run on the same serial agent queue as the menu, Settings
         // and shortcuts, so commands never run at the same time. The socket
@@ -256,23 +259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.applyLayout(id)
     }
 
-    @objc private func saveLayoutAction() { saveLayout() }
-
-    /// The save-layout shortcut and the menu: Settings on the Layouts page
-    /// with the Save Layout sheet open. When Settings wasn't open, it closes
-    /// again with the sheet, and the app you were in gets the keyboard back.
-    func saveLayout() {
-        if !model.savingLayout {
-            model.settingsOpenedForSave = settingsWindow?.isVisible != true
-            model.beginSavingLayout()
-        }
-        showSettings()
-    }
-
-    private func closeSettingsAfterSave() {
-        settingsWindow?.orderOut(nil)
-        if let app = model.lastApp, !app.isTerminated { app.activate() }
-    }
+    @objc private func saveLayoutAction() { model.beginSavingLayout() }
 
     @objc private func openAccessibility() {
         model.promptForAccessibility()

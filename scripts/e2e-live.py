@@ -329,6 +329,7 @@ try:
         check("previous display brings it back", close(window_frame(wid), start, tol=3), json.dumps([window_frame(wid), start]))
     perch("shortcuts", "clear", "next-display")
     perch("shortcuts", "clear", "previous-display")
+    perch("shortcuts", "clear", "save-layout")
     check("cleared action shortcuts are gone", all(a.get("shortcut") is None for a in perch("shortcuts", "list")))
 finally:
     for p in reversed(procs):

@@ -94,17 +94,9 @@ final class Model: ObservableObject {
     @Published var openAtLogin = SMAppService.mainApp.status == .enabled
     @Published var shortcutProblems: [String: String] = [:]
     @Published var lastError: String?
-    /// The Save Layout sheet is open on the Layouts page.
-    @Published var savingLayout = false
-    /// The layout it opens on to update ("Save Current Windows Again"); nil
-    /// starts by asking which layout, or a new one.
-    var savingLayoutTarget: String?
-    /// The save-layout shortcut opened Settings only for the sheet: closing
-    /// the sheet closes Settings and hands the keyboard back.
-    var settingsOpenedForSave = false
-    /// The app delegate's: the save-layout shortcut, and closing Settings.
-    var onSaveLayoutShortcut: (() -> Void)?
-    var onCloseSettings: (() -> Void)?
+    /// The app delegate's: opens the Save Layout panel, on the question
+    /// "which layout?" or, given a layout id, on what updating it changes.
+    var onSaveLayout: ((String?) -> Void)?
 
     /// The app whose window "Save Position" and Capture mean: the last app in
     /// front that isn't Perch.
@@ -119,7 +111,7 @@ final class Model: ObservableObject {
             if id.hasPrefix(Model.layoutPrefix) {
                 self?.applyLayout(String(id.dropFirst(Model.layoutPrefix.count)))
             } else if id.hasPrefix(Action.hotKeyPrefix), let action = Action(rawValue: String(id.dropFirst(Action.hotKeyPrefix.count))) {
-                if action == .saveLayout { self?.onSaveLayoutShortcut?() } else { self?.moveToDisplay(action) }
+                if action == .saveLayout { self?.beginSavingLayout() } else { self?.moveToDisplay(action) }
             } else {
                 self?.snap(id)
             }
@@ -379,21 +371,11 @@ final class Model: ObservableObject {
         }
     }
 
-    /// Opens the Save Layout sheet, on the question "which layout?" or, given
-    /// one, on what updating it changes.
+    /// The save-layout shortcut, the menu and the Layouts page: the Save
+    /// Layout panel, asking which layout or, given one, showing what
+    /// updating it changes.
     func beginSavingLayout(updating id: String? = nil) {
-        savingLayoutTarget = id
-        page = .layouts
-        savingLayout = true
-    }
-
-    /// The sheet closed, saved or not.
-    func savingLayoutEnded() {
-        savingLayoutTarget = nil
-        if settingsOpenedForSave {
-            settingsOpenedForSave = false
-            onCloseSettings?()
-        }
+        onSaveLayout?(id)
     }
 
     /// `layouts.save` with these inputs, decoded: the preview (dryRun) and
