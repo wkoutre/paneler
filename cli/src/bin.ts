@@ -68,7 +68,9 @@ const notRunning = new Set(['ENOENT', 'ECONNREFUSED'])
 /** Starts Perch in the background, without taking focus. */
 function launchApp(env: NodeJS.ProcessEnv): boolean {
   if (process.platform !== 'darwin' || env.PERCH_NO_LAUNCH) return false
-  const args = ['-g', '-b', 'com.wkoutre.perch']
+  // PERCH_LAUNCHED_BY=cli: the first run waits for the person to open
+  // Settings instead of covering their screen while an agent sets Perch up.
+  const args = ['-g', '--env', 'PERCH_LAUNCHED_BY=cli', '-b', 'com.wkoutre.perch']
   if (env.PERCH_HOME) args.unshift('--env', `PERCH_HOME=${env.PERCH_HOME}`)
   return spawnSync('open', args, { stdio: 'ignore' }).status === 0
 }
@@ -555,6 +557,40 @@ const command = Cli.create('command', { description: 'The perch command itself' 
     run: () => core('command.install', { path: process.env.PATH }),
   })
 
+const tourStep = {
+  step: z.string().optional().describe('One step, by id from `perch tour status`'),
+  topic: z.string().optional().describe('Every step of one topic, by id from `perch tour status`'),
+}
+
+const tour = Cli.create('tour', {
+  description:
+    'Perch\'s tour: the first-run steps and What\'s New after an update, one list of steps, each with the control it shows and the perch command that does the same. ' +
+    'It opens by itself only once, on the first run. Use `perch tour status` as a checklist when setting Perch up for someone',
+})
+  .command('status', {
+    description: 'Every topic and step: what this Mac has seen, what is new since, whether it applies here, and the command that does what the step\'s control does',
+    run: () => core('tour.status'),
+  })
+  .command('show', {
+    description: 'Open the tour window: the whole tour, or one topic',
+    options: z.object({ topic: tourStep.topic }),
+    run: (c) => core('tour.show', { topic: c.options.topic }),
+  })
+  .command('new', {
+    description: 'Open the tour window on What\'s New: only the steps added or changed since this Mac last saw the tour',
+    run: () => core('tour.show', { only: 'new' }),
+  })
+  .command('done', {
+    description: 'Mark the whole tour seen without showing it (or one --step or --topic). What\'s New then holds only what comes later',
+    options: z.object(tourStep),
+    run: (c) => core('tour.done', c.options),
+  })
+  .command('reset', {
+    description: 'Forget what was seen, so the first run shows again the next time Perch starts (or one --step or --topic shows under What\'s New)',
+    options: z.object(tourStep),
+    run: (c) => core('tour.reset', c.options),
+  })
+
 export const cli = Cli.create('perch', {
   description:
     'Snap windows to exact places you define, per display and resolution, with your own shortcuts. ' +
@@ -567,6 +603,7 @@ export const cli = Cli.create('perch', {
     'To set Perch up for someone: run `perch doctor`, then `perch displays list`, then add positions with `perch positions add` and `perch positions frame set`, ' +
     'or capture where a window is now with `perch positions capture`. ' +
     'Everything the Perch window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing perch.json between Macs. ' +
+    'The tour (`perch tour status`) lists every feature with the command that does what its control does. ' +
     'Coordinates are points; a frame is measured from its display\'s top-left corner.',
   // Set at build time from Info.plist (the Makefile's cli target).
   version: process.env.PERCH_VERSION ?? 'dev',
@@ -643,5 +680,6 @@ export const cli = Cli.create('perch', {
   .command(updates)
   .command(imports)
   .command(command)
+  .command(tour)
 
 if (import.meta.main) cli.serve()

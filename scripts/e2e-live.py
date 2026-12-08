@@ -59,7 +59,7 @@ def window_frame(wid):
 
 home = Path(tempfile.mkdtemp(prefix="perch-e2e-"))
 os.chmod(home, 0o700)
-ENV = {**os.environ, "PERCH_HOME": str(home), "PERCH_NO_LAUNCH": "1", "PERCH_NO_WELCOME": "1"}
+ENV = {**os.environ, "PERCH_HOME": str(home), "PERCH_NO_LAUNCH": "1", "PERCH_TOUR": "off"}
 procs = []
 try:
     if not PERCH.exists():
@@ -390,6 +390,22 @@ try:
     perch("zones", "set", "--enabled", "on")
     perch("zones", "remove", "e2e-zone")
     perch("positions", "remove", "e2e-zone")
+
+    # The tour: what this Mac has seen lives in PERCH_HOME, written only by the app.
+    t = perch("tour", "status")
+    check("a new Mac starts before the first run", t["welcomed"] is False and t["showsNext"] == "welcome", json.dumps(t)[:200])
+    perch("tour", "done")
+    t = perch("tour", "status")
+    check("tour done finishes the first run and leaves nothing new", t["welcomed"] is True and t["new"] == [], json.dumps(t)[:200])
+    tour_file = Path(perch("config", "path")["local"]) / "tour.json"
+    check("the tour file is readable only by you", tour_file.exists() and tour_file.stat().st_mode & 0o777 == 0o600, str(tour_file))
+    perch("tour", "reset", "--step", "auto-update")
+    t = perch("tour", "status")
+    check("resetting a step brings it back as new", t["new"] == ["auto-update"] and t["showsNext"] == "new", json.dumps(t["new"]))
+    shown = perch("tour", "new")
+    check("tour new opens What's New", shown["shown"] is True, json.dumps(shown))
+    code, text = perch("tour", "done", "--step", "no-such-step", ok=False)
+    check("an unknown step is refused with BAD_INPUT", code != 0 and "BAD_INPUT" in text, text)
 finally:
     for p in reversed(procs):
         p.terminate()

@@ -25,10 +25,22 @@ public protocol AgentHost: Sendable {
     func updateNow(_ action: UpdateAction) throws -> UpdateState
     /// macOS's own edge tiling settings; nil when only the app can read them.
     func systemTiling() -> SystemTiling?
+    /// Opens the tour window on what `perch tour show` asked for.
+    func showTour(_ request: TourRequest) throws
+    /// A command changed what the tour has seen: the app reads it again.
+    func tourChanged()
+    /// This Mac finished the welcome Perch had before the tour (0.1.15 and
+    /// older), so the tour starts from what that welcome showed.
+    var welcomedBeforeTour: Bool { get }
 }
 
 extension AgentHost {
     public func systemTiling() -> SystemTiling? { nil }
+    public func showTour(_ request: TourRequest) throws {
+        throw PerchError(.notAvailable, "The tour needs the Perch app running.", hint: "Open Perch.app, then run `perch tour show`.")
+    }
+    public func tourChanged() {}
+    public var welcomedBeforeTour: Bool { false }
     public func commandLink(shellPath: String?) -> CommandLink? { nil }
     public func updateSettings(_ change: UpdateChange?) throws -> UpdateState {
         throw PerchError(.notAvailable, "Updates need the Perch app running.", hint: "Open Perch.app, then run `perch updates status`.")
@@ -137,7 +149,7 @@ public final class Agent: @unchecked Sendable {
         "login.status", "login.set", "command.install",
         "updates.status", "updates.set", "updates.check", "updates.install",
         "import.btt",
-    ]
+    ] + tourCommands
 
     /// Runs a command and returns the envelope as JSON bytes. Never throws.
     public func handle(_ command: String, _ input: Input) -> Data {
@@ -211,6 +223,7 @@ public final class Agent: @unchecked Sendable {
         case "updates.check": return try host.updateNow(.check)
         case "updates.install": return try host.updateNow(.install)
         case "import.btt": return try importBTT(input)
+        case "tour.status", "tour.show", "tour.done", "tour.reset": return try tour(command, input)
         case "command.install": return try host.installCommand(shellPath: try input.string("path"))
         default:
             throw PerchError(.unknownCommand, "There's no command \"\(command)\".", hint: "Run `perch --help`.")

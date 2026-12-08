@@ -3,7 +3,7 @@ import PerchCore
 import SwiftUI
 
 /// PERCH_SNAPSHOT_DIR=<folder>: draws every page of the Settings window, each
-/// welcome step and the capture panel, in light and dark, to PNGs there, then
+/// tour step and the capture panel, in light and dark, to PNGs there, then
 /// quits. Perch draws its own windows, so it needs no Screen Recording
 /// permission. For visual review only: run with a throwaway PERCH_HOME.
 @MainActor
@@ -21,11 +21,29 @@ enum Snapshots {
                 return NSHostingView(rootView: SettingsView(model: model, actions: actions).environment(\.placesExpanded, true))
             }, NSSize(width: SettingsView.minSize.width, height: 900), true))
         }
-        for step in 0..<WelcomeView.steps.count {
-            shots.append(("welcome-\(step)", {
-                NSHostingView(rootView: WelcomeView(model: model, actions: actions, close: {}, initialStep: step))
-            }, WelcomeView.size, true))
+        // The tour: every step of the first run, the list of further topics,
+        // each of those topics' steps, and What's New as a Mac that had the
+        // old welcome sees it (New and Updated badges).
+        let met = Set(TourCondition.allCases)
+        func tourShot(_ name: String, _ session: TourSession?) {
+            guard let session else { return }
+            shots.append((name, {
+                NSHostingView(rootView: TourView(tour: actions.tour, model: model, actions: actions, fixed: session))
+            }, TourLayout.window, true))
         }
+        func walk(_ prefix: String, _ plan: TourPlan?) {
+            guard let plan, var session = TourSession(plan) else { return }
+            var i = 0
+            repeat {
+                tourShot("\(prefix)-\(i)", session)
+                i += 1
+            } while session.next()
+        }
+        walk("tour-welcome", Tour.plan(.welcome, seen: TourSeen(), met: met))
+        for topic in TourRegistry.topics where topic.tier == .more {
+            walk("tour-\(topic.id)", Tour.plan(.topic, topic: topic.id, seen: TourSeen(), met: met))
+        }
+        walk("tour-new", Tour.plan(.whatsNew, seen: TourSeen(steps: TourRegistry.seenBeforeTour, welcomed: true), met: met))
         shots.append(("capture", { NSHostingView(rootView: CaptureView(model: model, mode: .new, close: {})) }, .zero, true))
         let saveSteps: [(String, SaveLayoutSheet.Step)] = [("save-layout-choose", .choose), ("save-layout-update", .update("desk")), ("save-layout-new", .new)]
         for (name, step) in saveSteps {

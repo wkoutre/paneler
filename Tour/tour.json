@@ -1,0 +1,367 @@
+{
+  "about": [
+    "Perch's tour: every step of the first-run flow and of What's New, in one list.",
+    "A step never seen shows in What's New after an update. Raise a step's revision (and say what changed) to show it again.",
+    "Run `make tour` after editing. `make test` fails when a page, setting, permission or command has no step here. See docs/tour.md."
+  ],
+  "version": 1,
+  "topics": [
+    {
+      "id": "welcome",
+      "title": "Welcome",
+      "summary": "What Perch does.",
+      "symbol": "macwindow",
+      "tile": "tileSky",
+      "tier": "essential",
+      "page": null,
+      "steps": [
+        {
+          "id": "welcome",
+          "revision": 2,
+          "title": "Windows exactly where you want them",
+          "body": "Perch moves the window you're using to a place you chose, with a keyboard shortcut. Each place knows where to go on each of your displays, and pressing a shortcut again moves the window to its next place.",
+          "changed": "Perch has a new look. Settings reads like System Settings, with a page for each part of Perch and the command beside each control.",
+          "figure": "ideas",
+          "covers": {}
+        }
+      ]
+    },
+    {
+      "id": "accessibility",
+      "title": "Permission",
+      "summary": "The one thing macOS has to allow.",
+      "symbol": "lock.open.fill",
+      "tile": "tileRose",
+      "tier": "essential",
+      "page": "health",
+      "steps": [
+        {
+          "id": "accessibility",
+          "revision": 1,
+          "title": "Allow Perch to move windows",
+          "body": "Perch needs Accessibility to see and move other apps' windows, and asks for nothing else: no screen recording, no keystrokes, no network. macOS shows its Privacy settings, where you turn Perch on. This step updates by itself.",
+          "status": "accessibility",
+          "control": "allowAccessibility",
+          "cliWhy": "macOS lets only you allow this, in System Settings.",
+          "covers": {
+            "permissions": ["accessibility"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ready-made",
+      "title": "Ready-made positions",
+      "summary": "Halves, thirds, quarters and maximize, with shortcuts.",
+      "symbol": "rectangle.split.2x1.fill",
+      "tile": "tileSky",
+      "tier": "essential",
+      "page": "positions",
+      "steps": [
+        {
+          "id": "ready-made",
+          "revision": 1,
+          "title": "Start with ready-made positions",
+          "body": "A position is a place for a window, with a shortcut. These work on every display, at any resolution. Pick the sets you want and add them. Change or remove any of them later on the Positions page.",
+          "control": "readyMade",
+          "cli": "perch positions presets add halves,maximize",
+          "covers": {
+            "commands": ["positions.presets"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "positions",
+      "title": "Your own positions",
+      "summary": "Save a window's exact place, with a shortcut.",
+      "symbol": "macwindow.badge.plus",
+      "tile": "tileTeal",
+      "tier": "essential",
+      "page": "positions",
+      "steps": [
+        {
+          "id": "your-own",
+          "revision": 1,
+          "title": "Save a window's place as your own",
+          "body": "Put a window exactly where you like it, for example your browser on the left two thirds of your big display. Perch saves that exact place, and puts any window there with your shortcut. A small panel names the window it will save, live, as you click around.",
+          "control": "newPosition",
+          "cli": "perch positions capture browser --name Browser",
+          "covers": {
+            "pages": ["positions"],
+            "commands": ["positions", "positions.frame", "positions.shortcut", "snap", "preview", "windows"],
+            "settings": ["SettingsView.position.display", "SettingsView.position.fallback", "SettingsView.frame.effectiveArea", "SettingsView.position.shortcut", "CapturePanel.shortcut"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "login",
+      "title": "Open at login",
+      "summary": "Shortcuts work only while Perch is open.",
+      "symbol": "power",
+      "tile": "tileNeutral",
+      "tier": "essential",
+      "page": "general",
+      "steps": [
+        {
+          "id": "open-at-login",
+          "revision": 1,
+          "title": "Open Perch at login",
+          "body": "Your shortcuts work only while Perch is open, so start it when you log in. macOS lists it under Login Items in System Settings, where you can turn it off again.",
+          "status": "openAtLogin",
+          "control": "openAtLogin",
+          "cli": "perch login set on",
+          "covers": {
+            "commands": ["login"],
+            "permissions": ["login-item"],
+            "settings": ["SettingsView.model.openAtLogin"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "title": "Your AI agent",
+      "summary": "Everything in Perch is also a perch command.",
+      "symbol": "terminal.fill",
+      "tile": "tileViolet",
+      "tier": "essential",
+      "page": "general",
+      "steps": [
+        {
+          "id": "agent",
+          "revision": 1,
+          "title": "Or let your AI agent set it up",
+          "body": "Everything in Perch is also a perch command, so Claude Code, Codex or any agent can arrange your positions for you. Install the command, then give your agent the prompt below.",
+          "control": "agentSetup",
+          "cli": "perch command install",
+          "covers": {
+            "pages": ["general"],
+            "commands": ["command", "status"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "layouts",
+      "title": "Layouts",
+      "summary": "Put every app back where it goes, with one shortcut.",
+      "symbol": "rectangle.3.group",
+      "tile": "tileTeal",
+      "tier": "more",
+      "page": "layouts",
+      "steps": [
+        {
+          "id": "layouts",
+          "revision": 1,
+          "title": "Bring back a whole desk",
+          "body": "A layout remembers where each of your apps goes on the displays you have now, like your browser on the left of the big display and Messages on the laptop. One shortcut puts every window back, and Perch can do it by itself when those displays connect.",
+          "control": "saveLayout",
+          "cli": "perch layouts save desk --shortcut ctrl+opt+cmd+d",
+          "covers": {
+            "pages": ["layouts"],
+            "commands": ["layouts", "layouts.shortcut"],
+            "settings": ["LayoutsView.layout.shortcut", "LayoutsView.layout.auto", "SaveLayoutSheet.shortcut", "SaveLayoutSheet.auto"]
+          }
+        },
+        {
+          "id": "save-layout",
+          "revision": 1,
+          "title": "Save or update a layout from anywhere",
+          "body": "Give saving a shortcut of its own. Press it wherever you are and a small panel offers to update one of your layouts with your windows as they are now, or save them as a new layout. It says what moved before anything is saved.",
+          "control": "saveLayoutShortcut",
+          "cli": "perch shortcuts set save-layout ctrl+opt+cmd+s",
+          "covers": {}
+        }
+      ]
+    },
+    {
+      "id": "display-moves",
+      "title": "Next display",
+      "summary": "Send a window to your other display with a shortcut.",
+      "symbol": "rectangle.2.swap",
+      "tile": "tileViolet",
+      "tier": "more",
+      "page": "displays",
+      "requires": "severalDisplays",
+      "steps": [
+        {
+          "id": "display-moves",
+          "revision": 1,
+          "title": "Move a window to the next display",
+          "body": "Two shortcuts send the window you're using to the next or previous display, left to right. It keeps its place and its share of the screen, so a left half stays a left half. Click a box below, then press the keys you want.",
+          "control": "displayMoveShortcuts",
+          "cli": "perch shortcuts set next-display ctrl+opt+cmd+right",
+          "covers": {
+            "commands": ["shortcuts", "move"],
+            "settings": ["DisplayMovesView.model.config.shortcuts"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "displays",
+      "title": "Displays",
+      "summary": "Name a display once, and its positions follow it.",
+      "symbol": "display.2",
+      "tile": "tileViolet",
+      "tier": "more",
+      "page": "displays",
+      "steps": [
+        {
+          "id": "name-displays",
+          "revision": 1,
+          "title": "Name your displays",
+          "body": "Give a display a short name like studio, and positions follow it across docks, restarts and other Macs. Perch knows it by its id and serial number, so two displays of the same model stay apart.",
+          "control": "nameDisplays",
+          "cli": "perch displays name main --as studio",
+          "covers": {
+            "pages": ["displays"],
+            "commands": ["displays"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "drop-zones",
+      "title": "Drag to snap",
+      "summary": "Drop a window at a screen edge or on a zone.",
+      "symbol": "rectangle.dashed",
+      "tile": "tileSky",
+      "tier": "more",
+      "page": "zones",
+      "steps": [
+        {
+          "id": "drop-zones",
+          "revision": 1,
+          "title": "Snap a window by dropping it",
+          "body": "Drag a window by its title bar and let go at a screen edge, and it snaps there: halves at the sides, maximize at the top, quarters in the corners. Hold Shift while you drag to see your own drop zones. While macOS's own tiling is on, Perch leaves the edges macOS tiles to it.",
+          "control": "dropZones",
+          "cli": "perch zones set --enabled on",
+          "covers": {
+            "pages": ["zones"],
+            "commands": ["zones", "zones.edge"],
+            "settings": ["ZonesView.settings.isEnabled", "ZonesView.edge.name", "ZonesView.settings.effectiveReveal", "ZonesView.p.dropZone"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "updates",
+      "title": "Updates",
+      "summary": "Perch keeps itself up to date.",
+      "symbol": "arrow.down.circle.fill",
+      "tile": "success",
+      "tier": "more",
+      "page": "general",
+      "steps": [
+        {
+          "id": "auto-update",
+          "revision": 1,
+          "title": "Updates install by themselves",
+          "body": "Perch looks for a new version every hour, downloads it in the background and restarts into it once nobody has used the Mac for two minutes. Your shortcuts keep working. Turn it off to be asked first.",
+          "control": "updates",
+          "cli": "perch updates set --install on",
+          "covers": {
+            "commands": ["updates"],
+            "settings": ["SettingsView.updater.checksAutomatically", "SettingsView.updater.installsAutomatically"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sync",
+      "title": "Sync between Macs",
+      "summary": "Share your positions through a folder you sync.",
+      "symbol": "arrow.triangle.2.circlepath",
+      "tile": "tileNeutral",
+      "tier": "more",
+      "page": "general",
+      "steps": [
+        {
+          "id": "sync",
+          "revision": 1,
+          "title": "Share your positions between Macs",
+          "body": "Everything Perch knows is in one file, perch.json. Pick a folder your sync service keeps, like iCloud Drive or Dropbox, and every Mac that picks the same folder shares your positions and layouts. macOS shows a folder picker.",
+          "control": "syncFolder",
+          "cli": "perch sync folder ~/Dropbox/Perch",
+          "covers": {
+            "commands": ["sync", "sync.folder", "config"],
+            "permissions": ["files-and-folders"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "health",
+      "title": "Health",
+      "summary": "What can stop a shortcut, and how to fix it.",
+      "symbol": "stethoscope",
+      "tile": "tileRose",
+      "tier": "more",
+      "page": "health",
+      "steps": [
+        {
+          "id": "health",
+          "revision": 1,
+          "title": "When a shortcut does nothing",
+          "body": "Health checks everything that can stop a shortcut: the permission, perch.json, shortcuts another app holds, displays with no name, and positions with no place on a display. Each problem comes with the button or command that fixes it.",
+          "control": "openHealth",
+          "cli": "perch doctor",
+          "covers": {
+            "pages": ["health"],
+            "commands": ["doctor"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "import",
+      "title": "Import from BetterTouchTool",
+      "summary": "Bring your window actions over, with their shortcuts.",
+      "symbol": "square.and.arrow.down.fill",
+      "tile": "tileNeutral",
+      "tier": "more",
+      "page": "positions",
+      "steps": [
+        {
+          "id": "import-btt",
+          "revision": 1,
+          "title": "Bring your BetterTouchTool snapping over",
+          "body": "Perch turns the window actions in a BetterTouchTool preset into positions, with their shortcuts, and lists what it skipped. Export a preset from BetterTouchTool, then choose it here. The command can also ask BetterTouchTool directly, and macOS asks once whether your terminal may.",
+          "control": "importBTT",
+          "cli": "perch import btt",
+          "covers": {
+            "commands": ["import"],
+            "permissions": ["automation"]
+          }
+        }
+      ]
+    }
+  ],
+  "seenBeforeTour": {
+    "about": "What a Mac that finished the welcome before the tour existed (Perch 0.1.16 and older) has seen: these count as seen at that revision, so What's New offers only what came after.",
+    "steps": {
+      "welcome": 1,
+      "accessibility": 1,
+      "ready-made": 1,
+      "your-own": 1,
+      "agent": 1,
+      "open-at-login": 1,
+      "layouts": 1,
+      "name-displays": 1,
+      "sync": 1,
+      "health": 1,
+      "import-btt": 1
+    }
+  },
+  "retired": [],
+  "exempt": {
+    "pages": {},
+    "commands": {
+      "tour": "The tour's own commands: show it, see what is new, or mark it seen."
+    },
+    "settings": {}
+  }
+}

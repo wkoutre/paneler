@@ -103,6 +103,13 @@ describe('perch CLI', () => {
       [['zones', 'remove', 'chat'], 'zones.remove', { position: 'chat' }],
       [['zones', 'hit', '--x', '5', '--y', '400', '--revealed'], 'zones.hit', { x: 5, y: 400, revealed: true }],
       [['zones', 'drop', '--x', '5', '--y', '400', '--window', '42', '--dry-run'], 'zones.drop', { x: 5, y: 400, window: 42, dryRun: true }],
+      [['tour', 'status'], 'tour.status', {}],
+      [['tour', 'show'], 'tour.show', {}],
+      [['tour', 'show', '--topic', 'drop-zones'], 'tour.show', { topic: 'drop-zones' }],
+      [['tour', 'new'], 'tour.show', { only: 'new' }],
+      [['tour', 'done'], 'tour.done', {}],
+      [['tour', 'done', '--step', 'auto-update'], 'tour.done', { step: 'auto-update' }],
+      [['tour', 'reset', '--topic', 'layouts'], 'tour.reset', { topic: 'layouts' }],
     ]
     for (const [args, command, input] of cases) {
       const r = await run(args)

@@ -4,6 +4,12 @@
 
 ## Why
 
+## Tour
+
+<!-- docs/tour.md. Either this PR changes Tour/tour.json (say what: a new step, a raised revision, reworded), or it says why the tour stays as it is, for example "Tour: none, a fix in frame math; nothing new to show." The tour check reads the last Tour: line. -->
+
+Tour:
+
 ## Testing
 
 - [ ] `make test`
