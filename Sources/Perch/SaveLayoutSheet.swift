@@ -27,9 +27,12 @@ final class SaveLayoutPanel {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.backgroundColor = NSColor(DS.Palette.canvas)
-        let host = NSHostingView(rootView: SaveLayoutSheet(model: model, updating: updating) { [weak self] in self?.close() })
-        // The panel grows and shrinks with each step.
-        host.sizingOptions = [.intrinsicContentSize]
+        // The panel grows and shrinks with each step, keeping its top edge
+        // where it is. NSHostingView's own sizing options only set the
+        // panel's size once (the first step, before the windows loaded).
+        let host = NSHostingView(rootView: SaveLayoutSheet(model: model, updating: updating, close: { [weak self] in self?.close() },
+                                                           onSize: { [weak panel] size in SaveLayoutPanel.fit(panel, to: size) }))
+        host.sizingOptions = []
         panel.contentView = host
         panel.setContentSize(host.fittingSize)
         panel.center()
@@ -40,6 +43,13 @@ final class SaveLayoutPanel {
     func close() {
         panel?.orderOut(nil)
         panel = nil
+    }
+
+    static func fit(_ panel: NSPanel?, to size: CGSize) {
+        guard let panel, size.height > 0, abs((panel.contentView?.frame.height ?? 0) - ceil(size.height)) > 0.5 else { return }
+        let top = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
+        panel.setContentSize(NSSize(width: SaveLayoutSheet.width, height: ceil(size.height)))
+        panel.setFrameTopLeftPoint(top)
     }
 
     /// Titled panels can be key; this one must be, for its fields and keys.
@@ -73,6 +83,8 @@ struct SaveLayoutSheet: View {
     var updating: String?
     let close: () -> Void
     var sample: Sample? = nil
+    /// The panel follows the sheet's height as steps change and load.
+    var onSize: ((CGSize) -> Void)? = nil
 
     @State private var step: Step = .choose
     /// The highlighted choice: a layout id, or nil for a new layout.
@@ -119,6 +131,9 @@ struct SaveLayoutSheet: View {
         .frame(width: SaveLayoutSheet.width)
         .background(DS.Palette.canvas)
         .dsDefaults()
+        // Its own height, whatever size the panel is at the moment.
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize?($0) }
         .onAppear(perform: start)
     }
 
@@ -292,8 +307,10 @@ struct SaveLayoutSheet: View {
                     Text(displayLabel(key)).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
                 }
             }
-            Spacer(minLength: 0)
         }
+        // No Spacer: the HStack's spacing before it made the row 16 pt wider
+        // than the sheet, which pushed the whole step left.
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     func size(of key: String, _ windows: [LayoutWindow]) -> Rect {
