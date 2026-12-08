@@ -1,5 +1,5 @@
 #!/bin/sh
-# Signs dist/Perch.app with a certificate: its nested parts innermost first,
+# Signs dist/Paneler.app with a certificate: its nested parts innermost first,
 # then the app, with the hardened runtime and the entitlements each part
 # needs. One sequence for both uses:
 #
@@ -13,7 +13,7 @@
 #   scripts/sign.sh "<identity>" --strict    the local signing alone, failing on
 #       the first error (what the local mode runs).
 #
-# Perch has no app entitlements: it isn't sandboxed (Accessibility can't be
+# Paneler has no app entitlements: it isn't sandboxed (Accessibility can't be
 # used from the sandbox) and needs no JIT. Only the bundled command (a Bun
 # executable) does.
 set -eu
@@ -21,7 +21,7 @@ SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 cd "$(dirname "$SELF")/.."
 ID=$1
 MODE=${2:-}
-APP=dist/Perch.app
+APP=dist/Paneler.app
 # No secure timestamp for a local build: getting one asks Apple's server, so
 # an offline build would fail to sign.
 TS=--timestamp=none
@@ -29,7 +29,7 @@ if [ "$MODE" = --release ]; then TS=--timestamp; fi
 
 sign() {
   # Sparkle comes signed by its own team; the hardened runtime only loads code
-  # from Perch's team, so sign its parts again, innermost first.
+  # from Paneler's team, so sign its parts again, innermost first.
   SPARKLE="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
   for part in "$SPARKLE/XPCServices/Installer.xpc" "$SPARKLE/Autoupdate" "$SPARKLE/Updater.app"; do
     if [ -e "$part" ]; then codesign --force $TS --options runtime --sign "$ID" "$part"; fi
@@ -41,7 +41,7 @@ sign() {
   codesign --force $TS --options runtime --sign "$ID" "$APP/Contents/Frameworks/Sparkle.framework"
   codesign --force $TS --options runtime \
     --entitlements scripts/cli.entitlements \
-    --sign "$ID" "$APP/Contents/Helpers/perch"
+    --sign "$ID" "$APP/Contents/Helpers/paneler"
   codesign --force $TS --options runtime --sign "$ID" "$APP"
   codesign --verify --deep --strict --verbose=2 "$APP"
 }

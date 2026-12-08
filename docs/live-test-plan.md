@@ -1,25 +1,25 @@
 # Live test plan
 
-What the Mac mini test runner does with a `claude/perch-live-*` branch. It
-never touches real Perch settings: every step uses a fresh `PERCH_HOME`
+What the Mac mini test runner does with a `claude/paneler-live-*` branch. It
+never touches real Paneler settings: every step uses a fresh `PANELER_HOME`
 (`mktemp -d`).
 
 1. `make test` and `make test-cli`. Expect every test to pass.
 2. `make build`, then `make test-live`. Expect "All live checks passed",
    including the ready-made position, layout and drag-to-snap checks near the end. The drag checks post real mouse drags of the test window's title bar (the pointer moves on screen while they run). The
    layout checks move only the test window.
-3. Screenshots for visual review. Perch draws its own windows to PNGs (no
+3. Screenshots for visual review. Paneler draws its own windows to PNGs (no
    Screen Recording permission needed) and quits:
    ```sh
    home=$(mktemp -d); chmod 700 "$home"; shots=$(mktemp -d)
-   p() { PERCH_HOME="$home" PERCH_NO_LAUNCH=1 dist/Perch.app/Contents/Helpers/perch "$@"; }
-   PERCH_HOME="$home" PERCH_SNAPSHOT_DIR="$shots" dist/Perch.app/Contents/MacOS/Perch & app=$!
+   p() { PANELER_HOME="$home" PANELER_NO_LAUNCH=1 dist/Paneler.app/Contents/Helpers/paneler "$@"; }
+   PANELER_HOME="$home" PANELER_SNAPSHOT_DIR="$shots" dist/Paneler.app/Contents/MacOS/Paneler & app=$!
    sleep 3
    p positions presets add halves,maximize
    p displays name main --as desk --title "Desk display"
    p zones add left-half    # so the Drop Zones page lists a drop zone
    # A made-up layout, so the Layouts page has a card to draw (no window moves).
-   python3 scripts/seed-layout.py "$home/perch.json" desk
+   python3 scripts/seed-layout.py "$home/paneler.json" desk
    wait $app   # it quits by itself after the last picture (about 40 s)
    ls "$shots"; cat "$shots/fit.txt"
    ```

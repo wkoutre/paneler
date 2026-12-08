@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generates Sources/PerchCore/TourRegistry.swift from Tour/tour.json, and
+"""Generates Sources/PanelerCore/TourRegistry.swift from Tour/tour.json, and
 checks that the tour still covers the app.
 
-Tour/tour.json lists every step of Perch's tour: the first-run flow and
+Tour/tour.json lists every step of Paneler's tour: the first-run flow and
 What's New are both drawn from it (docs/tour.md). Edit the steps there, then
 run `make tour`. `make test` runs this with --check, which writes nothing and
 fails when:
@@ -11,7 +11,7 @@ fails when:
 - a Settings page, a setting's control, a group of commands or a macOS
   permission has no step (and no stated reason to have none);
 - a step names a page, command or setting the app no longer has, or a
-  `perch` command or option the CLI doesn't define.
+  `paneler` command or option the CLI doesn't define.
 
 So a change that adds something a person sees or must allow can't merge
 without its step. Everything is read from the source files as text, so the
@@ -21,30 +21,30 @@ import json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "Tour/tour.json"
-OUT = ROOT / "Sources/PerchCore/TourRegistry.swift"
-APP = ROOT / "Sources/Perch"
+OUT = ROOT / "Sources/PanelerCore/TourRegistry.swift"
+APP = ROOT / "Sources/Paneler"
 
 # The writing rules, so every step reads like the others.
 MAX_TITLE, MAX_BODY, MIN_BODY, MAX_SUMMARY, MAX_CHANGED = 48, 330, 60, 80, 160
 # The first run asks for a few minutes at most.
 MAX_ESSENTIAL_STEPS, MAX_TOPIC_STEPS = 6, 6
 
-# What Perch asks macOS for, and how to tell from the source that it still
+# What Paneler asks macOS for, and how to tell from the source that it still
 # does. A permission whose sign is in the source needs a step; a step for one
 # whose sign is gone is stale. "cli" signs are looked for in cli/src, since
-# the perch command can make macOS ask too.
+# the paneler command can make macOS ask too.
 PERMISSIONS = {
     "accessibility": {"source": [r"\bAXIsProcessTrusted"], "anchors": ["Privacy_Accessibility"]},
     "login-item": {"source": [r"\bSMAppService\b"]},
     "files-and-folders": {"source": [r"\bNS(Open|Save)Panel\("]},
-    # `perch import btt` asks BetterTouchTool over AppleScript, so macOS asks
+    # `paneler import btt` asks BetterTouchTool over AppleScript, so macOS asks
     # once whether the terminal may control it.
     "automation": {"source": [r"\bNSAppleScript\b"], "cli": [r"['\"]osascript['\"]"],
                    "plist": ["NSAppleEventsUsageDescription"],
                    "entitlements": ["com.apple.security.automation.apple-events"],
                    "anchors": ["Privacy_Automation"]},
 }
-# Things macOS asks a person about that Perch doesn't use today. One of these
+# Things macOS asks a person about that Paneler doesn't use today. One of these
 # appearing in the source means a new prompt: give it an entry above and a
 # step in Tour/tour.json. (Drag to snap's mouse monitor and the window list
 # ask for nothing; a key monitor or an event tap would.)
@@ -152,7 +152,7 @@ def load():
             sid = s.get("id")
             at = f"Step {sid!r}"
             if not isinstance(sid, str) or not ID.match(sid): fatal(f"{at}: id must be lower-case words joined by hyphens.")
-            if sid in seen_steps: fatal(f"{at}: two steps have this id. An id is what Perch remembers a person saw, so it is never reused.")
+            if sid in seen_steps: fatal(f"{at}: two steps have this id. An id is what Paneler remembers a person saw, so it is never reused.")
             seen_steps.add(sid)
             for k in set(s) - STEP_KEYS: problem(f"{at} has an unknown key {k!r}.")
             rev = s.get("revision")
@@ -167,8 +167,8 @@ def load():
                     problem(f"{at}: {key} is a name in camel case.")
             if s.get("symbol") is not None and not isinstance(s["symbol"], str): problem(f"{at}: symbol is an SF Symbol name.")
             cli, why = s.get("cli"), s.get("cliWhy")
-            if cli is not None and not (isinstance(cli, str) and cli.startswith("perch ")):
-                problem(f"{at}: cli is the command that does the same, starting with \"perch \".")
+            if cli is not None and not (isinstance(cli, str) and cli.startswith("paneler ")):
+                problem(f"{at}: cli is the command that does the same, starting with \"paneler \".")
             if why is not None: prose(f"{at}'s cliWhy", why, 120)
             if cli is not None and why is not None: problem(f"{at} has both cli and cliWhy; keep one.")
             if s.get("status") is not None and s.get("control") is None:
@@ -186,7 +186,7 @@ def load():
     for t in topics:
         if isinstance(t.get("tile"), str) and t["tile"] not in colours:
             problem(f"Topic {t['id']!r}: tile {t['tile']!r} isn't a colour in Design/tokens.json.")
-    # Ids of steps that were removed. Perch remembers a step by its id,
+    # Ids of steps that were removed. Paneler remembers a step by its id,
     # so one that was shown once is never used again for another step
     # (scripts/check-tour-pr.py makes a removed step's id land here).
     retired = tour.get("retired", [])
@@ -195,7 +195,7 @@ def load():
     else:
         if len(set(retired)) != len(retired): problem("retired lists an id twice.")
         for r in retired:
-            if r in seen_steps: problem(f"Step {r!r} uses a retired id. Give the step a new id: Perch may remember the old one as seen.")
+            if r in seen_steps: problem(f"Step {r!r} uses a retired id. Give the step a new id: Paneler may remember the old one as seen.")
     exempt = tour.get("exempt", {})
     for k in ("pages", "commands", "settings"):
         for name, why in exempt.get(k, {}).items():
@@ -358,7 +358,7 @@ def app_pages():
     """The Settings window's pages, by their saved names (Page in Model.swift)."""
     text = read(APP / "Model.swift")
     m = re.search(r"enum Page\s*:\s*String[^{]*\{(.*?)\n\s*var ", text, re.S)
-    if not m: fatal("couldn't find `enum Page: String` in Sources/Perch/Model.swift. If the pages moved, teach scripts/gen-tour.py where they are.")
+    if not m: fatal("couldn't find `enum Page: String` in Sources/Paneler/Model.swift. If the pages moved, teach scripts/gen-tour.py where they are.")
     pages = []
     for line in m.group(1).splitlines():
         line = line.split("//")[0].strip()
@@ -375,7 +375,7 @@ def command_group(command):
     return command.rsplit(".", 1)[0] if "." in command else command
 
 def app_commands():
-    """Every agent command (what the perch CLI calls), from the lists in the source."""
+    """Every agent command (what the paneler CLI calls), from the lists in the source."""
     commands = []
     for _, text in swift_sources(ROOT / "Sources", skip_tour=False):
         for m in re.finditer(r"static let \w*[cC]ommands\b\s*(?::\s*\[String\])?\s*=\s*\[(.*?)\]", text, re.S):
@@ -421,7 +421,7 @@ def app_settings():
     return found
 
 def app_permissions():
-    """permission -> where the source shows Perch asks for it."""
+    """permission -> where the source shows Paneler asks for it."""
     # The tour's own files too: a step's control can be what asks.
     sources = list(swift_sources(ROOT / "Sources", skip_tour=False))
     cli = [(p, read(p)) for p in sorted((ROOT / "cli/src").rglob("*.ts"))]
@@ -461,7 +461,7 @@ def app_permissions():
     for what, pattern in NOT_ASKED_TODAY.items():
         for path, text in sources:
             if re.search(pattern, text):
-                problem(f"{path.relative_to(ROOT).as_posix()} uses an API that makes macOS ask for {what}, which Perch has never asked for. "
+                problem(f"{path.relative_to(ROOT).as_posix()} uses an API that makes macOS ask for {what}, which Paneler has never asked for. "
                         "Add it to PERMISSIONS in scripts/gen-tour.py and give it a step in Tour/tour.json that says why first.")
                 break
     return asked
@@ -504,7 +504,7 @@ def object_keys(expression, shared):
     return keys
 
 def cli_commands():
-    """Every command of the perch CLI with its options: {"positions add": {"name", "id", …}}."""
+    """Every command of the paneler CLI with its options: {"positions add": {"name", "id", …}}."""
     text = read(ROOT / "cli/src/bin.ts")
     # Options kept in a shared object (`const profileOptions = {…}`, `const tabId = z.object({…})`).
     shared = {}
@@ -545,10 +545,10 @@ def check_coverage(tour):
                 problem(f"{name!r} has a step and is also listed under exempt.{kind}; keep one.")
         for name, ids in cover.items():
             if name not in have:
-                problem(f"Step {ids[0]!r} covers the {plural} {name!r}, which Perch no longer has. Update or remove it.")
+                problem(f"Step {ids[0]!r} covers the {plural} {name!r}, which Paneler no longer has. Update or remove it.")
         for name in skip:
             if name not in have:
-                problem(f"exempt.{kind} lists {name!r}, which Perch no longer has. Remove it.")
+                problem(f"exempt.{kind} lists {name!r}, which Paneler no longer has. Remove it.")
 
     pages = app_pages()
     compare("pages", pages, "page",
@@ -578,7 +578,7 @@ def check_coverage(tour):
     cover = covered(tour, "permissions")
     for name, where in sorted(asked.items()):
         if name not in cover:
-            problem(f"Perch asks for {name} ({where}) and no step in Tour/tour.json walks the person through it. "
+            problem(f"Paneler asks for {name} ({where}) and no step in Tour/tour.json walks the person through it. "
                     "Add a step that says why before the prompt (covers.permissions).")
     for name, ids in cover.items():
         if name not in PERMISSIONS:
@@ -596,11 +596,11 @@ def check_coverage(tour):
             path.append(w)
         name = " ".join(path)
         if name not in commands:
-            problem(f"Step {s['id']!r} says to run `{s['cli']}`, and the command line has no `perch {name}`.")
+            problem(f"Step {s['id']!r} says to run `{s['cli']}`, and the command line has no `paneler {name}`.")
             continue
         for option in re.findall(r"--([A-Za-z][\w-]*)", s["cli"]):
             if option not in commands[name]:
-                problem(f"Step {s['id']!r} says to run `{s['cli']}`, and `perch {name}` has no --{option}.")
+                problem(f"Step {s['id']!r} says to run `{s['cli']}`, and `paneler {name}` has no --{option}.")
 
 def main():
     tour = load()
@@ -608,7 +608,7 @@ def main():
     check_coverage(tour)
     if "--check" in sys.argv:
         if not OUT.exists() or OUT.read_text() != text:
-            problem("Sources/PerchCore/TourRegistry.swift is out of date; run `make tour`.")
+            problem("Sources/PanelerCore/TourRegistry.swift is out of date; run `make tour`.")
     elif not problems:
         OUT.write_text(text)
         print(f"wrote {OUT.relative_to(ROOT)}")

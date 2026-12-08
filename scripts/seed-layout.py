@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Adds a made-up layout to a test perch.json, so the Layouts page has a card
-to draw in screenshots. Only for a throwaway PERCH_HOME: it moves no window.
-Usage: seed-layout.py <perch.json> <display key>"""
+"""Adds a made-up layout to a test paneler.json, so the Layouts page has a card
+to draw in screenshots. Only for a throwaway PANELER_HOME: it moves no window.
+Usage: seed-layout.py <paneler.json> <display key>"""
 import json
 import sys
 

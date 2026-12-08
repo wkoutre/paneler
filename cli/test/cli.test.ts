@@ -1,7 +1,7 @@
 // Runs the CLI as an agent would, against a stand-in for the app's socket:
 // what matters here is that every command sends the right request and turns
 // the app's answer (or its absence) into the right output and exit code. The
-// app's own handling of each request is tested in Swift (Tests/PerchCoreTests).
+// app's own handling of each request is tested in Swift (Tests/PanelerCoreTests).
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const bin = join(import.meta.dir, '..', 'src', 'bin.ts')
-const dir = mkdtempSync(join(tmpdir(), 'perch-cli-'))
-const socket = join(dir, 'perch.sock')
+const dir = mkdtempSync(join(tmpdir(), 'paneler-cli-'))
+const socket = join(dir, 'paneler.sock')
 let server: Server
 let last: { command: string; input: Record<string, unknown> } | undefined
 
@@ -24,7 +24,7 @@ beforeAll(async () => {
       if (!buf.includes('\n')) return
       last = JSON.parse(buf)
       const answer = last!.command === 'positions.show' && last!.input.position === 'nope'
-        ? { version: 1, ok: false, error: { code: 'UNKNOWN_POSITION', message: 'No position nope.', hint: 'perch positions list' } }
+        ? { version: 1, ok: false, error: { code: 'UNKNOWN_POSITION', message: 'No position nope.', hint: 'paneler positions list' } }
         : { version: 1, ok: true, data: { echo: last } }
       c.end(JSON.stringify(answer))
     })
@@ -37,10 +37,10 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/** Runs perch asynchronously, so the in-process server can answer. */
-function run(args: string[], env: Record<string, string> = { PERCH_SOCKET: socket }) {
+/** Runs paneler asynchronously, so the in-process server can answer. */
+function run(args: string[], env: Record<string, string> = { PANELER_SOCKET: socket }) {
   return new Promise<{ code: number | null; json: any; stdout: string; stderr: string }>((resolve) => {
-    const p = spawn('bun', [bin, ...args, '--json'], { env: { ...process.env, PERCH_NO_LAUNCH: '1', ...env } })
+    const p = spawn('bun', [bin, ...args, '--json'], { env: { ...process.env, PANELER_NO_LAUNCH: '1', ...env } })
     let stdout = ''
     let stderr = ''
     p.stdout.on('data', (d) => (stdout += d))
@@ -53,7 +53,7 @@ function run(args: string[], env: Record<string, string> = { PERCH_SOCKET: socke
   })
 }
 
-describe('perch CLI', () => {
+describe('paneler CLI', () => {
   // One test per command: each spawns the CLI, and bun gives a test 5 s, so
   // one test running every case outgrew it on macOS's slower spawns.
   const cases: [string[], string, Record<string, unknown>][] = [
@@ -80,15 +80,15 @@ describe('perch CLI', () => {
     [['displays', 'name', '2', '--as', 'studio'], 'displays.name', { display: '2', as: 'studio' }],
     [['windows', 'list', '--app', 'Safari'], 'windows.list', { app: 'Safari' }],
     [['config', 'check'], 'config.check', {}],
-    [['sync', 'folder', '~/Dropbox/Perch'], 'sync.folder.set', { path: '~/Dropbox/Perch' }],
+    [['sync', 'folder', '~/Dropbox/Paneler'], 'sync.folder.set', { path: '~/Dropbox/Paneler' }],
     [['shortcuts', 'check'], 'shortcuts.check', {}],
     [['shortcuts', 'list'], 'shortcuts.list', {}],
     [['shortcuts', 'set', 'next-display', 'ctrl+opt+cmd+right'], 'shortcuts.set', { action: 'next-display', shortcut: 'ctrl+opt+cmd+right' }],
     [['shortcuts', 'clear', 'previous-display'], 'shortcuts.clear', { action: 'previous-display' }],
     [['move', '--display', 'next'], 'move', { display: 'next' }],
     [['move', '--display', 'previous', '--app', 'Safari', '--dry-run'], 'move', { display: 'previous', app: 'Safari', dryRun: true }],
-    [['config', 'check', '--file', 'sub/perch.json'], 'config.check', { file: join(process.cwd(), 'sub/perch.json') }],
-    [['sync', 'folder', 'Dropbox/Perch'], 'sync.folder.set', { path: join(process.cwd(), 'Dropbox/Perch') }],
+    [['config', 'check', '--file', 'sub/paneler.json'], 'config.check', { file: join(process.cwd(), 'sub/paneler.json') }],
+    [['sync', 'folder', 'Dropbox/Paneler'], 'sync.folder.set', { path: join(process.cwd(), 'Dropbox/Paneler') }],
     [['login', 'set', 'off'], 'login.set', { on: false }],
     [['updates', 'status'], 'updates.status', {}],
     [['updates', 'set', '--install', 'off'], 'updates.set', { install: false }],
@@ -170,11 +170,11 @@ describe('perch CLI', () => {
     const r = await run(['positions', 'show', 'nope'])
     expect(r.code).not.toBe(0)
     expect(r.stdout + r.stderr).toContain('UNKNOWN_POSITION')
-    expect(r.stdout + r.stderr).toContain('perch positions list')
+    expect(r.stdout + r.stderr).toContain('paneler positions list')
   })
 
   test('says so when the app is not running', async () => {
-    const r = await run(['status'], { PERCH_SOCKET: join(dir, 'missing.sock') })
+    const r = await run(['status'], { PANELER_SOCKET: join(dir, 'missing.sock') })
     expect(r.code).not.toBe(0)
     expect(r.stdout + r.stderr).toContain('APP_NOT_RUNNING')
   })
@@ -183,7 +183,7 @@ describe('perch CLI', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'positions capture', 'positions frame set', 'positions frame remove', 'positions shortcut set',
       'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'shortcuts list', 'shortcuts set', 'shortcuts clear', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install', 'zones status', 'zones set', 'zones edge set', 'zones add', 'zones remove', 'zones hit', 'zones drop']) {
-      expect(r.stdout).toContain(`perch ${c}`)
+      expect(r.stdout).toContain(`paneler ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')
   })

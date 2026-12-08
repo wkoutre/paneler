@@ -3,15 +3,15 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleExecutable</key>
-	<string>Perch</string>
+	<string>Paneler</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.wkoutre.perch</string>
 	<key>CFBundleName</key>
-	<string>Perch</string>
+	<string>Paneler</string>
 	<key>CFBundleDisplayName</key>
-	<string>Perch</string>
+	<string>Paneler</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -25,7 +25,7 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>SUFeedURL</key>
-	<string>https://github.com/wkoutre/perch/releases/latest/download/appcast.xml</string>
+	<string>https://github.com/wkoutre/paneler/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>3e+b6cO76+KP3HU3tE4cDSO3Xjd+mvF87cyQCWLFvdU=</string>
 	<key>SUEnableAutomaticChecks</key>

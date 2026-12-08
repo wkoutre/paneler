@@ -1,15 +1,15 @@
 // Drags with the mouse the way a person does, for scripts/e2e-live.py: button
 // down at the first point, moves to the second in small steps, button up.
 // `--shift` holds Shift during the drag (it rides on each event's flags, as a
-// held key does). Points are global top-left points, as `perch` reports them.
-//   swiftc scripts/e2e-drag.swift -o .build/perch-e2e-drag
-//   .build/perch-e2e-drag 700 212 760 1079 [--shift]
+// held key does). Points are global top-left points, as `paneler` reports them.
+//   swiftc scripts/e2e-drag.swift -o .build/paneler-e2e-drag
+//   .build/paneler-e2e-drag 700 212 760 1079 [--shift]
 import CoreGraphics
 import Foundation
 
 let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("--") }.compactMap(Double.init)
 guard args.count == 4 else {
-    FileHandle.standardError.write("usage: perch-e2e-drag x0 y0 x1 y1 [--shift]\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: paneler-e2e-drag x0 y0 x1 y1 [--shift]\n".data(using: .utf8)!)
     exit(64)
 }
 let flags: CGEventFlags = CommandLine.arguments.contains("--shift") ? .maskShift : []

@@ -1,8 +1,8 @@
 {
-  "name": "perch-cli",
+  "name": "paneler-cli",
   "private": true,
   "type": "module",
-  "description": "The perch command, for people and coding agents. Bundled inside Perch.app.",
+  "description": "The paneler command, for people and coding agents. Bundled inside Paneler.app.",
   "scripts": {
     "test": "bun test"
   },

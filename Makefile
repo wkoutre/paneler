@@ -1,4 +1,4 @@
-APP      = dist/Perch.app
+APP      = dist/Paneler.app
 CONTENTS = $(APP)/Contents
 
 # Caps how much SwiftPM compiles at once: -j limits build tasks, and
@@ -12,7 +12,7 @@ SWIFT_JOBS ?= -j 4 -Xswiftc -j2
 endif
 
 # One SwiftPM build or test at a time on this machine, across projects: the
-# lock is the same file betterlink's Makefile takes, so a Perch build and a
+# lock is the same file betterlink's Makefile takes, so a Paneler build and a
 # betterlink build on one Mac wait for each other. /usr/bin/lockf ships with
 # macOS; it says when it has to wait, then waits. Override with
 # `make test SWIFTPM_LOCK=`.
@@ -58,15 +58,15 @@ test:
 	python3 scripts/check-tour-pr.py --self-test
 	$(SWIFTPM_LOCK) swift test $(SWIFT_JOBS) $(SWIFT_TEST_FLAGS)
 
-# The perch command (cli/), compiled with Bun into one executable that ships
-# inside the app at Contents/Helpers/perch. Apple silicon only, like the app.
+# The paneler command (cli/), compiled with Bun into one executable that ships
+# inside the app at Contents/Helpers/paneler. Apple silicon only, like the app.
 cli:
 	cd cli && bun install --frozen-lockfile
 	cd cli && bunx tsc -p .
-	cd cli && PERCH_VERSION=$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' ../Info.plist) && \
+	cd cli && PANELER_VERSION=$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' ../Info.plist) && \
 	  bun build --compile --target=bun-darwin-arm64 \
-	    --define "process.env.PERCH_VERSION=\"$$PERCH_VERSION\"" \
-	    src/bin.ts --outfile ../.build/perch-cli
+	    --define "process.env.PANELER_VERSION=\"$$PANELER_VERSION\"" \
+	    src/bin.ts --outfile ../.build/paneler-cli
 
 # The CLI's own tests, against a stand-in for the app's socket. Runs on Linux too.
 test-cli:
@@ -93,18 +93,18 @@ build: icon cli
 	$(SWIFTPM_LOCK) swift build -c release --only-use-versions-from-resolved-file $(SWIFT_JOBS)
 	rm -rf $(APP)
 	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Helpers $(CONTENTS)/Resources $(CONTENTS)/Frameworks
-	cp .build/release/Perch $(CONTENTS)/MacOS/Perch
+	cp .build/release/Paneler $(CONTENTS)/MacOS/Paneler
 	# Sparkle (updates) ships in Contents/Frameworks; ditto keeps its symlinks.
 	ditto "$$(swift build -c release --show-bin-path)/Sparkle.framework" $(CONTENTS)/Frameworks/Sparkle.framework
-	install_name_tool -add_rpath @executable_path/../Frameworks $(CONTENTS)/MacOS/Perch
+	install_name_tool -add_rpath @executable_path/../Frameworks $(CONTENTS)/MacOS/Paneler
 	cp Info.plist $(CONTENTS)/Info.plist
 	# Only release builds (scripts/release.sh sets UPDATES=1) keep the update
 	# key, so a local build never updates itself into a release.
 	if [ "$(UPDATES)" != 1 ]; then /usr/libexec/PlistBuddy -c 'Set :SUPublicEDKey ""' $(CONTENTS)/Info.plist; fi
 	cp .build/AppIcon.icns $(CONTENTS)/Resources/AppIcon.icns
 	cp LICENSE $(CONTENTS)/Resources/LICENSE
-	cp .build/perch-cli $(CONTENTS)/Helpers/perch
-	codesign --force --sign - $(CONTENTS)/Helpers/perch
+	cp .build/paneler-cli $(CONTENTS)/Helpers/paneler
+	codesign --force --sign - $(CONTENTS)/Helpers/paneler
 	codesign --force --sign - $(APP)
 	# A local build with a certificate is signed with it too; release.sh
 	# (UPDATES=1) signs releases itself.
@@ -113,10 +113,10 @@ build: icon cli
 
 # Copies the app to /Applications and opens it.
 install: build
-	-pkill -x Perch
-	rm -rf /Applications/Perch.app
-	cp -R $(APP) /Applications/Perch.app
-	open /Applications/Perch.app
+	-pkill -x Paneler
+	rm -rf /Applications/Paneler.app
+	cp -R $(APP) /Applications/Paneler.app
+	open /Applications/Paneler.app
 
 clean:
 	rm -rf .build dist

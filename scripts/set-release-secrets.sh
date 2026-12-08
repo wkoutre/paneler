@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sets up the GitHub `release` environment and its seven signing secrets
-# (RELEASING.md parts 3 and 4). Run from a Perch checkout, on the Mac that holds
+# (RELEASING.md parts 3 and 4). Run from a Paneler checkout, on the Mac that holds
 # the Developer ID:
 #
 #   bash scripts/set-release-secrets.sh [owner/repo]
@@ -20,7 +20,7 @@ ONLY_UPDATE_KEY=0
 ONLY_AUTO_RELEASE=0
 if [ "${1:-}" = "--update-key-only" ]; then ONLY_UPDATE_KEY=1; shift; fi
 if [ "${1:-}" = "--auto-release" ]; then ONLY_AUTO_RELEASE=1; shift; fi
-REPO=${1:-wkoutre/perch}
+REPO=${1:-wkoutre/paneler}
 HERE=$(cd "$(dirname "$0")" && pwd)
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 die() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
@@ -35,8 +35,8 @@ gh api "repos/$REPO" --jq .full_name >/dev/null || die "Can't reach $REPO with y
 update_key() {
   say "Update signing key (Sparkle)"
   command -v swift >/dev/null || die "swift is missing: install Xcode or its command line tools."
-  [ -f "$HERE/update-key.swift" ] || die "Run this from a Perch checkout (scripts/update-key.swift is missing)."
-  KEY_DEFAULT=~/Desktop/perch-update.key
+  [ -f "$HERE/update-key.swift" ] || die "Run this from a Paneler checkout (scripts/update-key.swift is missing)."
+  KEY_DEFAULT=~/Desktop/paneler-update.key
   read -r -p "  Existing update key file, or Enter to make a new one at $KEY_DEFAULT: " KEYFILE
   if [ -z "$KEYFILE" ]; then
     KEYFILE=$KEY_DEFAULT
@@ -48,7 +48,7 @@ update_key() {
   fi
   put SPARKLE_UPDATE_KEY < "$KEYFILE"
   printf '\n  Public key (safe to share; it goes in Info.plist as SUPublicEDKey):\n\n    %s\n' "$PUB"
-  printf '\n  Save %s in your password manager now. Without it no update can reach\n  people who already installed Perch.\n' "$KEYFILE"
+  printf '\n  Save %s in your password manager now. Without it no update can reach\n  people who already installed Paneler.\n' "$KEYFILE"
 }
 
 # Creates an environment that only custom branch/tag rules can use. An
@@ -113,8 +113,8 @@ tap_key() {
   allow_only_main homebrew-tap
   TMP=$(mktemp -d)
   trap 'rm -rf "$TMP"' EXIT
-  ssh-keygen -q -t ed25519 -N '' -C "perch release workflow" -f "$TMP/key"
-  gh api -X POST "repos/$TAP/keys" -f title="perch release ($REPO)" \
+  ssh-keygen -q -t ed25519 -N '' -C "paneler release workflow" -f "$TMP/key"
+  gh api -X POST "repos/$TAP/keys" -f title="paneler release ($REPO)" \
     -f key="$(cat "$TMP/key.pub")" -F read_only=false >/dev/null
   echo "  added a write deploy key to $TAP"
   gh secret set HOMEBREW_TAP_DEPLOY_KEY --env homebrew-tap --repo "$REPO" < "$TMP/key" >/dev/null
@@ -196,7 +196,7 @@ else
   read -r -p "  Apple ID (email) of a member of team $TEAM: " APPLE_ID
   [[ "$APPLE_ID" == *@* ]] || die "That doesn't look like an Apple ID email."
   echo "  Make an app-specific password at https://account.apple.com › Sign-In and Security ›"
-  echo "  App-Specific Passwords › +, named perch-notarize. It looks like abcd-efgh-ijkl-mnop."
+  echo "  App-Specific Passwords › +, named paneler-notarize. It looks like abcd-efgh-ijkl-mnop."
   read -r -s -p "  App-specific password: " APP_PW; echo
   [[ "$APP_PW" =~ ^[a-z]{4}-[a-z]{4}-[a-z]{4}-[a-z]{4}$ ]] || die "An app-specific password looks like abcd-efgh-ijkl-mnop."
   # Prove it works before storing it: notarytool lists past submissions.

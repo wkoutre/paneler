@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The bundled perch command is a Bun executable. Under the hardened
+<!-- The bundled paneler command is a Bun executable. Under the hardened
      runtime, Bun's JavaScript engine needs these to run (Bun's codesigning docs). -->
 <plist version="1.0">
 <dict>
