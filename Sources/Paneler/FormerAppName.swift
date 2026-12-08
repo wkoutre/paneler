@@ -1,4 +1,5 @@
 import AppKit
+import PanelerCore
 
 /// Renames a Perch.app (an install from before the rename, updated in place by
 /// Sparkle) to Paneler.app beside it. The bundle id is unchanged, so the
