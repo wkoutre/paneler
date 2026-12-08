@@ -1,11 +1,11 @@
-// The perch command, for people and coding agents.
+// The paneler command, for people and coding agents.
 //
-// Every command is one request to the running Perch app over its socket
+// Every command is one request to the running Paneler app over its socket
 // (`{"command": "snap", "input": {...}}`): only the app holds the permission
 // to move other apps' windows, and every check and every write happens in the
 // same Swift code the menu bar and Settings window use. This file only
 // describes the commands (for --help, --llms, skills and MCP) and passes
-// inputs through. If Perch isn't running, the command starts it.
+// inputs through. If Paneler isn't running, the command starts it.
 //
 // No network: incur's update check is off (`update: false`).
 
@@ -16,12 +16,12 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { Cli, Errors, z } from 'incur'
 
-/** Where the app listens: PERCH_SOCKET, else PERCH_HOME/perch.sock, else the
+/** Where the app listens: PANELER_SOCKET, else PANELER_HOME/paneler.sock, else the
  *  standard Application Support folder. */
 export function socketPath(env: NodeJS.ProcessEnv = process.env): string {
-  if (env.PERCH_SOCKET) return env.PERCH_SOCKET
-  if (env.PERCH_HOME) return join(env.PERCH_HOME.replace(/^~(?=$|\/)/, homedir()), 'perch.sock')
-  return join(homedir(), 'Library', 'Application Support', 'Perch', 'perch.sock')
+  if (env.PANELER_SOCKET) return env.PANELER_SOCKET
+  if (env.PANELER_HOME) return join(env.PANELER_HOME.replace(/^~(?=$|\/)/, homedir()), 'paneler.sock')
+  return join(homedir(), 'Library', 'Application Support', 'Paneler', 'paneler.sock')
 }
 
 /** A path the user typed, made absolute against their shell's folder: the app
@@ -53,7 +53,7 @@ export function ask(path: string, command: string, input: Record<string, unknown
       try {
         resolve(JSON.parse(buffer) as Envelope)
       } catch {
-        reject(Object.assign(new Error(`Perch gave an answer that isn't JSON: ${buffer.slice(0, 200)}`), { code: 'BAD_ANSWER' }))
+        reject(Object.assign(new Error(`Paneler gave an answer that isn't JSON: ${buffer.slice(0, 200)}`), { code: 'BAD_ANSWER' }))
       }
     })
     socket.on('error', (e) => {
@@ -65,13 +65,13 @@ export function ask(path: string, command: string, input: Record<string, unknown
 
 const notRunning = new Set(['ENOENT', 'ECONNREFUSED'])
 
-/** Starts Perch in the background, without taking focus. */
+/** Starts Paneler in the background, without taking focus. */
 function launchApp(env: NodeJS.ProcessEnv): boolean {
-  if (process.platform !== 'darwin' || env.PERCH_NO_LAUNCH) return false
-  // PERCH_LAUNCHED_BY=cli: the first run waits for the person to open
-  // Settings instead of covering their screen while an agent sets Perch up.
-  const args = ['-g', '--env', 'PERCH_LAUNCHED_BY=cli', '-b', 'com.wkoutre.perch']
-  if (env.PERCH_HOME) args.unshift('--env', `PERCH_HOME=${env.PERCH_HOME}`)
+  if (process.platform !== 'darwin' || env.PANELER_NO_LAUNCH) return false
+  // PANELER_LAUNCHED_BY=cli: the first run waits for the person to open
+  // Settings instead of covering their screen while an agent sets Paneler up.
+  const args = ['-g', '--env', 'PANELER_LAUNCHED_BY=cli', '-b', 'com.wkoutre.perch']
+  if (env.PANELER_HOME) args.unshift('--env', `PANELER_HOME=${env.PANELER_HOME}`)
   return spawnSync('open', args, { stdio: 'ignore' }).status === 0
 }
 
@@ -84,12 +84,12 @@ export async function core(command: string, input: Record<string, unknown> = {})
     env = await ask(path, command, clean)
   } catch (e) {
     const code = (e as { code?: string }).code ?? ''
-    if (!notRunning.has(code)) throw new Errors.IncurError({ code: 'APP_FAILED', message: `Perch didn't answer: ${String(e)}` })
+    if (!notRunning.has(code)) throw new Errors.IncurError({ code: 'APP_FAILED', message: `Paneler didn't answer: ${String(e)}` })
     if (!launchApp(process.env)) {
       throw new Errors.IncurError({
         code: 'APP_NOT_RUNNING',
-        message: `Perch isn't running (no socket at ${path}).`,
-        hint: 'Open Perch.app, then try again.',
+        message: `Paneler isn't running (no socket at ${path}).`,
+        hint: 'Open Paneler.app, then try again.',
       })
     }
     env = await waitForApp(path, command, clean)
@@ -97,7 +97,7 @@ export async function core(command: string, input: Record<string, unknown> = {})
   if (!env.ok) {
     throw new Errors.IncurError({
       code: env.error?.code ?? 'FAILED',
-      message: env.error?.message ?? 'Perch refused.',
+      message: env.error?.message ?? 'Paneler refused.',
       hint: env.error?.hint,
     })
   }
@@ -117,15 +117,15 @@ async function waitForApp(path: string, command: string, input: Record<string, u
   }
   throw new Errors.IncurError({
     code: 'APP_NOT_RUNNING',
-    message: 'Started Perch, but it didn\'t answer within 10 seconds.',
-    hint: 'Open Perch.app and check its menu bar icon.',
+    message: 'Started Paneler, but it didn\'t answer within 10 seconds.',
+    hint: 'Open Paneler.app and check its menu bar icon.',
   })
 }
 
 // Shared options.
 
 const target = {
-  window: z.number().int().optional().describe('Window id from `perch windows list` (default: the focused window)'),
+  window: z.number().int().optional().describe('Window id from `paneler windows list` (default: the focused window)'),
   app: z.string().optional().describe('The first window of this app, by name ("Safari") or bundle id'),
 }
 
@@ -146,7 +146,7 @@ const frame = {
     .describe('points (default), or percent of the area\'s width (x, w) and height (y, h), which fits any resolution'),
 }
 
-const positionArg = z.object({ position: z.string().describe('Position id or name, from `perch positions list`') })
+const positionArg = z.object({ position: z.string().describe('Position id or name, from `paneler positions list`') })
 
 // Commands.
 
@@ -158,11 +158,11 @@ const displays = Cli.create('displays', {
     run: () => core('displays.list'),
   })
   .command('name', {
-    description: 'Give a connected display a key (or rename its key everywhere). Perch stores how to recognize it: UUID, serial, vendor and model',
+    description: 'Give a connected display a key (or rename its key everywhere). Paneler stores how to recognize it: UUID, serial, vendor and model',
     args: z.object({ display: z.string().describe('Display id, its current key, main, or builtin') }),
     options: z.object({
       as: z.string().describe('The key: lowercase letters, digits and dashes, e.g. studio'),
-      title: z.string().optional().describe('A friendly name shown in Perch, e.g. "Studio Display"'),
+      title: z.string().optional().describe('A friendly name shown in Paneler, e.g. "Studio Display"'),
     }),
     run: (c) => core('displays.name', { display: c.args.display, as: c.options.as, title: c.options.title }),
   })
@@ -173,7 +173,7 @@ const displays = Cli.create('displays', {
     run: (c) => core('displays.forget', { display: c.args.display, force: c.options.force }),
   })
 
-const windows = Cli.create('windows', { description: 'Windows Perch can move' })
+const windows = Cli.create('windows', { description: 'Windows Paneler can move' })
   .command('list', {
     description: 'Open windows, front app first: id, app, bundle id, title, frame (global points, top-left origin), full screen, minimized',
     options: z.object({ app: z.string().optional().describe('Only this app, by name or bundle id') }),
@@ -189,11 +189,11 @@ const frames = Cli.create('frame', { description: 'A position\'s frames: one pla
     description: 'Set the position\'s frame for a display. Replaces the frame for the same display and resolution, unless --append (another place, for pressing the shortcut again) or --index',
     args: positionArg,
     options: z.object({
-      display: z.string().describe('Display key from `perch displays list`, or "*" for every display without a frame of its own'),
+      display: z.string().describe('Display key from `paneler displays list`, or "*" for every display without a frame of its own'),
       size: z.string().optional().describe('Only at this resolution in points, e.g. 2560x1440 (default: any resolution)'),
       ...frame,
       append: z.boolean().optional().describe('Add another place on the same display; pressing the shortcut again moves the window to the next one'),
-      index: z.number().int().optional().describe('Replace the frame at this index (from `perch positions show`)'),
+      index: z.number().int().optional().describe('Replace the frame at this index (from `paneler positions show`)'),
     }),
     run: (c) => core('positions.frame.set', { position: c.args.position, ...c.options }),
   })
@@ -225,7 +225,7 @@ const presets = Cli.create('presets', {
   .command('list', { description: 'The ready-made sets, their positions and shortcuts, and how many are already added', run: () => core('positions.presets.list') })
   .command('add', {
     description: 'Add ready-made sets (e.g. halves,thirds). Positions you already have are left alone; a shortcut another position uses is left off, with a note',
-    args: z.object({ sets: z.string().describe('Set ids, comma separated, from `perch positions presets list`: halves, maximize, thirds, quarters') }),
+    args: z.object({ sets: z.string().describe('Set ids, comma separated, from `paneler positions presets list`: halves, maximize, thirds, quarters') }),
     run: (c) => core('positions.presets.add', { sets: c.args.sets }),
   })
 
@@ -300,7 +300,7 @@ const layoutShortcut = Cli.create('shortcut', { description: 'A layout\'s global
 const layouts = Cli.create('layouts', {
   description:
     'Layouts: where each of your apps goes for one set of displays (browser on the left of the studio, Messages on the right of the laptop). ' +
-    'Save one from the windows as they are now, then put every window back with its shortcut, with `perch layouts apply`, ' +
+    'Save one from the windows as they are now, then put every window back with its shortcut, with `paneler layouts apply`, ' +
     'or by itself when those displays connect (auto). Windows match by app, then title. Windows on other Desktops (Spaces) ' +
     'can\'t be reached until you switch to that Desktop; apply reports them with the Desktop they were on',
 })
@@ -308,7 +308,7 @@ const layouts = Cli.create('layouts', {
   .command('show', { description: 'One layout with every window\'s app, title, display and frame', args: layoutArg, run: (c) => core('layouts.show', c.args) })
   .command('save', {
     description:
-      'Save where every window is now (minimized, full-screen and Perch\'s own windows are left out) as a layout. ' +
+      'Save where every window is now (minimized, full-screen and Paneler\'s own windows are left out) as a layout. ' +
       'Saving to an existing layout replaces its windows and answers what changed (added, removed, moved, unchanged). ' +
       'Use --new to only make a new layout, --update to only replace an existing one, and --dry-run to see what would change first. Names displays that have no key yet',
     args: layoutArg,
@@ -354,19 +354,19 @@ const layouts = Cli.create('layouts', {
 const action = z.enum(['next-display', 'previous-display', 'save-layout'])
   .describe(
     'next-display or previous-display: move the front window to the next or previous display (left to right, wrapping), keeping its place and share of the screen. ' +
-      'save-layout: open the Save Layout window, which updates a layout with the windows as they are now or saves them as a new one (`perch layouts save` does the same from here)',
+      'save-layout: open the Save Layout window, which updates a layout with the windows as they are now or saves them as a new one (`paneler layouts save` does the same from here)',
   )
 
 const shortcuts = Cli.create('shortcuts', {
-  description: 'Every shortcut, and the shortcuts for Perch\'s own actions (next-display, previous-display, save-layout). Positions and layouts set theirs with their own `shortcut set`',
+  description: 'Every shortcut, and the shortcuts for Paneler\'s own actions (next-display, previous-display, save-layout). Positions and layouts set theirs with their own `shortcut set`',
 })
   .command('check', {
     description: 'Problems with shortcuts: invalid, used twice, a macOS shortcut, or held by another app. Covers positions, layouts and actions',
     run: () => core('shortcuts.check'),
   })
-  .command('list', { description: 'Perch\'s own actions and their shortcuts', run: () => core('shortcuts.list') })
+  .command('list', { description: 'Paneler\'s own actions and their shortcuts', run: () => core('shortcuts.list') })
   .command('set', {
-    description: 'Give an action a shortcut, e.g. `perch shortcuts set next-display ctrl+opt+cmd+right`. No two actions, positions or layouts share one',
+    description: 'Give an action a shortcut, e.g. `paneler shortcuts set next-display ctrl+opt+cmd+right`. No two actions, positions or layouts share one',
     args: z.object({ action, shortcut: z.string().describe('e.g. ctrl+opt+cmd+right') }),
     run: (c) => core('shortcuts.set', c.args),
   })
@@ -394,8 +394,8 @@ const zonesEdge = Cli.create('edge', { description: 'What a window dropped at a 
 const zones = Cli.create('zones', {
   description:
     'Drag to snap: drag a window by its title bar and let go at a screen edge, or over a drop zone, and it snaps there. ' +
-    'A drop zone is a position you mark with `perch zones add`; zones show while you drag with the reveal key held (Shift by default). ' +
-    'An edge another display touches never snaps. While macOS\'s own tiling is on (System Settings › Desktop & Dock), Perch leaves the edges it tiles to macOS',
+    'A drop zone is a position you mark with `paneler zones add`; zones show while you drag with the reveal key held (Shift by default). ' +
+    'An edge another display touches never snaps. While macOS\'s own tiling is on (System Settings › Desktop & Dock), Paneler leaves the edges it tiles to macOS',
 })
   .command('status', {
     description: 'Whether drag to snap is on, the reveal key, what each edge snaps to, your drop zones on each display, and macOS\'s own tiling',
@@ -422,7 +422,7 @@ const zones = Cli.create('zones', {
     run: (c) => core('zones.hit', c.options),
   })
   .command('drop', {
-    description: 'Do what letting go of a dragged window at this point does: snap it to the edge or drop zone there. Never moves Perch\'s own windows',
+    description: 'Do what letting go of a dragged window at this point does: snap it to the edge or drop zone there. Never moves Paneler\'s own windows',
     options: z.object({ ...point, ...target, 'dry-run': z.boolean().optional() }),
     run: (c) => {
       const { 'dry-run': dryRun, ...rest } = c.options
@@ -430,41 +430,41 @@ const zones = Cli.create('zones', {
     },
   })
 
-const config = Cli.create('config', { description: 'perch.json, the one file that holds your displays and positions' })
-  .command('path', { description: 'Where perch.json and this Mac\'s own files are', run: () => core('config.path') })
+const config = Cli.create('config', { description: 'paneler.json, the one file that holds your displays and positions' })
+  .command('path', { description: 'Where paneler.json and this Mac\'s own files are', run: () => core('config.path') })
   .command('check', {
-    description: 'Check perch.json (or another file) for problems, without changing anything',
+    description: 'Check paneler.json (or another file) for problems, without changing anything',
     options: z.object({ file: z.string().optional().describe('Another file to check') }),
     run: (c) => core('config.check', { file: absolute(c.options.file) }),
   })
-  .command('show', { description: 'The whole of perch.json', run: () => core('config.show') })
+  .command('show', { description: 'The whole of paneler.json', run: () => core('config.show') })
 
 const sync = Cli.create('sync', {
-  description: 'Share positions between Macs: put perch.json in a folder your sync service keeps (iCloud Drive, Dropbox, Google Drive, Box)',
+  description: 'Share positions between Macs: put paneler.json in a folder your sync service keeps (iCloud Drive, Dropbox, Google Drive, Box)',
 })
   .command('status', { description: 'The settings folder, and any conflicting copies a sync service left', run: () => core('sync.status') })
   .command('folder', {
-    description: 'Use this folder for perch.json. If it already has one (from another Mac), this Mac uses it; else this Mac\'s file is copied there',
-    args: z.object({ path: z.string().describe('A folder, e.g. "~/Library/Mobile Documents/com~apple~CloudDocs/Perch"') }),
+    description: 'Use this folder for paneler.json. If it already has one (from another Mac), this Mac uses it; else this Mac\'s file is copied there',
+    args: z.object({ path: z.string().describe('A folder, e.g. "~/Library/Mobile Documents/com~apple~CloudDocs/Paneler"') }),
     run: (c) => core('sync.folder.set', { path: absolute(c.args.path) }),
   })
-  .command('reset', { description: 'Keep perch.json on this Mac only again', run: () => core('sync.folder.reset') })
+  .command('reset', { description: 'Keep paneler.json on this Mac only again', run: () => core('sync.folder.reset') })
 
-const login = Cli.create('login', { description: 'Whether Perch opens when you log in' })
-  .command('status', { description: 'Whether Perch opens at login', run: () => core('login.status') })
+const login = Cli.create('login', { description: 'Whether Paneler opens when you log in' })
+  .command('status', { description: 'Whether Paneler opens at login', run: () => core('login.status') })
   .command('set', {
     description: 'Turn Open at Login on or off (macOS lists it under System Settings › General › Login Items)',
     args: z.object({ state: z.enum(['on', 'off']) }),
     run: (c) => core('login.set', { on: c.args.state === 'on' }),
   })
 
-const updates = Cli.create('updates', { description: 'How Perch updates itself (this Mac only)' })
+const updates = Cli.create('updates', { description: 'How Paneler updates itself (this Mac only)' })
   .command('status', {
-    description: 'The version, whether Perch checks for updates every hour, whether it installs them by itself, and any update waiting to install',
+    description: 'The version, whether Paneler checks for updates every hour, whether it installs them by itself, and any update waiting to install',
     run: () => core('updates.status'),
   })
   .command('set', {
-    description: 'Turn the hourly check, or installing updates by itself, on or off. Installs happen once the Mac has been idle two minutes, or when Perch quits',
+    description: 'Turn the hourly check, or installing updates by itself, on or off. Installs happen once the Mac has been idle two minutes, or when Paneler quits',
     options: z.object({
       checks: onOff.optional().describe('Look for a new version every hour'),
       install: onOff.optional().describe('Download updates in the background and restart into them while the Mac is idle, instead of asking first'),
@@ -474,9 +474,9 @@ const updates = Cli.create('updates', { description: 'How Perch updates itself (
       install: c.options.install === undefined ? undefined : c.options.install === 'on',
     }),
   })
-  .command('check', { description: 'Look for a new version now (Perch shows what it finds)', run: () => core('updates.check') })
+  .command('check', { description: 'Look for a new version now (Paneler shows what it finds)', run: () => core('updates.check') })
   .command('install', {
-    description: 'Install the downloaded update now and restart Perch (shortcuts come back as it starts)',
+    description: 'Install the downloaded update now and restart Paneler (shortcuts come back as it starts)',
     run: () => core('updates.install'),
   })
 
@@ -551,21 +551,21 @@ const imports = Cli.create('import', { description: 'Bring window positions over
     }),
   })
 
-const command = Cli.create('command', { description: 'The perch command itself' })
+const command = Cli.create('command', { description: 'The paneler command itself' })
   .command('install', {
-    description: 'Link this command into ~/.local/bin, so `perch` works in any terminal. Another program called perch there is left alone. onPath says whether ~/.local/bin is on your PATH',
+    description: 'Link this command into ~/.local/bin, so `paneler` works in any terminal. Another program called paneler there is left alone. onPath says whether ~/.local/bin is on your PATH',
     run: () => core('command.install', { path: process.env.PATH }),
   })
 
 const tourStep = {
-  step: z.string().optional().describe('One step, by id from `perch tour status`'),
-  topic: z.string().optional().describe('Every step of one topic, by id from `perch tour status`'),
+  step: z.string().optional().describe('One step, by id from `paneler tour status`'),
+  topic: z.string().optional().describe('Every step of one topic, by id from `paneler tour status`'),
 }
 
 const tour = Cli.create('tour', {
   description:
-    'Perch\'s tour: the first-run steps and What\'s New after an update, one list of steps, each with the control it shows and the perch command that does the same. ' +
-    'It opens by itself only once, on the first run. Use `perch tour status` as a checklist when setting Perch up for someone',
+    'Paneler\'s tour: the first-run steps and What\'s New after an update, one list of steps, each with the control it shows and the paneler command that does the same. ' +
+    'It opens by itself only once, on the first run. Use `paneler tour status` as a checklist when setting Paneler up for someone',
 })
   .command('status', {
     description: 'Every topic and step: what this Mac has seen, what is new since, whether it applies here, and the command that does what the step\'s control does',
@@ -586,37 +586,37 @@ const tour = Cli.create('tour', {
     run: (c) => core('tour.done', c.options),
   })
   .command('reset', {
-    description: 'Forget what was seen, so the first run shows again the next time Perch starts (or one --step or --topic shows under What\'s New)',
+    description: 'Forget what was seen, so the first run shows again the next time Paneler starts (or one --step or --topic shows under What\'s New)',
     options: z.object(tourStep),
     run: (c) => core('tour.reset', c.options),
   })
 
-export const cli = Cli.create('perch', {
+export const cli = Cli.create('paneler', {
   description:
     'Snap windows to exact places you define, per display and resolution, with your own shortcuts. ' +
     'Words: a position is a named place for a window with a keyboard shortcut (like "Left half" or "Code"); ' +
     'it holds a frame (x, y, w, h) for each display, and can hold several frames on one display, which pressing the shortcut again steps through. ' +
     'A display key is the name you give a display (like "studio"). ' +
     'A layout remembers where each app\'s windows go for a set of displays, and puts them all back with one shortcut. ' +
-    'Actions are Perch\'s own shortcuts: next-display and previous-display move the front window to another display, and save-layout opens the Save Layout window (`perch shortcuts set`). ' +
-    'Drag to snap: a window let go of at a screen edge, or over a drop zone (a position marked with `perch zones add`), snaps there (`perch zones`). ' +
-    'To set Perch up for someone: run `perch doctor`, then `perch displays list`, then add positions with `perch positions add` and `perch positions frame set`, ' +
-    'or capture where a window is now with `perch positions capture`. ' +
-    'Everything the Perch window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing perch.json between Macs. ' +
-    'The tour (`perch tour status`) lists every feature with the command that does what its control does. ' +
+    'Actions are Paneler\'s own shortcuts: next-display and previous-display move the front window to another display, and save-layout opens the Save Layout window (`paneler shortcuts set`). ' +
+    'Drag to snap: a window let go of at a screen edge, or over a drop zone (a position marked with `paneler zones add`), snaps there (`paneler zones`). ' +
+    'To set Paneler up for someone: run `paneler doctor`, then `paneler displays list`, then add positions with `paneler positions add` and `paneler positions frame set`, ' +
+    'or capture where a window is now with `paneler positions capture`. ' +
+    'Everything the Paneler window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing paneler.json between Macs. ' +
+    'The tour (`paneler tour status`) lists every feature with the command that does what its control does. ' +
     'Coordinates are points; a frame is measured from its display\'s top-left corner.',
   // Set at build time from Info.plist (the Makefile's cli target).
-  version: process.env.PERCH_VERSION ?? 'dev',
+  version: process.env.PANELER_VERSION ?? 'dev',
   update: false,
 })
   .command('status', {
-    description: 'Permission, settings folder, positions, displays, problems in perch.json, shortcut problems, sync conflicts',
+    description: 'Permission, settings folder, positions, displays, problems in paneler.json, shortcut problems, sync conflicts',
     run: () => core('status'),
   })
   .command('doctor', {
     description:
-      'Check everything that can stop a shortcut from working: Accessibility, perch.json, shortcuts other apps hold, unnamed displays, ' +
-      'positions with no frame on a connected display, sync conflicts, Open at Login and the perch command. Each check has a status ' +
+      'Check everything that can stop a shortcut from working: Accessibility, paneler.json, shortcuts other apps hold, unnamed displays, ' +
+      'positions with no frame on a connected display, sync conflicts, Open at Login and the paneler command. Each check has a status ' +
       '(ok, warn, fail), what is wrong, and the command that fixes it. ok is false when anything fails',
     run: () => core('doctor', { path: process.env.PATH }),
   })
@@ -639,8 +639,8 @@ export const cli = Cli.create('perch', {
   .command('move', {
     description:
       'Move a window once, without a position. With --x --y --w --h: that exact frame. With only --display: onto that display, ' +
-      'keeping its place and share of the screen (a left half stays a left half). `perch move --display next` (or previous) ' +
-      'moves it to the next display left to right, wrapping around; give that a shortcut with `perch shortcuts set next-display <keys>`',
+      'keeping its place and share of the screen (a left half stays a left half). `paneler move --display next` (or previous) ' +
+      'moves it to the next display left to right, wrapping around; give that a shortcut with `paneler shortcuts set next-display <keys>`',
     options: z.object({
       x: frame.x.optional(),
       y: frame.y.optional(),

@@ -1,4 +1,4 @@
-// The EdDSA (Ed25519) key that signs Perch's updates. Sparkle checks
+// The EdDSA (Ed25519) key that signs Paneler's updates. Sparkle checks
 // every downloaded update against the public half, SUPublicEDKey in
 // Info.plist, before installing it.
 //

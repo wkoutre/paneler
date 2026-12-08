@@ -1,5 +1,5 @@
 name: Bug report
-description: A window went to the wrong place, a shortcut didn't work, or something in Perch broke.
+description: A window went to the wrong place, a shortcut didn't work, or something in Paneler broke.
 labels: ["bug"]
 body:
   - type: markdown
@@ -15,13 +15,13 @@ body:
   - type: textarea
     id: status
     attributes:
-      label: perch status
-      description: The output of `perch status`, and for a misplaced window `perch snap <position> --dry-run --json`. Replace anything private.
+      label: paneler status
+      description: The output of `paneler status`, and for a misplaced window `paneler snap <position> --dry-run --json`. Replace anything private.
       render: text
   - type: input
     id: version
     attributes:
-      label: Perch version
+      label: Paneler version
       placeholder: "0.1.0"
     validations:
       required: true

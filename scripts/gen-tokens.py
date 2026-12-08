@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generates Sources/Perch/DesignTokens.swift from Design/tokens.json.
+"""Generates Sources/Paneler/DesignTokens.swift from Design/tokens.json.
 
-Design/tokens.json is Perch's design system, the same file as the "Perch
+Design/tokens.json is Paneler's design system, the same file as the "Paneler
 design system" artifact's project/tokens.json. Edit the tokens there, then
 run `make tokens`. `make test` runs this with --check: it fails when the Swift
 file is out of date, or when a pair of colours the design system promises to
@@ -11,7 +11,7 @@ import json, re, sys, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "Design/tokens.json"
-OUT = ROOT / "Sources/Perch/DesignTokens.swift"
+OUT = ROOT / "Sources/Paneler/DesignTokens.swift"
 
 # (foreground, background, minimum ratio): every pairing the usage notes
 # promise. 4.5 for text, 3 for glyphs, control edges and large text.
@@ -85,7 +85,7 @@ def generate(t):
     out = ["// Generated from Design/tokens.json by scripts/gen-tokens.py. Do not edit.",
            "// Change the tokens there and run `make tokens`.", "",
            "import AppKit", "import SwiftUI", "",
-           "/// Perch's design tokens. See Design/tokens.json for what each is for.",
+           "/// Paneler's design tokens. See Design/tokens.json for what each is for.",
            "enum DS {"]
     out.append("    enum Palette {")
     for tok in t["color"]["tokens"]:
@@ -138,7 +138,7 @@ if problems:
 text = generate(tokens)
 if "--check" in sys.argv:
     if not OUT.exists() or OUT.read_text() != text:
-        sys.exit("gen-tokens: Sources/Perch/DesignTokens.swift is out of date; run `make tokens`")
+        sys.exit("gen-tokens: Sources/Paneler/DesignTokens.swift is out of date; run `make tokens`")
     print("gen-tokens: DesignTokens.swift is current and every contrast pair holds")
 else:
     OUT.write_text(text)

@@ -52,7 +52,7 @@ jobs:
             echo "swift=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Everything in PerchCore (config, display matching, frame math, shortcuts,
+  # Everything in PanelerCore (config, display matching, frame math, shortcuts,
   # every agent command against a fake window system) and the CLI, on Linux,
   # where a minute costs a tenth of a macOS one.
   core:
@@ -96,7 +96,7 @@ jobs:
       - run: ./scripts/check-bun.sh # the same check the release jobs make
       - run: swift --version
       - run: make build
-      - run: dist/Perch.app/Contents/Helpers/perch --version
+      - run: dist/Paneler.app/Contents/Helpers/paneler --version
       # Package.resolved pins Sparkle to a commit. A build that had to change
       # it means the committed pins are stale: run `swift package resolve`
       # on a Mac and commit the result.
@@ -135,7 +135,7 @@ jobs:
   #   cli/ dev dependencies                       patch and minor
   #   cli/ dependencies bundled in the app        patch only
   #   Sparkle (swift), other actions, majors      never: a person reviews them
-  # Sparkle installs every update Perch ships, and a third-party action
+  # Sparkle installs every update Paneler ships, and a third-party action
   # can run in the jobs that hold the signing keys, so neither merges itself.
   #
   # The merge is made with this run's token. A push made with GITHUB_TOKEN
@@ -226,7 +226,7 @@ jobs:
                   refuse="$name: ships inside the app ($type), so only patch updates merge themselves"; break
                 fi ;;
               swift)
-                refuse="$name: Sparkle installs Perch's updates, so a person reviews it"; break ;;
+                refuse="$name: Sparkle installs Paneler's updates, so a person reviews it"; break ;;
               *)
                 refuse="$name: no policy for $ecosystem"; break ;;
             esac

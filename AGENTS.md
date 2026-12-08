@@ -4,21 +4,21 @@ For coding agents and reviewers working in this repository. [CONTRIBUTING.md](CO
 
 ## Layout
 
-- `Sources/PerchCore`: Foundation only, builds and tests on Linux. Config (`perch.json`), display matching, frame math, shortcuts, validation, and `Agent`, which implements every command the CLI and the GUI run. It reaches windows only through the `WindowSystem` protocol, so the tests drive it with a fake (`Tests/PerchCoreTests/Fixtures.swift`).
-- `Sources/PerchSystem`: the macOS side of those protocols. Accessibility (`MacWindowSystem`), displays (CoreGraphics), Carbon hot keys (`HotKeys`).
-- `Sources/Perch`: the menu bar app. The socket server the CLI talks to, the config watcher, the Settings window, overlays, Sparkle.
-- `cli/`: the `perch` command (TypeScript, [incur](https://github.com/wevm/incur), compiled with Bun into `Contents/Helpers/perch`). It only describes commands and passes inputs to the app; every check and write happens in `Agent`.
-- `schema/perch.schema.json`: the file's JSON Schema. `SchemaTests` fails when Perch writes a key the schema lacks.
+- `Sources/PanelerCore`: Foundation only, builds and tests on Linux. Config (`paneler.json`), display matching, frame math, shortcuts, validation, and `Agent`, which implements every command the CLI and the GUI run. It reaches windows only through the `WindowSystem` protocol, so the tests drive it with a fake (`Tests/PanelerCoreTests/Fixtures.swift`).
+- `Sources/PanelerSystem`: the macOS side of those protocols. Accessibility (`MacWindowSystem`), displays (CoreGraphics), Carbon hot keys (`HotKeys`).
+- `Sources/Paneler`: the menu bar app. The socket server the CLI talks to, the config watcher, the Settings window, overlays, Sparkle.
+- `cli/`: the `paneler` command (TypeScript, [incur](https://github.com/wevm/incur), compiled with Bun into `Contents/Helpers/paneler`). It only describes commands and passes inputs to the app; every check and write happens in `Agent`.
+- `schema/paneler.schema.json`: the file's JSON Schema. `SchemaTests` fails when Paneler writes a key the schema lacks.
 
 ## Rules
 
 - **One source of truth.** A command exists once, in `Agent.handle`. The Settings window and the menu call the same commands through the agent queue; the CLI sends them over the socket. Anything the GUI can do, the CLI can do, with the same name. A new GUI control needs its command in the same PR.
-- **The app is the only writer of perch.json.** The CLI never opens the file. Writes are atomic and `0600`.
+- **The app is the only writer of paneler.json.** The CLI never opens the file. Writes are atomic and `0600`.
 - **Accessibility calls stay off the main thread**, on the agent's serial queue, with a short messaging timeout. The main thread never waits on that queue (a hung app would freeze the menu bar). The GUI calls the agent asynchronously.
 - **No event taps, no Input Monitoring.** Shortcuts are Carbon `RegisterEventHotKey`. macOS refuses Option-only and Shift-only shortcuts; `Shortcut` refuses them first with a clear message. Drag to snap (`DragSnap`) watches the left mouse button and modifier keys with a listen-only `NSEvent` global monitor, which needs no Input Monitoring; it finds the moving window through `CGWindowList`, not Accessibility, and moves it with `zones.drop` on the agent queue.
-- **Coordinates are points, top-left origin** (AX and `CGDisplayBounds`), everywhere in PerchCore and perch.json. Convert to Cocoa coordinates only at the AppKit edge (`Coordinates`).
-- **Errors are `PerchError` with a stable code and a hint** that names the command that fixes it. Agents read the code; don't rename codes.
-- **Never touch real settings in tests.** Set `PERCH_HOME` to a temporary folder (`make test-live` does).
+- **Coordinates are points, top-left origin** (AX and `CGDisplayBounds`), everywhere in PanelerCore and paneler.json. Convert to Cocoa coordinates only at the AppKit edge (`Coordinates`).
+- **Errors are `PanelerError` with a stable code and a hint** that names the command that fixes it. Agents read the code; don't rename codes.
+- **Never touch real settings in tests.** Set `PANELER_HOME` to a temporary folder (`make test-live` does).
 - **No network** beyond Sparkle's update check. No telemetry.
 
 ## Building
@@ -29,13 +29,13 @@ On Linux (cloud sessions, CI's `core` job) `swift test` and `make test-cli` run 
 
 ## Testing
 
-- PerchCore: `make test`. A bug fix adds its failing case in the same commit.
+- PanelerCore: `make test`. A bug fix adds its failing case in the same commit.
 - CLI: `make test-cli`, against a stand-in socket.
-- Live: `make test-live` on a logged-in Mac whose build has Accessibility. It opens its own window (never a real app's), drives it only through `perch`, and checks each move by reading the window back. Run it for any change to `PerchSystem`, the app, or how a frame is computed.
+- Live: `make test-live` on a logged-in Mac whose build has Accessibility. It opens its own window (never a real app's), drives it only through `paneler`, and checks each move by reading the window back. Run it for any change to `PanelerSystem`, the app, or how a frame is computed.
 
 ## The tour
 
-Perch has a tour: the first run and What's New, both drawn from the steps in `Tour/tour.json` ([docs/tour.md](docs/tour.md) says how it works and how to edit it). It is only useful while it is true, so every change is weighed against it.
+Paneler has a tour: the first run and What's New, both drawn from the steps in `Tour/tour.json` ([docs/tour.md](docs/tour.md) says how it works and how to edit it). It is only useful while it is true, so every change is weighed against it.
 
 `make test` fails when a new Settings page, setting control, command group or macOS permission has no step. It can't see a new command inside a group that already has a step, a new option, or a control that now does something else. Those, and everything below, take judgment, and it is yours to apply on every change:
 
@@ -49,15 +49,15 @@ Perch has a tour: the first run and What's New, both drawn from the steps in `To
 
 **Remove a step** when its feature is gone, and add its id to `retired`.
 
-When unsure whether a change is worth showing again, ask what a person who set Perch up a month ago would be surprised by. If nothing, leave the revision alone.
+When unsure whether a change is worth showing again, ask what a person who set Paneler up a month ago would be surprised by. If nothing, leave the revision alone.
 
 Writing a step:
 
 - Two or three plain sentences: what the thing is for, then what happens when the control is used. No feature lists, no exclamation marks, no dashes as punctuation, no "simply" or "just".
 - Say what macOS will show before the button that makes it show.
 - A step holds the real control, the one its page has, never a picture or a link to documentation.
-- Every step with a control names the `perch` command that does the same (`cli`). If the control has no command, add the command in the same PR. `cliWhy` is only for what macOS lets only a person do.
-- Only what nobody can use Perch without goes in tier `essential`, which is capped at six steps. Everything else is tier `more`.
+- Every step with a control names the `paneler` command that does the same (`cli`). If the control has no command, add the command in the same PR. `cliWhy` is only for what macOS lets only a person do.
+- Only what nobody can use Paneler without goes in tier `essential`, which is capped at six steps. Everything else is tier `more`.
 - The tour never opens by itself except once, on the first run. Don't add anything that opens a window after an update, on a shortcut, or on a timer. The menu bar dot is the only cue, and it never stores anything.
 
 Reviewing a pull request, check each of these and say which you checked:
@@ -65,12 +65,12 @@ Reviewing a pull request, check each of these and say which you checked:
 1. Does the diff add or change something a person sees, can do, or is asked to allow? Then `Tour/tour.json` should have changed. A `Tour: none` line on such a PR is a finding.
 2. Does a changed step still describe what its control does after this diff? Read the step's body against the code it drives.
 3. If an existing feature behaves differently, was `revision` raised with a `changed` sentence that names the difference?
-4. Does anything new in the GUI have its `perch` command, and does the step show it?
+4. Does anything new in the GUI have its `paneler` command, and does the step show it?
 5. Is the PR's `Tour:` line true?
 
 ## The changelog
 
-Release notes come from git: `scripts/gen-changelog.py` reads the squash commits since the last `vX.Y.Z` tag, minus version bumps, Dependabot, and commits that only touch what release.yml's `paths-ignore` skips. So the PR title is the line. Write it for someone who uses Perch. A `Changelog: <line>` in the squash message replaces it; `Changelog: none` leaves a change out. Never add a CHANGELOG file.
+Release notes come from git: `scripts/gen-changelog.py` reads the squash commits since the last `vX.Y.Z` tag, minus version bumps, Dependabot, and commits that only touch what release.yml's `paths-ignore` skips. So the PR title is the line. Write it for someone who uses Paneler. A `Changelog: <line>` in the squash message replaces it; `Changelog: none` leaves a change out. Never add a CHANGELOG file.
 
 ## Releasing
 

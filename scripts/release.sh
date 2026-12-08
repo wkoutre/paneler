@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the release zip of Perch.app, with its SHA-256 and a Homebrew cask
+# Builds the release zip of Paneler.app, with its SHA-256 and a Homebrew cask
 # that points at it.
 #
 # Signing and notarization run only when their variables are set, so the same
@@ -15,14 +15,14 @@
 #                       signs the zip for Sparkle and writes dist/appcast.xml
 # REQUIRE_SIGNING=1 fails instead of falling back to an unsigned build.
 #
-# Output in dist/: Perch-<version>.zip, Perch-macos.zip (the same file),
-# SHA256SUMS, perch.rb, and appcast.xml when UPDATE_KEY is set.
+# Output in dist/: Paneler-<version>.zip, Paneler-macos.zip (the same file),
+# SHA256SUMS, paneler.rb, and appcast.xml when UPDATE_KEY is set.
 set -eu
 cd "$(dirname "$0")/.."
 
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
-APP=dist/Perch.app
-ZIP=dist/Perch-$VERSION.zip
+APP=dist/Paneler.app
+ZIP=dist/Paneler-$VERSION.zip
 SIGN_IDENTITY=${SIGN_IDENTITY:-}
 NOTARY_KEY=${NOTARY_KEY:-}
 NOTARY_KEY_ID=${NOTARY_KEY_ID:-}
@@ -30,7 +30,7 @@ NOTARY_ISSUER=${NOTARY_ISSUER:-}
 NOTARY_APPLE_ID=${NOTARY_APPLE_ID:-}
 NOTARY_PASSWORD=${NOTARY_PASSWORD:-}
 UPDATE_KEY=${UPDATE_KEY:-}
-REPO=${GITHUB_REPOSITORY:-wkoutre/perch}
+REPO=${GITHUB_REPOSITORY:-wkoutre/paneler}
 BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Info.plist)
 PUBLIC_KEY=$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' Info.plist 2>/dev/null || true)
 
@@ -101,11 +101,11 @@ else
 fi
 
 # The same zip under a name that never changes, so a page can always link
-# releases/latest/download/Perch-macos.zip.
-cp "$ZIP" dist/Perch-macos.zip
-(cd dist && shasum -a 256 "Perch-$VERSION.zip" Perch-macos.zip > SHA256SUMS)
+# releases/latest/download/Paneler-macos.zip.
+cp "$ZIP" dist/Paneler-macos.zip
+(cd dist && shasum -a 256 "Paneler-$VERSION.zip" Paneler-macos.zip > SHA256SUMS)
 SHA=$(head -1 dist/SHA256SUMS | cut -d' ' -f1)
-sed -e "s/@VERSION@/$VERSION/" -e "s/@SHA256@/$SHA/" packaging/homebrew/perch.rb.in > dist/perch.rb
+sed -e "s/@VERSION@/$VERSION/" -e "s/@SHA256@/$SHA/" packaging/homebrew/paneler.rb.in > dist/paneler.rb
 
 # The Sparkle feed for this one release. Apps read it at
 # releases/latest/download/appcast.xml, so it goes live when the draft is
@@ -119,16 +119,16 @@ if [ -n "$UPDATE_KEY" ]; then
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>Perch</title>
+    <title>Paneler</title>
     <link>https://github.com/$REPO</link>
     <item>
-      <title>Perch $VERSION</title>
+      <title>Paneler $VERSION</title>
       <pubDate>$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
       <sparkle:version>$BUILD</sparkle:version>
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>$MIN_OS</sparkle:minimumSystemVersion>
       <sparkle:releaseNotesLink>https://github.com/$REPO/releases/tag/v$VERSION</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/$REPO/releases/download/v$VERSION/Perch-$VERSION.zip"
+      <enclosure url="https://github.com/$REPO/releases/download/v$VERSION/Paneler-$VERSION.zip"
                  length="$LENGTH" type="application/octet-stream"
                  sparkle:edSignature="$SIGNATURE"/>
     </item>

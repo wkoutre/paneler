@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes Perch's changelog from git history: one entry per release tag.
+"""Writes Paneler's changelog from git history: one entry per release tag.
 
 There is no changelog file to keep up to date. Every merge to main is one
 squash commit whose subject is the pull request's title, and every release is
@@ -9,7 +9,7 @@ its tag and the one before, and this script reads them:
 - A commit that only touches what the release workflow ignores (its
   `paths-ignore`: docs, tests, CI) changed nothing anyone runs, so it is left
   out. That list is read from .github/workflows/release.yml, not repeated here.
-- The release bot's version bumps ("perch 0.3.22") and Dependabot's
+- The release bot's version bumps ("paneler 0.3.22") and Dependabot's
   dependency updates ("Bump x from 1 to 2") are left out.
 - The line is the commit's subject, with its "(#123)" kept as the pull
   request's number. A "Changelog:" line in the commit message replaces it;
@@ -38,10 +38,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ".github/workflows/release.yml"
-DEFAULT_REPO = "wkoutre/perch"
+DEFAULT_REPO = "wkoutre/paneler"
 
 TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
-BUMP = re.compile(r"^perch \d+\.\d+\.\d+(?: \[skip ci\])?$")
+# "perch X.Y.Z": bumps from before the app was renamed Paneler (0.1.16 and earlier).
+BUMP = re.compile(r"^(?:paneler|perch) \d+\.\d+\.\d+(?: \[skip ci\])?$")
 # Dependabot's dependency updates: nothing a person notices on its own.
 DEPENDENCY = re.compile(r"^Bump \S+ from \S+ to \S+")
 PR = re.compile(r"\s*\(#(\d+)\)\s*$")
@@ -169,10 +170,11 @@ def self_test():
 
     expect("subject and number", entry("Fit numbers on one line (#91)", ""), {"text": "Fit numbers on one line", "pr": 91})
     expect("no number", entry("A plain commit", ""), {"text": "A plain commit", "pr": None})
-    expect("bump", entry("perch 0.3.22 [skip ci]", ""), None)
-    expect("old bump", entry("perch 0.3.11", ""), None)
+    expect("bump", entry("paneler 0.3.22 [skip ci]", ""), None)
+    expect("old bump", entry("paneler 0.3.11", ""), None)
+    expect("bump from before the rename", entry("perch 0.1.16 [skip ci]", ""), None)
     expect("dependency update", entry("Bump typescript from 5.9.3 to 7.0.2 in /cli (#7)", ""), None)
-    expect("a fix that names a version stays", entry("Permissions page: say why; perch 0.3.1 (#3)", "")["pr"], 3)
+    expect("a fix that names a version stays", entry("Permissions page: say why; paneler 0.3.1 (#3)", "")["pr"], 3)
     expect("Changelog: rewords", entry("CI: idle cost (#70)", "Body.\n\nChangelog: Sidebar rows redraw less.\n"),
            {"text": "Sidebar rows redraw less.", "pr": 70})
     expect("Changelog: none hides", entry("Refactor (#5)", "Changelog: none"), None)
@@ -202,17 +204,17 @@ def self_test():
             run("-c", "commit.gpgsign=false", "commit", "-q", "-m", message)
 
         run("init", "-q", "-b", "main")
-        commit("perch 0.1.0", "Info.plist", "2026-01-01T10:00:00Z")
+        commit("paneler 0.1.0", "Info.plist", "2026-01-01T10:00:00Z")
         commit("First feature (#1)", "Sources/a.swift", "2026-01-01T11:00:00Z")
         run("tag", "v0.1.0")
         commit("Docs only (#2)", "README.md", "2026-01-02T10:00:00Z")
         commit("Tests and CI only (#3)", "Tests/x.swift", "2026-01-02T11:00:00Z")
         commit("A fix (#4)", "Sources/b.swift", "2026-01-02T12:00:00Z")
         commit("Internal (#5)\n\nChangelog: none", "Sources/c.swift", "2026-01-02T13:00:00Z")
-        commit("perch 0.1.1 [skip ci]", "Info.plist", "2026-01-03T09:00:00Z")
+        commit("paneler 0.1.1 [skip ci]", "Info.plist", "2026-01-03T09:00:00Z")
         run("tag", "v0.1.1")
         commit("CI only (#6)", ".github/workflows/x.yml", "2026-01-04T09:00:00Z")
-        commit("perch 0.1.2 [skip ci]", "Info.plist", "2026-01-04T10:00:00Z")
+        commit("paneler 0.1.2 [skip ci]", "Info.plist", "2026-01-04T10:00:00Z")
         run("tag", "v0.1.2")
         commit("Not yet released (#7)", "Sources/d.swift", "2026-01-05T10:00:00Z")
         run("tag", "not-a-version")
