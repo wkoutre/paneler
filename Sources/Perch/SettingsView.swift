@@ -44,6 +44,7 @@ struct PageContent: View {
         Banners(model: model)
         switch model.page {
         case .positions: PositionsPane(model: model, actions: actions)
+        case .zones: ZonesPane(model: model)
         case .layouts: LayoutsPane(model: model)
         case .displays: DisplaysPane(model: model)
         case .health: HealthPane(model: model, actions: actions)
@@ -79,6 +80,7 @@ extension Page {
     var tile: Color {
         switch self {
         case .positions: DS.Palette.tileSky
+        case .zones: DS.Palette.tileSky
         case .layouts: DS.Palette.tileTeal
         case .displays: DS.Palette.tileViolet
         case .health: DS.Palette.tileRose
@@ -96,7 +98,7 @@ struct NavColumn: View {
         VStack(alignment: .leading, spacing: DS.Space.space4) {
             NavHeader(model: model)
             VStack(alignment: .leading, spacing: DS.Space.space1) {
-                ForEach([Page.positions, .layouts, .displays]) { NavRow(model: model, page: $0) }
+                ForEach([Page.positions, .zones, .layouts, .displays]) { NavRow(model: model, page: $0) }
             }
             VStack(alignment: .leading, spacing: DS.Space.space1) {
                 ForEach([Page.health, .general]) { NavRow(model: model, page: $0) }

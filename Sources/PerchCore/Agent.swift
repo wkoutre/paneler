@@ -23,9 +23,12 @@ public protocol AgentHost: Sendable {
     func updateSettings(_ change: UpdateChange?) throws -> UpdateState
     /// Checks for an update now, or installs the downloaded one and restarts.
     func updateNow(_ action: UpdateAction) throws -> UpdateState
+    /// macOS's own edge tiling settings; nil when only the app can read them.
+    func systemTiling() -> SystemTiling?
 }
 
 extension AgentHost {
+    public func systemTiling() -> SystemTiling? { nil }
     public func commandLink(shellPath: String?) -> CommandLink? { nil }
     public func updateSettings(_ change: UpdateChange?) throws -> UpdateState {
         throw PerchError(.notAvailable, "Updates need the Perch app running.", hint: "Open Perch.app, then run `perch updates status`.")
@@ -127,6 +130,7 @@ public final class Agent: @unchecked Sendable {
         "positions.shortcut.set", "positions.shortcut.clear", "positions.frame.set", "positions.frame.remove", "positions.capture", "positions.presets.list", "positions.presets.add",
         "layouts.list", "layouts.show", "layouts.save", "layouts.apply", "layouts.rename", "layouts.remove",
         "layouts.shortcut.set", "layouts.shortcut.clear", "layouts.auto", "layouts.forget",
+        "zones.status", "zones.set", "zones.edge.set", "zones.add", "zones.remove", "zones.hit", "zones.drop",
         "snap", "move", "preview", "shortcuts.check", "shortcuts.list", "shortcuts.set", "shortcuts.clear",
         "config.path", "config.check", "config.show",
         "sync.status", "sync.folder.set", "sync.folder.reset",
@@ -178,6 +182,13 @@ public final class Agent: @unchecked Sendable {
         case "layouts.shortcut.clear": return try changing { try layoutsShortcutClear(input, &$0) }
         case "layouts.auto": return try changing { try layoutsAuto(input, &$0) }
         case "layouts.forget": return try changing { try layoutsForgetApp(input, &$0) }
+        case "zones.status": return try zonesStatus()
+        case "zones.set": return try changing { try zonesSet(input, &$0) }
+        case "zones.edge.set": return try changing { try zonesEdgeSet(input, &$0) }
+        case "zones.add": return try changing { try zonesMark(input, &$0, on: true) }
+        case "zones.remove": return try changing { try zonesMark(input, &$0, on: false) }
+        case "zones.hit": return try zonesHit(input)
+        case "zones.drop": return try zonesDrop(input)
         case "snap": return try snap(input)
         case "move": return try move(input)
         case "preview": return try preview(input)
@@ -402,8 +413,10 @@ public final class Agent: @unchecked Sendable {
         var keys: String?
         var display: String?
         var fallback: String?
+        var dropZone: Bool?
         var frames: [FrameSpec]
         init(_ s: Position) {
+            dropZone = s.dropZone
             id = s.id
             name = s.name
             shortcut = s.shortcut
@@ -458,7 +471,14 @@ public final class Agent: @unchecked Sendable {
 
     func positionsRemove(_ input: Input, _ config: inout PerchConfig) throws -> Removed {
         let i = try positionIndex(try input.requireString("position"), in: config)
-        return Removed(removed: config.positions.remove(at: i).id)
+        let id = config.positions.remove(at: i).id
+        // A screen edge that snapped to it goes back to its default, unless a
+        // ready-made position of the same id is still there to snap to.
+        if var edges = config.zones.edges, DropZones.position(id, in: config) == nil {
+            for (edge, target) in edges where target == id { edges[edge] = nil }
+            config.zones.edges = edges.isEmpty ? nil : edges
+        }
+        return Removed(removed: id)
     }
 
     func positionsSet(_ input: Input, _ config: inout PerchConfig) throws -> PositionView {

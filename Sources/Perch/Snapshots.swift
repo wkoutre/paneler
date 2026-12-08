@@ -36,6 +36,23 @@ enum Snapshots {
             ToastView(text: "Saved Browser left.", status: .ok)
             ToastView(text: "Perch doesn't snap or save its own windows. Click the window you want, then press the shortcut again.", status: .warn)
         }.background(DS.Palette.canvas)) }, NSSize(width: 520, height: 220), false))
+        shots.append(("drop-zones", {
+            // Two zones while dragging with Shift held, the pointer over Chat.
+            let state = DropOverlayState()
+            state.display = Rect(x: 0, y: 0, w: 1200, h: 750)
+            state.zones = [ShownZone(position: "browser", name: "Browser", rect: Rect(x: 0, y: 25, w: 780, h: 725)),
+                           ShownZone(position: "chat", name: "Chat", rect: Rect(x: 780, y: 25, w: 420, h: 725))]
+            state.hit = ZoneHit(kind: .zone, edge: nil, position: "chat", name: "Chat", displayID: 1,
+                                target: Rect(x: 780, y: 25, w: 420, h: 725))
+            return NSHostingView(rootView: DropOverlayView(state: state).background(DS.Palette.canvas))
+        }, NSSize(width: 1200, height: 750), false))
+        shots.append(("drop-edge", {
+            let state = DropOverlayState()
+            state.display = Rect(x: 0, y: 0, w: 1200, h: 750)
+            state.hit = ZoneHit(kind: .edge, edge: .left, position: "left-half", name: "Left Half", displayID: 1,
+                                target: Rect(x: 0, y: 25, w: 600, h: 725))
+            return NSHostingView(rootView: DropOverlayView(state: state).background(DS.Palette.canvas))
+        }, NSSize(width: 1200, height: 750), false))
         shots.append(("presets", { NSHostingView(rootView: PresetsSheet(model: model, close: {})) }, PresetsSheet.size, false))
 
         var queue = [(String, NSAppearance.Name)]()
