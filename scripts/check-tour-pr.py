@@ -5,7 +5,7 @@ scripts/gen-tour.py checks what can be read from the code: every page,
 command, setting and permission has a step. This checks what only a pull
 request shows: that someone decided what the change means for the tour.
 
-  1. A PR that changes what ships (the app or the `perch` command)
+  1. A PR that changes what ships (the app or the `paneler` command)
      either changes Tour/tour.json or says, on a "Tour:" line in its
      description, why the tour stays as it is.
   2. A step's revision never goes down, and a raised revision comes with a
@@ -32,7 +32,7 @@ TOUR = "Tour/tour.json"
 SHIPS = re.compile(r"^(Sources/|cli/src/|Info\.plist$|scripts/[^/]+\.entitlements$)")
 # The tour's own code and what gen-tour.py writes: changing how the tour is
 # drawn is not a feature to tell people about.
-TOUR_CODE = re.compile(r"^(Sources/Perch/Tour/|Sources/PerchCore/(Tour[^/]*|AgentTour)\.swift$)")
+TOUR_CODE = re.compile(r"^(Sources/Paneler/Tour/|Sources/PanelerCore/(Tour[^/]*|AgentTour)\.swift$)")
 
 NO_CHANGE = re.compile(r"^(none|no changes?(?: needed)?|unchanged|not needed|n/a)\b[\s,.:;()\-–—]*(.*)$", re.I)
 MIN_REASON_WORDS = 3
@@ -88,13 +88,13 @@ def check_history(base, head):
     before, after = steps_of(base), steps_of(head)
     retired = set(head.get("retired") or [])
     for gone in sorted(set(base.get("retired") or []) - retired):
-        problems.append(f"\"{gone}\" was taken off the retired list. A retired id stays retired: Perch may still remember it as seen.")
+        problems.append(f"\"{gone}\" was taken off the retired list. A retired id stays retired: Paneler may still remember it as seen.")
     for sid, old in before.items():
         new = after.get(sid)
         if new is None:
             if sid not in retired:
                 problems.append(f"Step \"{sid}\" was removed (or renamed). Add \"{sid}\" to \"retired\" in {TOUR}: "
-                                "Perch remembers a step by its id, so an id is never used again for another step. "
+                                "Paneler remembers a step by its id, so an id is never used again for another step. "
                                 "A step that only moved or was reworded keeps its id.")
             continue
         was, now = old.get("revision", 1), new.get("revision", 1)
@@ -136,9 +136,9 @@ def self_test():
             ok = False
             print(f"self-test failed: {name}: {got!r}", file=sys.stderr)
 
-    app, tour = ["Sources/Perch/SettingsView.swift"], [TOUR]
+    app, tour = ["Sources/Paneler/SettingsView.swift"], [TOUR]
     expect("docs only", check_note(["README.md", "docs/tour.md", ".github/workflows/test.yml"], ""), False)
-    expect("tests only", check_note(["Tests/PerchCoreTests/X.swift", "cli/test/cli.test.ts"], None), False)
+    expect("tests only", check_note(["Tests/PanelerCoreTests/X.swift", "cli/test/cli.test.ts"], None), False)
     expect("dependency bump", check_note(["cli/bun.lock", "cli/package.json", "Package.resolved"], ""), False)
     expect("app change, nothing said", check_note(app, "## What changes\nA new page."), True)
     expect("app change with the tour", check_note(app + tour, ""), False)
@@ -151,10 +151,10 @@ def self_test():
     expect("says added, tour untouched", check_note(app, "Tour: added a step for the new page"), True)
     expect("says added, tour changed", check_note(app + tour, "Tour: added a step for the new page"), False)
     expect("says none, tour changed", check_note(app + tour, "Tour: none, nothing to see here"), True)
-    expect("the tour's own code", check_note(["Sources/Perch/Tour/TourView.swift", "Sources/PerchCore/TourRegistry.swift",
-                                               "Sources/PerchCore/AgentTour.swift"], ""), False)
-    expect("the core", check_note(["Sources/PerchCore/Agent.swift"], ""), True)
-    expect("the system side", check_note(["Sources/PerchSystem/HotKeys.swift"], ""), True)
+    expect("the tour's own code", check_note(["Sources/Paneler/Tour/TourView.swift", "Sources/PanelerCore/TourRegistry.swift",
+                                               "Sources/PanelerCore/AgentTour.swift"], ""), False)
+    expect("the core", check_note(["Sources/PanelerCore/Agent.swift"], ""), True)
+    expect("the system side", check_note(["Sources/PanelerSystem/HotKeys.swift"], ""), True)
     expect("the command", check_note(["cli/src/bin.ts"], ""), True)
     expect("an entitlement", check_note(["scripts/app.entitlements"], ""), True)
 
@@ -175,7 +175,7 @@ def self_test():
     expect("reworded is a note", check_history(t(one), t({**one, "body": "Second."}))[1], True)
     expect("reworded is no problem", check_history(t(one), t({**one, "body": "Second."}))[0], False)
     expect("new step is a note", check_history(t(one), t(one, {**one, "id": "two"}))[1], True)
-    expect("new command is a note", check_history(t(one), t({**one, "cli": "perch x"}))[1], True)
+    expect("new command is a note", check_history(t(one), t({**one, "cli": "paneler x"}))[1], True)
     exempted = t(one); exempted["exempt"] = {"pages": {"about": "Has nothing to set up."}}
     expect("new exemption is a note", check_history(t(one), exempted)[1], True)
     expect("new exemption is no problem", check_history(t(one), exempted)[0], False)

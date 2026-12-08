@@ -1,4 +1,4 @@
-// Draws Perch's app icon: a window settled into its spot on a grid.
+// Draws Paneler's app icon: a window settled into its spot on a grid.
 // Usage: swift make-icon.swift <out.png> [size]
 import AppKit
 import CoreGraphics

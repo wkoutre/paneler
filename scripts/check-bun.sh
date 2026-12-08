@@ -1,5 +1,5 @@
 #!/bin/sh
-# Bun compiles the perch command that ships inside the signed app, and
+# Bun compiles the paneler command that ships inside the signed app, and
 # setup-bun fetches Bun by version number alone. This compares the installed
 # binary with the checksum of the official build, so a swapped download or a
 # poisoned cache can't reach the job that holds the signing keys.

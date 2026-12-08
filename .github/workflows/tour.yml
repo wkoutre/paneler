@@ -1,7 +1,7 @@
 name: tour
-# The tour (docs/tour.md) is Perch's first-run flow and its What's New.
+# The tour (docs/tour.md) is Paneler's first-run flow and its What's New.
 # It only stays true if every change that ships is weighed against it, so a
-# pull request that changes the app or the perch command must
+# pull request that changes the app or the paneler command must
 # either change Tour/tour.json or say on a "Tour:" line in its description why
 # the tour stays as it is. Also checked: a step's revision only goes up, and a
 # removed step's id is retired (scripts/check-tour-pr.py has the rules).

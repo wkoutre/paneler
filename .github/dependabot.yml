@@ -1,4 +1,4 @@
-# Update PRs for what Perch pins by hand: the actions (pinned to commits),
+# Update PRs for what Paneler pins by hand: the actions (pinned to commits),
 # Sparkle (Package.swift and Package.resolved) and the command's packages
 # (cli/bun.lock). Bun itself is pinned in the workflows and checked by
 # scripts/check-bun.sh; update those together.

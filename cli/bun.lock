@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "perch-cli",
+      "name": "paneler-cli",
       "dependencies": {
         "incur": "0.11.0",
       },

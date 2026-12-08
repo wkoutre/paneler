@@ -1,5 +1,5 @@
 name: Feature request
-description: Something Perch should do.
+description: Something Paneler should do.
 labels: ["enhancement"]
 body:
   - type: textarea

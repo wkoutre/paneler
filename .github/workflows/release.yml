@@ -4,7 +4,7 @@ name: release
 #   version  picks the version and tags it (no secrets, can push):
 #              - Info.plist's version has no tag yet (a PR set it, e.g. 0.4.0):
 #                release it as is, no bump commit
-#              - it is already tagged: bump the patch, commit "perch X.Y.Z"
+#              - it is already tagged: bump the patch, commit "paneler X.Y.Z"
 #                to main, tag that commit
 #   release  builds, signs, notarizes, staples, then PUBLISHES the GitHub
 #            Release (zip, SHA256SUMS, cask, appcast.xml). Publishing is what
@@ -183,7 +183,7 @@ jobs:
           if git rev-parse -q --verify "refs/tags/v$current" >/dev/null; then
             version=$(./scripts/set-version.sh patch)
             git add Info.plist
-            git commit -m "perch $version [skip ci]"
+            git commit -m "paneler $version [skip ci]"
             git tag "v$version"
             # Someone may have merged docs while this ran; replay on top, retry once.
             if ! git push --atomic origin HEAD:main "v$version"; then
@@ -288,7 +288,7 @@ jobs:
           # The notes are this release's entry in the changelog
           # (scripts/gen-changelog.py), read from the squash commits.
           python3 scripts/gen-changelog.py --markdown "$VERSION" > "$RUNNER_TEMP/notes.md"
-          files="dist/Perch-$VERSION.zip dist/Perch-macos.zip dist/SHA256SUMS dist/perch.rb dist/appcast.xml"
+          files="dist/Paneler-$VERSION.zip dist/Paneler-macos.zip dist/SHA256SUMS dist/paneler.rb dist/appcast.xml"
           # Upload everything to a draft first, then publish in one step, so
           # the appcast never goes live before the zip it points at. Each try
           # starts from what GitHub has now, so a call that answered 500 but
@@ -301,7 +301,7 @@ jobs:
               gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber $files || return 1
             else
               gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-                --title "Perch $VERSION" --notes-file "$RUNNER_TEMP/notes.md" $files || return 1
+                --title "Paneler $VERSION" --notes-file "$RUNNER_TEMP/notes.md" $files || return 1
             fi
             gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           }
@@ -317,7 +317,7 @@ jobs:
             sleep $((attempt * 20))
           done
           {
-            echo "### Published Perch $VERSION"
+            echo "### Published Paneler $VERSION"
             echo '```'
             cat dist/SHA256SUMS
             echo '```'
@@ -334,14 +334,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Update Casks/perch.rb in wkoutre/homebrew-tap
+      - name: Update Casks/paneler.rb in wkoutre/homebrew-tap
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
           DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
         run: |
           if [ -z "$DEPLOY_KEY" ]; then
-            echo "::warning::HOMEBREW_TAP_DEPLOY_KEY isn't set in the homebrew-tap environment; copy perch.rb from the v$VERSION release into the tap by hand."
+            echo "::warning::HOMEBREW_TAP_DEPLOY_KEY isn't set in the homebrew-tap environment; copy paneler.rb from the v$VERSION release into the tap by hand."
             exit 0
           fi
           (umask 077 && printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/tap_key")
@@ -350,17 +350,24 @@ jobs:
           export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/tap_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
           trap 'rm -f "$RUNNER_TEMP/tap_key"' EXIT
 
-          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern perch.rb --dir "$RUNNER_TEMP"
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern paneler.rb --dir "$RUNNER_TEMP"
           git clone --depth 1 git@github.com:wkoutre/homebrew-tap.git "$RUNNER_TEMP/tap"
           cd "$RUNNER_TEMP/tap"
           mkdir -p Casks
-          cp "$RUNNER_TEMP/perch.rb" Casks/perch.rb
-          if git diff --quiet -- Casks/perch.rb && git ls-files --error-unmatch Casks/perch.rb >/dev/null 2>&1; then
-            echo "The tap already has Perch $VERSION."
+          cp "$RUNNER_TEMP/paneler.rb" Casks/paneler.rb
+          # Paneler was called Perch: retire the old cask and tell brew it was
+          # renamed, so `brew upgrade` carries existing installs over.
+          if [ -e Casks/perch.rb ]; then git rm -q Casks/perch.rb; fi
+          [ -e cask_renames.json ] || echo '{}' > cask_renames.json
+          jq -S '. + {"perch": "paneler"}' cask_renames.json > "$RUNNER_TEMP/renames.json"
+          mv "$RUNNER_TEMP/renames.json" cask_renames.json
+          git add cask_renames.json
+          if git diff --quiet HEAD -- Casks cask_renames.json && git ls-files --error-unmatch Casks/paneler.rb >/dev/null 2>&1; then
+            echo "The tap already has Paneler $VERSION."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks/perch.rb
-          git commit -m "perch $VERSION"
+          git add Casks/paneler.rb cask_renames.json
+          git commit -m "paneler $VERSION"
           git push origin HEAD

@@ -1,0 +1,218 @@
+// Generated from Tour/tour.json by scripts/gen-tour.py. Do not edit.
+// Change the steps there and run `make tour`.
+
+// The names the steps use. The app draws each control, reads each status and
+// colours each tile with a switch over these, so a name the app doesn't know
+// yet stops the build instead of showing an empty step.
+
+/// What a step gives the person to act on: a button, a switch, a small form.
+public enum TourControl: String, CaseIterable, Sendable {
+    case allowAccessibility
+    case readyMade
+    case newPosition
+    case openAtLogin
+    case agentSetup
+    case saveLayout
+    case saveLayoutShortcut
+    case displayMoveShortcuts
+    case nameDisplays
+    case dropZones
+    case updates
+    case syncFolder
+    case openHealth
+    case importBTT
+}
+
+/// What a step shows as done or not yet: a permission, a setting, a connection.
+public enum TourProbe: String, CaseIterable, Sendable {
+    case accessibility
+    case openAtLogin
+}
+
+/// What this Mac needs for a step to apply.
+public enum TourCondition: String, CaseIterable, Sendable {
+    case severalDisplays
+}
+
+/// A picture a step shows instead of a control, when it has nothing to set.
+public enum TourFigure: String, CaseIterable, Sendable {
+    case ideas
+}
+
+/// The colour behind a topic's symbol, by its name in Design/tokens.json.
+public enum TourTile: String, CaseIterable, Sendable {
+    case tileSky
+    case tileRose
+    case tileTeal
+    case tileNeutral
+    case tileViolet
+    case success
+}
+
+public enum TourRegistry {
+    /// Every topic and step, in the order the tour shows them.
+    public static let topics: [TourTopic] = [
+        TourTopic(id: "welcome", title: "Welcome",
+                  summary: "What Paneler does.",
+                  symbol: "macwindow", tile: .tileSky, tier: .essential, page: nil, steps: [
+            TourStep(id: "welcome", revision: 3,
+                     title: "Windows exactly where you want them",
+                     body: "Paneler moves the window you're using to a place you chose, with a keyboard shortcut. Each place knows where to go on each of your displays, and pressing a shortcut again moves the window to its next place.",
+                     changed: "Perch is now called Paneler. Your positions, layouts and shortcuts came with it, and the command is now `paneler`.", symbol: "macwindow", figure: .ideas,
+                     status: nil, control: nil, requires: nil,
+                     cli: nil, cliWhy: nil),
+        ]),
+        TourTopic(id: "accessibility", title: "Permission",
+                  summary: "The one thing macOS has to allow.",
+                  symbol: "lock.open.fill", tile: .tileRose, tier: .essential, page: "health", steps: [
+            TourStep(id: "accessibility", revision: 1,
+                     title: "Allow Paneler to move windows",
+                     body: "Paneler needs Accessibility to see and move other apps' windows, and asks for nothing else: no screen recording, no keystrokes, no network. macOS shows its Privacy settings, where you turn Paneler on. This step updates by itself.",
+                     changed: nil, symbol: "lock.open.fill", figure: nil,
+                     status: .accessibility, control: .allowAccessibility, requires: nil,
+                     cli: nil, cliWhy: "macOS lets only you allow this, in System Settings."),
+        ]),
+        TourTopic(id: "ready-made", title: "Ready-made positions",
+                  summary: "Halves, thirds, quarters and maximize, with shortcuts.",
+                  symbol: "rectangle.split.2x1.fill", tile: .tileSky, tier: .essential, page: "positions", steps: [
+            TourStep(id: "ready-made", revision: 1,
+                     title: "Start with ready-made positions",
+                     body: "A position is a place for a window, with a shortcut. These work on every display, at any resolution. Pick the sets you want and add them. Change or remove any of them later on the Positions page.",
+                     changed: nil, symbol: "rectangle.split.2x1.fill", figure: nil,
+                     status: nil, control: .readyMade, requires: nil,
+                     cli: "paneler positions presets add halves,maximize", cliWhy: nil),
+        ]),
+        TourTopic(id: "positions", title: "Your own positions",
+                  summary: "Save a window's exact place, with a shortcut.",
+                  symbol: "macwindow.badge.plus", tile: .tileTeal, tier: .essential, page: "positions", steps: [
+            TourStep(id: "your-own", revision: 1,
+                     title: "Save a window's place as your own",
+                     body: "Put a window exactly where you like it, for example your browser on the left two thirds of your big display. Paneler saves that exact place, and puts any window there with your shortcut. A small panel names the window it will save, live, as you click around.",
+                     changed: nil, symbol: "macwindow.badge.plus", figure: nil,
+                     status: nil, control: .newPosition, requires: nil,
+                     cli: "paneler positions capture browser --name Browser", cliWhy: nil),
+        ]),
+        TourTopic(id: "login", title: "Open at login",
+                  summary: "Shortcuts work only while Paneler is open.",
+                  symbol: "power", tile: .tileNeutral, tier: .essential, page: "general", steps: [
+            TourStep(id: "open-at-login", revision: 1,
+                     title: "Open Paneler at login",
+                     body: "Your shortcuts work only while Paneler is open, so start it when you log in. macOS lists it under Login Items in System Settings, where you can turn it off again.",
+                     changed: nil, symbol: "power", figure: nil,
+                     status: .openAtLogin, control: .openAtLogin, requires: nil,
+                     cli: "paneler login set on", cliWhy: nil),
+        ]),
+        TourTopic(id: "agent", title: "Your AI agent",
+                  summary: "Everything in Paneler is also a paneler command.",
+                  symbol: "terminal.fill", tile: .tileViolet, tier: .essential, page: "general", steps: [
+            TourStep(id: "agent", revision: 2,
+                     title: "Or let your AI agent set it up",
+                     body: "Everything in Paneler is also a paneler command, so Claude Code, Codex or any agent can arrange your positions for you. Install the command, then give your agent the prompt below.",
+                     changed: "The command is now `paneler`. If you added Perch to an agent, run `paneler skills add` or `paneler mcp add` again.", symbol: "terminal.fill", figure: nil,
+                     status: nil, control: .agentSetup, requires: nil,
+                     cli: "paneler command install", cliWhy: nil),
+        ]),
+        TourTopic(id: "layouts", title: "Layouts",
+                  summary: "Put every app back where it goes, with one shortcut.",
+                  symbol: "rectangle.3.group", tile: .tileTeal, tier: .more, page: "layouts", steps: [
+            TourStep(id: "layouts", revision: 1,
+                     title: "Bring back a whole desk",
+                     body: "A layout remembers where each of your apps goes on the displays you have now, like your browser on the left of the big display and Messages on the laptop. One shortcut puts every window back, and Paneler can do it by itself when those displays connect.",
+                     changed: nil, symbol: "rectangle.3.group", figure: nil,
+                     status: nil, control: .saveLayout, requires: nil,
+                     cli: "paneler layouts save desk --shortcut ctrl+opt+cmd+d", cliWhy: nil),
+            TourStep(id: "save-layout", revision: 1,
+                     title: "Save or update a layout from anywhere",
+                     body: "Give saving a shortcut of its own. Press it wherever you are and a small panel offers to update one of your layouts with your windows as they are now, or save them as a new layout. It says what moved before anything is saved.",
+                     changed: nil, symbol: "rectangle.3.group", figure: nil,
+                     status: nil, control: .saveLayoutShortcut, requires: nil,
+                     cli: "paneler shortcuts set save-layout ctrl+opt+cmd+s", cliWhy: nil),
+        ]),
+        TourTopic(id: "display-moves", title: "Next display",
+                  summary: "Send a window to your other display with a shortcut.",
+                  symbol: "rectangle.2.swap", tile: .tileViolet, tier: .more, page: "displays", steps: [
+            TourStep(id: "display-moves", revision: 1,
+                     title: "Move a window to the next display",
+                     body: "Two shortcuts send the window you're using to the next or previous display, left to right. It keeps its place and its share of the screen, so a left half stays a left half. Click a box below, then press the keys you want.",
+                     changed: nil, symbol: "rectangle.2.swap", figure: nil,
+                     status: nil, control: .displayMoveShortcuts, requires: .severalDisplays,
+                     cli: "paneler shortcuts set next-display ctrl+opt+cmd+right", cliWhy: nil),
+        ]),
+        TourTopic(id: "displays", title: "Displays",
+                  summary: "Name a display once, and its positions follow it.",
+                  symbol: "display.2", tile: .tileViolet, tier: .more, page: "displays", steps: [
+            TourStep(id: "name-displays", revision: 1,
+                     title: "Name your displays",
+                     body: "Give a display a short name like studio, and positions follow it across docks, restarts and other Macs. Paneler knows it by its id and serial number, so two displays of the same model stay apart.",
+                     changed: nil, symbol: "display.2", figure: nil,
+                     status: nil, control: .nameDisplays, requires: nil,
+                     cli: "paneler displays name main --as studio", cliWhy: nil),
+        ]),
+        TourTopic(id: "drop-zones", title: "Drag to snap",
+                  summary: "Drop a window at a screen edge or on a zone.",
+                  symbol: "rectangle.dashed", tile: .tileSky, tier: .more, page: "zones", steps: [
+            TourStep(id: "drop-zones", revision: 1,
+                     title: "Snap a window by dropping it",
+                     body: "Drag a window by its title bar and let go at a screen edge, and it snaps there: halves at the sides, maximize at the top, quarters in the corners. Hold Shift while you drag to see your own drop zones. While macOS's own tiling is on, Paneler leaves the edges macOS tiles to it.",
+                     changed: nil, symbol: "rectangle.dashed", figure: nil,
+                     status: nil, control: .dropZones, requires: nil,
+                     cli: "paneler zones set --enabled on", cliWhy: nil),
+        ]),
+        TourTopic(id: "updates", title: "Updates",
+                  summary: "Paneler keeps itself up to date.",
+                  symbol: "arrow.down.circle.fill", tile: .success, tier: .more, page: "general", steps: [
+            TourStep(id: "auto-update", revision: 1,
+                     title: "Updates install by themselves",
+                     body: "Paneler looks for a new version every hour, downloads it in the background and restarts into it once nobody has used the Mac for two minutes. Your shortcuts keep working. Turn it off to be asked first.",
+                     changed: nil, symbol: "arrow.down.circle.fill", figure: nil,
+                     status: nil, control: .updates, requires: nil,
+                     cli: "paneler updates set --install on", cliWhy: nil),
+        ]),
+        TourTopic(id: "sync", title: "Sync between Macs",
+                  summary: "Share your positions through a folder you sync.",
+                  symbol: "arrow.triangle.2.circlepath", tile: .tileNeutral, tier: .more, page: "general", steps: [
+            TourStep(id: "sync", revision: 1,
+                     title: "Share your positions between Macs",
+                     body: "Everything Paneler knows is in one file, paneler.json. Pick a folder your sync service keeps, like iCloud Drive or Dropbox, and every Mac that picks the same folder shares your positions and layouts. macOS shows a folder picker.",
+                     changed: nil, symbol: "arrow.triangle.2.circlepath", figure: nil,
+                     status: nil, control: .syncFolder, requires: nil,
+                     cli: "paneler sync folder ~/Dropbox/Paneler", cliWhy: nil),
+        ]),
+        TourTopic(id: "health", title: "Health",
+                  summary: "What can stop a shortcut, and how to fix it.",
+                  symbol: "stethoscope", tile: .tileRose, tier: .more, page: "health", steps: [
+            TourStep(id: "health", revision: 1,
+                     title: "When a shortcut does nothing",
+                     body: "Health checks everything that can stop a shortcut: the permission, paneler.json, shortcuts another app holds, displays with no name, and positions with no place on a display. Each problem comes with the button or command that fixes it.",
+                     changed: nil, symbol: "stethoscope", figure: nil,
+                     status: nil, control: .openHealth, requires: nil,
+                     cli: "paneler doctor", cliWhy: nil),
+        ]),
+        TourTopic(id: "import", title: "Import from BetterTouchTool",
+                  summary: "Bring your window actions over, with their shortcuts.",
+                  symbol: "square.and.arrow.down.fill", tile: .tileNeutral, tier: .more, page: "positions", steps: [
+            TourStep(id: "import-btt", revision: 1,
+                     title: "Bring your BetterTouchTool snapping over",
+                     body: "Paneler turns the window actions in a BetterTouchTool preset into positions, with their shortcuts, and lists what it skipped. Export a preset from BetterTouchTool, then choose it here. The command can also ask BetterTouchTool directly, and macOS asks once whether your terminal may.",
+                     changed: nil, symbol: "square.and.arrow.down.fill", figure: nil,
+                     status: nil, control: .importBTT, requires: nil,
+                     cli: "paneler import btt", cliWhy: nil),
+        ]),
+    ]
+
+    /// What a Mac that finished the welcome before the tour existed has seen:
+    /// step id to revision (Tour/tour.json's seenBeforeTour).
+    public static let seenBeforeTour: [String: Int] = [
+        "welcome": 1,
+        "accessibility": 1,
+        "ready-made": 1,
+        "your-own": 1,
+        "agent": 1,
+        "open-at-login": 1,
+        "layouts": 1,
+        "name-displays": 1,
+        "sync": 1,
+        "health": 1,
+        "import-btt": 1,
+    ]
+}
