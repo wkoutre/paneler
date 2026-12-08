@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
     private let capturePanel = CapturePanel()
+    private let saveLayoutPanel = SaveLayoutPanel()
     private var dragSnap: DragSnap?
 
     private var actions: AppActions {
@@ -37,6 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model = Model(agent: agent)
         host.model = model
         model.onSettingsFolderChange = { [weak self] folder in self?.watch(folder) }
+        model.onSaveLayout = { [weak self] id in
+            guard let self else { return }
+            self.saveLayoutPanel.show(model: self.model, updating: id)
+        }
 
         // CLI requests run on the same serial agent queue as the menu, Settings
         // and shortcuts, so commands never run at the same time. The socket
@@ -166,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if model.screens.count > 1 {
             menu.addItem(.separator())
-            for action in Action.allCases {
+            for action in Action.displayMoves {
                 let i = item(action.name, #selector(moveToDisplayAction(_:)))
                 i.representedObject = action.rawValue
                 if let text = model.config.shortcuts[action.rawValue], let s = try? Shortcut(text) { i.setShortcut(s) }
@@ -188,7 +193,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item("New Position From a Window…", #selector(newPositionAction), symbol: "macwindow.badge.plus"))
         menu.addItem(item("Ready-Made Positions…", #selector(showPositions), symbol: "rectangle.split.2x1"))
-        menu.addItem(item("Save Windows as a Layout…", #selector(showLayouts), symbol: "square.and.arrow.down"))
+        let save = item("Save Windows as a Layout…", #selector(saveLayoutAction), symbol: "square.and.arrow.down")
+        if let text = model.config.shortcuts[Action.saveLayout.rawValue], let s = try? Shortcut(text) { save.setShortcut(s) }
+        if let problem = model.shortcutProblems[Action.saveLayout.hotKeyID] { save.toolTip = problem }
+        menu.addItem(save)
         menu.addItem(.separator())
         let updater = Updater.shared
         if let version = updater.readyVersion {
@@ -253,10 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.applyLayout(id)
     }
 
-    @objc private func showLayouts() {
-        model.page = .layouts
-        showSettings()
-    }
+    @objc private func saveLayoutAction() { model.beginSavingLayout() }
 
     @objc private func openAccessibility() {
         model.promptForAccessibility()

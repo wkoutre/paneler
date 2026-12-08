@@ -7,17 +7,17 @@ extension Agent {
     /// Perch's own windows never go into a layout.
     static let ownBundleID = "com.wkoutre.perch"
 
-    public struct LayoutView: Encodable {
-        var id: String
-        var name: String
-        var shortcut: String?
-        var keys: String?
-        var auto: Bool
-        var screens: [String]
-        var windows: [LayoutWindow]
+    public struct LayoutView: Codable, Sendable {
+        public var id: String
+        public var name: String
+        public var shortcut: String?
+        public var keys: String?
+        public var auto: Bool
+        public var screens: [String]
+        public var windows: [LayoutWindow]
         /// Apps in the layout, in order, once each.
-        var apps: [String]
-        init(_ l: Layout) {
+        public var apps: [String]
+        public init(_ l: Layout) {
             id = l.id
             name = l.name
             shortcut = l.shortcut
@@ -60,27 +60,123 @@ extension Agent {
 
     // MARK: - Save
 
-    public struct Saved: Encodable {
-        var layout: LayoutView
-        var created: Bool
+    public struct Saved: Codable, Sendable {
+        public var layout: LayoutView
+        public var created: Bool
         /// Displays Perch named while saving, because they had no name yet.
-        var namedDisplays: [String]
+        public var namedDisplays: [String]
         /// Windows left out, and why (minimized, full screen).
-        var skipped: [Skipped]
+        public var skipped: [Skipped]
+        /// What saving changes in a layout that already existed: each window
+        /// added, gone or moved, and how many stayed. Nil for a new layout.
+        public var changes: Changes?
+        /// Nothing was written: what saving would do.
+        public var dryRun: Bool
+
+        public init(layout: LayoutView, created: Bool, namedDisplays: [String] = [], skipped: [Skipped] = [],
+                    changes: Changes? = nil, dryRun: Bool = false) {
+            self.layout = layout
+            self.created = created
+            self.namedDisplays = namedDisplays
+            self.skipped = skipped
+            self.changes = changes
+            self.dryRun = dryRun
+        }
     }
 
-    public struct Skipped: Encodable {
-        var app: String
-        var title: String
-        var reason: String
+    public struct Skipped: Codable, Sendable {
+        public var app: String
+        public var title: String
+        public var reason: String
     }
 
+    /// The difference between what a layout remembers and the windows now.
+    public struct Changes: Codable, Equatable, Sendable {
+        public var added: [Change]
+        public var removed: [Change]
+        public var moved: [Change]
+        /// Windows that stay where the layout already had them.
+        public var unchanged: Int
+        public var isEmpty: Bool { added.isEmpty && removed.isEmpty && moved.isEmpty }
+
+        public init(added: [Change], removed: [Change], moved: [Change], unchanged: Int) {
+            self.added = added
+            self.removed = removed
+            self.moved = moved
+            self.unchanged = unchanged
+        }
+    }
+
+    public struct Change: Codable, Equatable, Sendable {
+        public var app: String
+        public var title: String?
+        /// The display it's on now (added, moved) or was on (removed).
+        public var display: String
+        /// For moved: the display it was on, when that changed.
+        public var from: String?
+
+        public init(app: String, title: String? = nil, display: String, from: String? = nil) {
+            self.app = app
+            self.title = title
+            self.display = display
+            self.from = from
+        }
+    }
+
+    /// Pairs each window a layout had with one it will have: same app and
+    /// title first, then the app's windows in order, like `apply` does.
+    /// Moved means another display, or more than a couple of points away.
+    public static func changes(from old: [LayoutWindow], to new: [LayoutWindow]) -> Changes {
+        func sameApp(_ a: LayoutWindow, _ b: LayoutWindow) -> Bool { a.app.caseInsensitiveCompare(b.app) == .orderedSame }
+        var pair: [Int: Int] = [:]
+        var used = Set<Int>()
+        for (i, o) in old.enumerated() {
+            guard let t = o.title else { continue }
+            if let j = new.indices.first(where: { !used.contains($0) && sameApp(o, new[$0]) && new[$0].title == t }) {
+                pair[i] = j
+                used.insert(j)
+            }
+        }
+        for (i, o) in old.enumerated() where pair[i] == nil {
+            if let j = new.indices.first(where: { !used.contains($0) && sameApp(o, new[$0]) }) {
+                pair[i] = j
+                used.insert(j)
+            }
+        }
+        func change(_ w: LayoutWindow, from: String? = nil) -> Change {
+            Change(app: w.appName ?? w.app, title: w.title, display: w.display, from: from)
+        }
+        var out = Changes(added: [], removed: [], moved: [], unchanged: 0)
+        for (i, o) in old.enumerated() {
+            guard let j = pair[i] else { out.removed.append(change(o)); continue }
+            let n = new[j]
+            let near = Rect(x: o.x, y: o.y, w: o.w, h: o.h).isClose(to: Rect(x: n.x, y: n.y, w: n.w, h: n.h))
+            if n.display != o.display || !near {
+                out.moved.append(change(n, from: n.display != o.display ? o.display : nil))
+            } else {
+                out.unchanged += 1
+            }
+        }
+        for (j, n) in new.enumerated() where !used.contains(j) { out.added.append(change(n)) }
+        return out
+    }
+
+    /// `layouts save`. With `new`, only makes a new layout (LAYOUT_EXISTS if
+    /// the name is taken); with `update`, only replaces an existing layout's
+    /// windows (UNKNOWN_LAYOUT if there's none). Neither: either. `dryRun`
+    /// answers the same without writing anything.
     func layoutsSave(_ input: Input) throws -> Saved {
         guard system.hasAccessibility() else {
             throw PerchError(.noAccessibility, "Perch isn't allowed to see windows yet.",
                              hint: "Open System Settings › Privacy & Security › Accessibility and turn on Perch.")
         }
         let ref = try input.requireString("layout")
+        let onlyNew = try input.bool("new") ?? false
+        let onlyUpdate = try input.bool("update") ?? false
+        let dryRun = try input.bool("dryRun") ?? false
+        if onlyNew && onlyUpdate {
+            throw PerchError(.badInput, "Say --new or --update, not both.", hint: "`perch layouts save Desk --update` replaces Desk's windows; `--new` makes a new layout.")
+        }
         let onlyApps = try input.stringList("apps").map { $0.lowercased() }
         let displays = try system.displays()
         let live = try system.windows(app: nil)
@@ -95,8 +191,16 @@ extension Agent {
         guard !picked.isEmpty else {
             throw PerchError(.noWindow, "There are no windows to save.", hint: "Open the apps you want in the layout, put them where you like, then save again.")
         }
-        var result: Saved?
-        try changing { config in
+        func save(_ config: inout PerchConfig) throws -> Saved {
+            let existing = try? self.layoutIndex(ref, in: config)
+            if onlyNew, let i = existing {
+                throw PerchError(.layoutExists, "There's already a layout \"\(config.layouts[i].name)\".",
+                                 hint: "Pick another name, or update it with `perch layouts save \(config.layouts[i].id) --update`.")
+            }
+            if onlyUpdate, existing == nil {
+                throw PerchError(.unknownLayout, "There's no layout \"\(ref)\" to update.",
+                                 hint: "Run `perch layouts list`, or save a new one with `perch layouts save \"\(ref)\" --new`.")
+            }
             var named: [String] = []
             var keys = DisplayMatcher.assign(config.displays, to: displays)
             for d in displays where keys[d.id] == nil {
@@ -114,10 +218,11 @@ extension Agent {
                                     display: key, x: r.x, y: r.y, w: r.w, h: r.h, size: d.size, desktop: w.desktop)
             }
             let screens = displays.compactMap { keys[$0.id] }.sorted()
-            var created = false
+            var changes: Changes?
             let i: Int
-            if let existing = try? self.layoutIndex(ref, in: config) {
+            if let existing {
                 i = existing
+                changes = Agent.changes(from: config.layouts[i].windows, to: windows)
                 config.layouts[i].windows = windows
                 config.layouts[i].screens = screens
             } else {
@@ -125,7 +230,6 @@ extension Agent {
                 guard config.layout(id) == nil else { throw PerchError(.layoutExists, "There's already a layout \"\(id)\".") }
                 config.layouts.append(Layout(id: id, name: try input.string("name") ?? ref, screens: screens, windows: windows))
                 i = config.layouts.count - 1
-                created = true
             }
             if let s = try input.string("shortcut") {
                 let shortcut = try Shortcut(s)
@@ -135,9 +239,14 @@ extension Agent {
                 config.layouts[i].shortcut = shortcut.description
             }
             if let auto = try input.bool("auto") { config.layouts[i].auto = auto ? true : nil }
-            result = Saved(layout: LayoutView(config.layouts[i]), created: created, namedDisplays: named, skipped: skipped)
+            return Saved(layout: LayoutView(config.layouts[i]), created: existing == nil, namedDisplays: named,
+                         skipped: skipped, changes: changes, dryRun: dryRun)
         }
-        return result!
+        if dryRun {
+            var copy = try store.load()
+            return try save(&copy)
+        }
+        return try changing { try save(&$0) }
     }
 
     // MARK: - Apply

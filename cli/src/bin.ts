@@ -307,15 +307,22 @@ const layouts = Cli.create('layouts', {
   .command('save', {
     description:
       'Save where every window is now (minimized, full-screen and Perch\'s own windows are left out) as a layout. ' +
-      'Saving to an existing layout replaces its windows. Names displays that have no key yet',
+      'Saving to an existing layout replaces its windows and answers what changed (added, removed, moved, unchanged). ' +
+      'Use --new to only make a new layout, --update to only replace an existing one, and --dry-run to see what would change first. Names displays that have no key yet',
     args: layoutArg,
     options: z.object({
+      new: z.boolean().optional().describe('Only make a new layout: fails with LAYOUT_EXISTS if the name is taken'),
+      update: z.boolean().optional().describe('Only replace an existing layout\'s windows: fails with UNKNOWN_LAYOUT if there\'s none'),
+      'dry-run': z.boolean().optional().describe('Say what saving would change, without saving'),
       name: z.string().optional().describe('Name for a new layout (default: the layout argument)'),
       apps: z.string().optional().describe('Only these apps, by name or bundle id, comma separated'),
       shortcut: z.string().optional().describe('e.g. ctrl+opt+cmd+l'),
       auto: z.boolean().optional().describe('Put the windows back by themselves when exactly these displays are connected'),
     }),
-    run: (c) => core('layouts.save', { layout: c.args.layout, ...c.options }),
+    run: (c) => {
+      const { 'dry-run': dryRun, ...rest } = c.options
+      return core('layouts.save', { layout: c.args.layout, ...rest, dryRun })
+    },
   })
   .command('apply', {
     description: 'Put every window of the layout back. Returns what moved, and what it couldn\'t place and why (app not open, display not connected, on another Desktop)',
@@ -342,11 +349,14 @@ const layouts = Cli.create('layouts', {
   .command('remove', { description: 'Remove a layout', args: layoutArg, run: (c) => core('layouts.remove', c.args) })
   .command(layoutShortcut)
 
-const action = z.enum(['next-display', 'previous-display'])
-  .describe('next-display or previous-display: move the front window to the next or previous display (left to right, wrapping), keeping its place and share of the screen')
+const action = z.enum(['next-display', 'previous-display', 'save-layout'])
+  .describe(
+    'next-display or previous-display: move the front window to the next or previous display (left to right, wrapping), keeping its place and share of the screen. ' +
+      'save-layout: open the Save Layout window, which updates a layout with the windows as they are now or saves them as a new one (`perch layouts save` does the same from here)',
+  )
 
 const shortcuts = Cli.create('shortcuts', {
-  description: 'Every shortcut, and the shortcuts for Perch\'s own actions (next-display, previous-display). Positions and layouts set theirs with their own `shortcut set`',
+  description: 'Every shortcut, and the shortcuts for Perch\'s own actions (next-display, previous-display, save-layout). Positions and layouts set theirs with their own `shortcut set`',
 })
   .command('check', {
     description: 'Problems with shortcuts: invalid, used twice, a macOS shortcut, or held by another app. Covers positions, layouts and actions',
@@ -552,7 +562,7 @@ export const cli = Cli.create('perch', {
     'it holds a frame (x, y, w, h) for each display, and can hold several frames on one display, which pressing the shortcut again steps through. ' +
     'A display key is the name you give a display (like "studio"). ' +
     'A layout remembers where each app\'s windows go for a set of displays, and puts them all back with one shortcut. ' +
-    'Actions are Perch\'s own shortcuts: next-display and previous-display move the front window to another display (`perch shortcuts set`). ' +
+    'Actions are Perch\'s own shortcuts: next-display and previous-display move the front window to another display, and save-layout opens the Save Layout window (`perch shortcuts set`). ' +
     'Drag to snap: a window let go of at a screen edge, or over a drop zone (a position marked with `perch zones add`), snaps there (`perch zones`). ' +
     'To set Perch up for someone: run `perch doctor`, then `perch displays list`, then add positions with `perch positions add` and `perch positions frame set`, ' +
     'or capture where a window is now with `perch positions capture`. ' +

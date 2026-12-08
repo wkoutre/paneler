@@ -95,6 +95,9 @@ final class Model: ObservableObject {
     @Published var openAtLogin = SMAppService.mainApp.status == .enabled
     @Published var shortcutProblems: [String: String] = [:]
     @Published var lastError: String?
+    /// The app delegate's: opens the Save Layout panel, on the question
+    /// "which layout?" or, given a layout id, on what updating it changes.
+    var onSaveLayout: ((String?) -> Void)?
 
     /// The app whose window "Save Position" and Capture mean: the last app in
     /// front that isn't Perch.
@@ -109,7 +112,7 @@ final class Model: ObservableObject {
             if id.hasPrefix(Model.layoutPrefix) {
                 self?.applyLayout(String(id.dropFirst(Model.layoutPrefix.count)))
             } else if id.hasPrefix(Action.hotKeyPrefix), let action = Action(rawValue: String(id.dropFirst(Action.hotKeyPrefix.count))) {
-                self?.moveToDisplay(action)
+                if action == .saveLayout { self?.beginSavingLayout() } else { self?.moveToDisplay(action) }
             } else {
                 self?.snap(id)
             }
@@ -232,9 +235,10 @@ final class Model: ObservableObject {
     /// Next/previous display, from a shortcut or the menu: the same `move
     /// --display next` the CLI runs. Only problems show.
     func moveToDisplay(_ action: Action) {
+        guard let ref = action.displayRef else { return }
         let agent = self.agent
         queue.async {
-            let data = agent.handle("move", Input(["display": .string(action.displayRef)]))
+            let data = agent.handle("move", Input(["display": .string(ref)]))
             DispatchQueue.main.async {
                 switch Model.decode(data) {
                 case .success(let any):
@@ -389,6 +393,31 @@ final class Model: ObservableObject {
             let all = (try? agent.system.windows(app: nil)) ?? []
             let keep = all.filter { !$0.minimized && !$0.fullscreen }
             DispatchQueue.main.async { then(keep) }
+        }
+    }
+
+    /// The save-layout shortcut, the menu and the Layouts page: the Save
+    /// Layout panel, asking which layout or, given one, showing what
+    /// updating it changes.
+    func beginSavingLayout(updating id: String? = nil) {
+        onSaveLayout?(id)
+    }
+
+    /// `layouts.save` with these inputs, decoded: the preview (dryRun) and
+    /// the save itself both answer what changed.
+    func saveLayout(_ input: [String: JSONValue], then: @escaping (Result<Agent.Saved, PerchFailure>) -> Void) {
+        let dryRun = input["dryRun"] == .bool(true)
+        run("layouts.save", input, reload: !dryRun, showsErrors: false) { result in
+            switch result {
+            case .failure(let f): then(.failure(f))
+            case .success(let any):
+                guard let any, let data = try? JSONSerialization.data(withJSONObject: any),
+                      let saved = try? JSONDecoder().decode(Agent.Saved.self, from: data) else {
+                    then(.failure(PerchFailure(code: "BAD_ANSWER", message: "Perch gave an answer it can't read.")))
+                    return
+                }
+                then(.success(saved))
+            }
         }
     }
 

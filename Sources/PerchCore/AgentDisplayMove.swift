@@ -2,25 +2,35 @@ import Foundation
 
 /// Perch's own actions that aren't a position or a layout, each with a
 /// shortcut you assign: moving the front window to the next or previous
-/// display. Stored in perch.json under "shortcuts", keyed by the raw value.
+/// display, and saving the windows as a layout. Stored in perch.json under
+/// "shortcuts", keyed by the raw value.
 public enum Action: String, CaseIterable, Codable, Sendable {
     case nextDisplay = "next-display"
     case previousDisplay = "previous-display"
+    /// Opens the Save Layout window: update a layout with the windows as they
+    /// are now, or save them as a new one.
+    case saveLayout = "save-layout"
 
     public var name: String {
         switch self {
         case .nextDisplay: return "Move to Next Display"
         case .previousDisplay: return "Move to Previous Display"
+        case .saveLayout: return "Save or Update a Layout"
         }
     }
 
-    /// What `move --display` takes for this action.
-    public var displayRef: String {
+    /// What `move --display` takes for this action; nil for actions that
+    /// don't move a window.
+    public var displayRef: String? {
         switch self {
         case .nextDisplay: return DisplayStep.next.rawValue
         case .previousDisplay: return DisplayStep.previous.rawValue
+        case .saveLayout: return nil
         }
     }
+
+    /// The actions that move the front window to another display.
+    public static var displayMoves: [Action] { allCases.filter { $0.displayRef != nil } }
 
     /// Hot key ids for actions start with this, so they never clash with a
     /// position id; layouts use "layout:".
@@ -87,9 +97,12 @@ extension Agent {
         return try connectedDisplay(ref, config, displays)
     }
 
-    /// An action's shortcut, the menu, or the Settings window.
+    /// A display move's shortcut, the menu, or the Settings window.
     public func run(action: Action) throws -> Moved {
-        try move(Input(["display": .string(action.displayRef)]))
+        guard let ref = action.displayRef else {
+            throw PerchError(.badInput, "\(action.name) doesn't move a window.", hint: "Press its shortcut, or run `perch layouts save`.")
+        }
+        return try move(Input(["display": .string(ref)]))
     }
 
     // MARK: - Action shortcuts

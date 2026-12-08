@@ -8,7 +8,6 @@ import SwiftUI
 /// are; put back by a shortcut, the menu, or by itself when the displays connect.
 struct LayoutsPane: View {
     @ObservedObject var model: Model
-    @State private var saving = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.space4) {
@@ -16,19 +15,24 @@ struct LayoutsPane: View {
                        subtitle: "A layout remembers where each of your apps goes on the displays you have now, like your browser on the left of the big display and Messages on the right of the laptop. One shortcut puts every window back.")
             // With no layouts the empty state carries the button.
             if !model.config.layouts.isEmpty {
-                Button("Save Current Windows…") { saving = true }.buttonStyle(.dsPrimary)
-                    .help("Saves where every open window is now. Same as `perch layouts save`.")
+                Button("Save Current Windows…") { model.beginSavingLayout() }.buttonStyle(.dsPrimary)
+                    .help("Update a layout with where your windows are now, or save them as a new one. Same as `perch layouts save`.")
             }
             if let e = model.lastError { Note(text: e, isError: true) }
         }
         if model.config.layouts.isEmpty {
             EmptyState(symbol: Page.layouts.symbol, tile: Page.layouts.tile, title: "No layouts yet",
                        text: "Put your windows where you like them on the displays you have connected, then save them as a layout. Give it a shortcut, and turn on Put back by itself to have Perch arrange them whenever you connect these displays again.") {
-                Button("Save Current Windows…") { saving = true }.buttonStyle(.dsPrimary)
+                Button("Save Current Windows…") { model.beginSavingLayout() }.buttonStyle(.dsPrimary)
             }
         }
         ForEach(model.config.layouts, id: \.id) { layout in
             LayoutCard(model: model, layout: layout)
+        }
+        DSSection("Shortcut") {
+            ActionShortcutRow(model: model, action: .saveLayout)
+        } footer: {
+            Text("Press it wherever you are to save your windows: update a layout with them, or save them as a new one.")
         }
         DSSection("Desktops") {
             HStack(alignment: .firstTextBaseline, spacing: DS.Space.space3) {
@@ -37,8 +41,6 @@ struct LayoutsPane: View {
                     .foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        Color.clear.frame(height: 1)
-            .sheet(isPresented: $saving) { SaveLayoutSheet(model: model) { saving = false } }
     }
 }
 
@@ -49,7 +51,6 @@ struct LayoutCard: View {
     let layout: PerchCore.Layout
     @State private var name = ""
     @State private var recording = false
-    @State private var message: String?
 
     var connectedKeys: Set<String> { Set(model.displays.filter(\.connected).compactMap(\.key)) }
 
@@ -94,13 +95,12 @@ struct LayoutCard: View {
             HStack(spacing: DS.Space.space2) {
                 Button("Put Back Now") { model.applyLayout(layout.id) }.buttonStyle(.dsPrimary)
                     .help("Moves every window of this layout on this Desktop to its place. Same as `perch layouts apply \(layout.id)`.")
-                Button("Save Current Windows Again") { update() }
-                    .help("Replaces what this layout remembers with where your windows are now.")
+                Button("Update…") { model.beginSavingLayout(updating: layout.id) }
+                    .help("Shows what changes, then replaces what this layout remembers with where your windows are now. Same as `perch layouts save \(layout.id) --update`.")
                 Spacer()
                 Button("Remove") { model.run("layouts.remove", ["layout": .string(layout.id)]) }
                     .buttonStyle(.dsDestructive)
             }
-            if let message { Note(text: message) }
         }
     }
 
@@ -158,85 +158,5 @@ struct LayoutCard: View {
         if let desktop { parts.append("Desktop \(desktop)") }
         if !connectedKeys.contains(key) { parts.append("not connected") }
         return parts.joined(separator: " · ")
-    }
-
-    func update() {
-        model.run("layouts.save", ["layout": .string(layout.id)], showsErrors: false) { result in
-            switch result {
-            case .success(let any):
-                let n = ((any as? [String: Any])?["layout"] as? [String: Any])?["windows"] as? [Any]
-                message = "Saved \(n?.count ?? 0) windows."
-            case .failure(let f): message = f.guiText
-            }
-        }
-    }
-}
-
-/// Saves the windows as they are now, after showing which ones.
-struct SaveLayoutSheet: View {
-    @ObservedObject var model: Model
-    let close: () -> Void
-    /// Screenshots pass made-up windows, so no real window shows.
-    var sample: [WindowInfo]? = nil
-    @State private var name = "Desk"
-    @State private var auto = true
-    @State private var windows: [WindowInfo] = []
-    @State private var message: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DS.Space.space4) {
-            PageHeader(title: "Save current windows",
-                       subtitle: "Perch remembers where each of these windows is, on the displays you have now. Minimized and full-screen windows are left out.")
-            DSSection("Layout") {
-                SettingRow(title: "Name") {
-                    DSTextField(label: "Layout name", text: $name, prompt: "Layout name, e.g. Desk").frame(width: 260)
-                }
-                Toggle("Put back by itself when these displays connect", isOn: $auto)
-            }
-            DSSection("Windows") {
-                if windows.isEmpty {
-                    Text(model.accessibility ? "No windows to save. Open the apps you want and put them in place." : "Perch needs permission to see windows.")
-                        .foregroundStyle(DS.Palette.textSecondary)
-                }
-                ForEach(windows.prefix(10), id: \.id) { w in
-                    HStack(spacing: DS.Space.space2) {
-                        Text(w.app).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text).frame(width: 130, alignment: .leading)
-                        Text(w.title.isEmpty ? "Untitled" : w.title).foregroundStyle(DS.Palette.textSecondary).lineLimit(1)
-                        Spacer()
-                        if let d = w.desktop { Text("Desktop \(d)").font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary) }
-                    }
-                }
-                if windows.count > 10 { Text("and \(windows.count - 10) more").foregroundStyle(DS.Palette.textTertiary) }
-            }
-            if let message { Note(text: message, isError: true) }
-            HStack {
-                CommandHint(command: "perch layouts save \"\(name)\"")
-                Spacer()
-                Button("Cancel", action: close).buttonStyle(.dsSecondaryLarge).keyboardShortcut(.cancelAction)
-                Button("Save Layout", action: save).buttonStyle(.dsPrimaryLarge).keyboardShortcut(.defaultAction)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || windows.isEmpty)
-            }
-        }
-        .padding(DS.Space.space8)
-        .frame(width: 580)
-        .background(DS.Palette.canvas)
-        .dsDefaults()
-        .onAppear(perform: load)
-    }
-
-    func load() {
-        if let sample { windows = sample } else { model.windowsToSave { windows = $0 } }
-        if model.config.layouts.contains(where: { $0.name == name }) { name = "Layout \(model.config.layouts.count + 1)" }
-    }
-
-    func save() {
-        model.run("layouts.save", ["layout": .string(name), "auto": .bool(auto)], showsErrors: false) { result in
-            switch result {
-            case .success:
-                Overlays.showHUD("Saved \(name). Give it a shortcut on its card.")
-                close()
-            case .failure(let f): message = f.guiText
-            }
-        }
     }
 }

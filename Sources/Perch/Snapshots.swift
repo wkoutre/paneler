@@ -27,11 +27,10 @@ enum Snapshots {
             }, WelcomeView.size, true))
         }
         shots.append(("capture", { NSHostingView(rootView: CaptureView(model: model, mode: .new, close: {})) }, .zero, true))
-        shots.append(("save-layout", { NSHostingView(rootView: SaveLayoutSheet(model: model, close: {}, sample: [
-            WindowInfo(id: 1, app: "Chrome", bundleID: "com.google.Chrome", title: "Perch on GitHub", frame: Rect(x: 0, y: 0, w: 1100, h: 1000), desktop: 1),
-            WindowInfo(id: 2, app: "Messages", bundleID: "com.apple.MobileSMS", title: "Messages", frame: Rect(x: 1100, y: 0, w: 500, h: 1000), desktop: 1),
-            WindowInfo(id: 3, app: "Notes", bundleID: "com.apple.Notes", title: "Groceries", frame: Rect(x: 400, y: 200, w: 600, h: 500), desktop: 2),
-        ])) }, .zero, false))
+        let saveSteps: [(String, SaveLayoutSheet.Step)] = [("save-layout-choose", .choose), ("save-layout-update", .update("desk")), ("save-layout-new", .new)]
+        for (name, step) in saveSteps {
+            shots.append((name, { NSHostingView(rootView: SaveLayoutSheet(model: model, close: {}, sample: Snapshots.saveLayoutSample(step))) }, .zero, false))
+        }
         shots.append(("toast", { NSHostingView(rootView: VStack(spacing: 0) {
             ToastView(text: "Saved Browser left.", status: .ok)
             ToastView(text: "Perch doesn't snap or save its own windows. Click the window you want, then press the shortcut again.", status: .warn)
@@ -94,6 +93,36 @@ enum Snapshots {
             }
         }
         next(0)
+    }
+
+    /// A desk with a studio display and a laptop: Chrome and Messages moved
+    /// since the layout was saved, Notes is new, Slack is closed.
+    static func saveLayoutSample(_ step: SaveLayoutSheet.Step) -> SaveLayoutSheet.Sample {
+        let windows = [
+            WindowInfo(id: 1, app: "Chrome", bundleID: "com.google.Chrome", title: "Perch on GitHub", frame: Rect(x: 0, y: 0, w: 1280, h: 1440), desktop: 1),
+            WindowInfo(id: 2, app: "Code", bundleID: "com.microsoft.VSCode", title: "perch", frame: Rect(x: 1280, y: 0, w: 1280, h: 1440), desktop: 1),
+            WindowInfo(id: 3, app: "Messages", bundleID: "com.apple.MobileSMS", title: "Messages", frame: Rect(x: 2560, y: 0, w: 756, h: 982), desktop: 1),
+            WindowInfo(id: 4, app: "Notes", bundleID: "com.apple.Notes", title: "Groceries", frame: Rect(x: 3316, y: 0, w: 756, h: 982), desktop: 1),
+        ]
+        func w(_ app: String, _ name: String, _ title: String, _ display: String, _ x: Double, _ width: Double, _ h: Double) -> LayoutWindow {
+            LayoutWindow(app: app, appName: name, title: title, display: display, x: x, y: 0, w: width, h: h,
+                         size: display == "studio" ? "2560x1440" : "1512x982", desktop: 1)
+        }
+        let now = [
+            w("com.google.Chrome", "Chrome", "Perch on GitHub", "studio", 0, 1280, 1440),
+            w("com.microsoft.VSCode", "Code", "perch", "studio", 1280, 1280, 1440),
+            w("com.apple.MobileSMS", "Messages", "Messages", "laptop", 0, 756, 982),
+            w("com.apple.Notes", "Notes", "Groceries", "laptop", 756, 756, 982),
+        ]
+        let desk = PerchCore.Layout(id: "desk", name: "Desk", shortcut: "ctrl+opt+cmd+d", auto: true, screens: ["laptop", "studio"], windows: now)
+        let travel = PerchCore.Layout(id: "travel", name: "Travel", shortcut: "ctrl+opt+cmd+t", screens: ["laptop"], windows: Array(now.suffix(2)))
+        let changes = Agent.Changes(added: [Agent.Change(app: "Notes", title: "Groceries", display: "laptop")],
+                                    removed: [Agent.Change(app: "Slack", title: "general", display: "studio")],
+                                    moved: [Agent.Change(app: "Messages", title: "Messages", display: "laptop", from: "studio")],
+                                    unchanged: 2)
+        return SaveLayoutSheet.Sample(windows: windows, layouts: [desk, travel],
+                                      preview: Agent.Saved(layout: Agent.LayoutView(desk), created: false, changes: changes, dryRun: true),
+                                      step: step)
     }
 
     /// fit.txt: each page's width when offered the page's width at the
