@@ -96,6 +96,13 @@ describe('perch CLI', () => {
       [['updates', 'install'], 'updates.install', {}],
       [['command', 'install'], 'command.install', { path: process.env.PATH }],
       [['positions', 'capture', 'code', '--new'], 'positions.capture', { position: 'code', new: true }],
+      [['zones', 'status'], 'zones.status', {}],
+      [['zones', 'set', '--enabled', 'off', '--reveal', 'option'], 'zones.set', { enabled: false, reveal: 'option' }],
+      [['zones', 'edge', 'set', 'bottom', 'bottom-half'], 'zones.edge.set', { edge: 'bottom', position: 'bottom-half' }],
+      [['zones', 'add', 'chat'], 'zones.add', { position: 'chat' }],
+      [['zones', 'remove', 'chat'], 'zones.remove', { position: 'chat' }],
+      [['zones', 'hit', '--x', '5', '--y', '400', '--revealed'], 'zones.hit', { x: 5, y: 400, revealed: true }],
+      [['zones', 'drop', '--x', '5', '--y', '400', '--window', '42', '--dry-run'], 'zones.drop', { x: 5, y: 400, window: 42, dryRun: true }],
     ]
     for (const [args, command, input] of cases) {
       const r = await run(args)
@@ -166,7 +173,7 @@ describe('perch CLI', () => {
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'positions capture', 'positions frame set', 'positions frame remove', 'positions shortcut set',
-      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'shortcuts list', 'shortcuts set', 'shortcuts clear', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install']) {
+      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'shortcuts list', 'shortcuts set', 'shortcuts clear', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install', 'zones status', 'zones set', 'zones edge set', 'zones add', 'zones remove', 'zones hit', 'zones drop']) {
       expect(r.stdout).toContain(`perch ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')

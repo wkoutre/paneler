@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "dist/Perch.app"
 PERCH = APP / "Contents/Helpers/perch"
 WINDOW_BIN = ROOT / ".build/perch-e2e-window"
+DRAG_BIN = ROOT / ".build/perch-e2e-drag"
 
 failures = []
 
@@ -65,6 +66,7 @@ try:
         raise SystemExit("Build first: make build")
     WINDOW_BIN.parent.mkdir(exist_ok=True)
     subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-window.swift"), "-o", str(WINDOW_BIN)], check=True)
+    subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-drag.swift"), "-o", str(DRAG_BIN)], check=True)
 
     print(f"Perch from {APP}, settings in {home}")
     procs.append(subprocess.Popen([str(APP / "Contents/MacOS/Perch")], env=ENV,
@@ -331,6 +333,63 @@ try:
     perch("shortcuts", "clear", "previous-display")
     perch("shortcuts", "clear", "save-layout")
     check("cleared action shortcuts are gone", all(a.get("shortcut") is None for a in perch("shortcuts", "list")))
+
+    # Drag to snap: real mouse drags of the test window's title bar.
+    def drag_title_to(x, y, shift=False):
+        f = window_frame(wid)
+        args = [str(DRAG_BIN), str(f["x"] + f["w"] / 2), str(f["y"] + 12), str(x), str(y)] + (["--shift"] if shift else [])
+        subprocess.run(args, check=True)
+        time.sleep(0.8)
+
+    def park():
+        perch("move", "--window", str(wid), "--x", "300", "--y", "200", "--w", "600", "--h", "400", "--display", "e2e", "--area", "visible")
+
+    zs = perch("zones", "status")
+    check("drag to snap is on by default, Shift shows zones", zs["enabled"] is True and zs["reveal"] == "shift", json.dumps(zs))
+    tiling = zs.get("macOSTiling") or {}
+    print(f"  (macOS's own tiling here: {json.dumps(tiling)})")
+    full, vis = main["frame"], main["visibleFrame"]
+    # macOS never tiles at the bottom edge, so it tests Perch's edges whatever
+    # Desktop & Dock says.
+    perch("zones", "edge", "set", "bottom", "bottom-half")
+    bottom = {"x": vis["x"], "y": vis["y"] + round(vis["h"] / 2), "w": vis["w"], "h": vis["h"] - round(vis["h"] / 2)}
+    hit = perch("zones", "hit", "--x", str(full["x"] + full["w"] / 2), "--y", str(full["y"] + full["h"] - 1))
+    check("zones hit names the bottom edge's position", (hit.get("hit") or {}).get("position") == "bottom-half", json.dumps(hit))
+    park()
+    drag_title_to(full["x"] + full["w"] / 2, full["y"] + full["h"] - 1)
+    check("a window dropped at the bottom edge fills the bottom half", close(window_frame(wid), bottom, tol=3),
+          json.dumps([window_frame(wid), bottom]))
+    if not tiling.get("edges", True):
+        park()
+        drag_title_to(full["x"] + 1, full["y"] + full["h"] / 2)
+        left = {"x": vis["x"], "y": vis["y"], "w": round(vis["w"] / 2), "h": vis["h"]}
+        check("a window dropped at the left edge fills the left half", close(window_frame(wid), left, tol=3),
+              json.dumps([window_frame(wid), left]))
+    perch("zones", "edge", "set", "bottom", "off")
+    park()
+    drag_title_to(full["x"] + full["w"] / 2, full["y"] + full["h"] - 1)
+    dropped = window_frame(wid)
+    check("with the edge off, the window stays where it was let go", not close(dropped, bottom, tol=3), json.dumps(dropped))
+
+    perch("positions", "add", "--name", "E2E Zone", "--id", "e2e-zone")
+    zone = {"x": vis["x"] + 100, "y": vis["y"] + 120, "w": 700, "h": 450}
+    perch("positions", "frame", "set", "e2e-zone", "--display", "e2e", "--x", "100", "--y", "120", "--w", "700", "--h", "450", "--area", "visible")
+    perch("zones", "add", "e2e-zone")
+    inside = (zone["x"] + zone["w"] / 2 + 40, zone["y"] + zone["h"] / 2 + 30)
+    park()
+    drag_title_to(*inside)
+    check("without Shift a drop zone doesn't take the window", not close(window_frame(wid), zone, tol=3), json.dumps(window_frame(wid)))
+    park()
+    drag_title_to(*inside, shift=True)
+    check("with Shift held, a window dropped on a zone fills it", close(window_frame(wid), zone, tol=3),
+          json.dumps([window_frame(wid), zone]))
+    perch("zones", "set", "--enabled", "off")
+    park()
+    drag_title_to(*inside, shift=True)
+    check("with drag to snap off, nothing snaps", not close(window_frame(wid), zone, tol=3), json.dumps(window_frame(wid)))
+    perch("zones", "set", "--enabled", "on")
+    perch("zones", "remove", "e2e-zone")
+    perch("positions", "remove", "e2e-zone")
 finally:
     for p in reversed(procs):
         p.terminate()

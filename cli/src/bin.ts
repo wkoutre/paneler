@@ -370,6 +370,64 @@ const shortcuts = Cli.create('shortcuts', {
   })
   .command('clear', { description: 'Remove an action\'s shortcut', args: z.object({ action }), run: (c) => core('shortcuts.clear', c.args) })
 
+const onOff = z.enum(['on', 'off'])
+
+const edge = z.enum(['top-left', 'top', 'top-right', 'left', 'right', 'bottom-left', 'bottom', 'bottom-right'])
+  .describe('A screen edge or corner')
+const point = {
+  x: z.number().describe('Pointer x in global points: 0 is the main display\'s left edge'),
+  y: z.number().describe('Pointer y in global points: 0 is the main display\'s top edge, growing down'),
+  revealed: z.boolean().optional().describe('As if your drop zones showed (the reveal key held); default: only when reveal is always'),
+}
+
+const zonesEdge = Cli.create('edge', { description: 'What a window dropped at a screen edge or corner snaps to' })
+  .command('set', {
+    description:
+      'Set what an edge snaps to: a position (yours or ready-made, like left-half), off, or default. ' +
+      'Defaults: left-half, right-half, maximize at the top, quarters in the corners, nothing at the bottom',
+    args: z.object({ edge, position: z.string().describe('Position id or name, off, or default') }),
+    run: (c) => core('zones.edge.set', c.args),
+  })
+
+const zones = Cli.create('zones', {
+  description:
+    'Drag to snap: drag a window by its title bar and let go at a screen edge, or over a drop zone, and it snaps there. ' +
+    'A drop zone is a position you mark with `perch zones add`; zones show while you drag with the reveal key held (Shift by default). ' +
+    'An edge another display touches never snaps. While macOS\'s own tiling is on (System Settings › Desktop & Dock), Perch leaves the edges it tiles to macOS',
+})
+  .command('status', {
+    description: 'Whether drag to snap is on, the reveal key, what each edge snaps to, your drop zones on each display, and macOS\'s own tiling',
+    run: () => core('zones.status'),
+  })
+  .command('set', {
+    description: 'Turn drag to snap on or off, or pick the key that shows your drop zones while you drag (or always)',
+    options: z.object({
+      enabled: onOff.optional().describe('Snap windows dropped on an edge or a zone'),
+      reveal: z.enum(['shift', 'option', 'control', 'command', 'always']).optional()
+        .describe('Hold this key while dragging to see your drop zones; always shows them on every drag'),
+    }),
+    run: (c) => core('zones.set', {
+      enabled: c.options.enabled === undefined ? undefined : c.options.enabled === 'on',
+      reveal: c.options.reveal,
+    }),
+  })
+  .command(zonesEdge)
+  .command('add', { description: 'Make a position a drop zone', args: positionArg, run: (c) => core('zones.add', c.args) })
+  .command('remove', { description: 'Stop showing a position as a drop zone', args: positionArg, run: (c) => core('zones.remove', c.args) })
+  .command('hit', {
+    description: 'What a window let go of at this point would snap to, without moving anything; says why when nothing',
+    options: z.object(point),
+    run: (c) => core('zones.hit', c.options),
+  })
+  .command('drop', {
+    description: 'Do what letting go of a dragged window at this point does: snap it to the edge or drop zone there. Never moves Perch\'s own windows',
+    options: z.object({ ...point, ...target, 'dry-run': z.boolean().optional() }),
+    run: (c) => {
+      const { 'dry-run': dryRun, ...rest } = c.options
+      return core('zones.drop', { ...rest, dryRun })
+    },
+  })
+
 const config = Cli.create('config', { description: 'perch.json, the one file that holds your displays and positions' })
   .command('path', { description: 'Where perch.json and this Mac\'s own files are', run: () => core('config.path') })
   .command('check', {
@@ -398,7 +456,6 @@ const login = Cli.create('login', { description: 'Whether Perch opens when you l
     run: (c) => core('login.set', { on: c.args.state === 'on' }),
   })
 
-const onOff = z.enum(['on', 'off'])
 const updates = Cli.create('updates', { description: 'How Perch updates itself (this Mac only)' })
   .command('status', {
     description: 'The version, whether Perch checks for updates every hour, whether it installs them by itself, and any update waiting to install',
@@ -506,6 +563,7 @@ export const cli = Cli.create('perch', {
     'A display key is the name you give a display (like "studio"). ' +
     'A layout remembers where each app\'s windows go for a set of displays, and puts them all back with one shortcut. ' +
     'Actions are Perch\'s own shortcuts: next-display and previous-display move the front window to another display, and save-layout opens the Save Layout window (`perch shortcuts set`). ' +
+    'Drag to snap: a window let go of at a screen edge, or over a drop zone (a position marked with `perch zones add`), snaps there (`perch zones`). ' +
     'To set Perch up for someone: run `perch doctor`, then `perch displays list`, then add positions with `perch positions add` and `perch positions frame set`, ' +
     'or capture where a window is now with `perch positions capture`. ' +
     'Everything the Perch window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing perch.json between Macs. ' +
@@ -578,6 +636,7 @@ export const cli = Cli.create('perch', {
   .command(displays)
   .command(windows)
   .command(shortcuts)
+  .command(zones)
   .command(config)
   .command(sync)
   .command(login)

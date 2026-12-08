@@ -14,21 +14,24 @@ public struct PerchConfig: Codable, Equatable, Sendable {
     public var layouts: [Layout]
     /// Shortcuts for Perch's own actions, keyed by `Action` ("next-display").
     public var shortcuts: [String: String]
+    /// Drag to snap: screen edges and drop zones.
+    public var zones: ZoneSettings
 
     public init(displays: [String: DisplayEntry] = [:], positions: [Position] = [], layouts: [Layout] = [],
-                shortcuts: [String: String] = [:]) {
+                shortcuts: [String: String] = [:], zones: ZoneSettings = ZoneSettings()) {
         self.schema = PerchConfig.schemaURL
         self.version = PerchConfig.currentVersion
         self.displays = displays
         self.positions = positions
         self.layouts = layouts
         self.shortcuts = shortcuts
+        self.zones = zones
     }
 
     public static let schemaURL = "https://raw.githubusercontent.com/wkoutre/perch/main/schema/perch.schema.json"
 
     enum CodingKeys: String, CodingKey {
-        case schema = "$schema", version, displays, positions, layouts, shortcuts
+        case schema = "$schema", version, displays, positions, layouts, shortcuts, zones
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -39,6 +42,7 @@ public struct PerchConfig: Codable, Equatable, Sendable {
         try c.encode(positions, forKey: .positions)
         if !layouts.isEmpty { try c.encode(layouts, forKey: .layouts) }
         if !shortcuts.isEmpty { try c.encode(shortcuts, forKey: .shortcuts) }
+        if !zones.isDefault { try c.encode(zones, forKey: .zones) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -52,6 +56,7 @@ public struct PerchConfig: Codable, Equatable, Sendable {
             ?? legacy.decodeIfPresent([Position].self, forKey: .spots) ?? []
         layouts = try c.decodeIfPresent([Layout].self, forKey: .layouts) ?? []
         shortcuts = try c.decodeIfPresent([String: String].self, forKey: .shortcuts) ?? [:]
+        zones = try c.decodeIfPresent(ZoneSettings.self, forKey: .zones) ?? ZoneSettings()
     }
 
     public func layout(_ id: String) -> Layout? { layouts.first { $0.id == id } }
@@ -175,12 +180,15 @@ public struct Position: Codable, Equatable, Sendable {
     public var display: String?
     /// What to do on a display with no frame for this position.
     public var fallback: Fallback?
+    /// Shown as a drop zone while you drag a window: drop it there to snap.
+    public var dropZone: Bool?
     public var frames: [FrameSpec]
 
     public init(
         id: String, name: String, shortcut: String? = nil, display: String? = nil,
-        fallback: Fallback? = nil, frames: [FrameSpec] = []
+        fallback: Fallback? = nil, dropZone: Bool? = nil, frames: [FrameSpec] = []
     ) {
+        self.dropZone = dropZone
         self.id = id
         self.name = name
         self.shortcut = shortcut
@@ -196,6 +204,7 @@ public struct Position: Codable, Equatable, Sendable {
         shortcut = try c.decodeIfPresent(String.self, forKey: .shortcut)
         display = try c.decodeIfPresent(String.self, forKey: .display)
         fallback = try c.decodeIfPresent(Fallback.self, forKey: .fallback)
+        dropZone = try c.decodeIfPresent(Bool.self, forKey: .dropZone)
         frames = try c.decodeIfPresent([FrameSpec].self, forKey: .frames) ?? []
     }
 }

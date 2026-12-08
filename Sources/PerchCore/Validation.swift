@@ -169,6 +169,17 @@ public enum Validation {
                 error(p, e.message)
             } catch {}
         }
+        for key in (config.zones.edges ?? [:]).keys.sorted() {
+            let p = "zones.edges.\(key)"
+            guard ScreenEdge(rawValue: key) != nil else {
+                error(p, "There's no edge \"\(key)\". Edges: \(ScreenEdge.allCases.map(\.rawValue).joined(separator: ", ")).")
+                continue
+            }
+            let id = config.zones.edges![key]!
+            if id != ZoneSettings.off, DropZones.position(id, in: config) == nil {
+                error(p, "There's no position \"\(id)\".")
+            }
+        }
         return issues
     }
 

@@ -29,6 +29,21 @@
       "type": "object",
       "propertyNames": { "enum": ["next-display", "previous-display", "save-layout"] },
       "additionalProperties": { "type": "string" }
+    },
+    "zones": {
+      "description": "Drag to snap: let go of a window at a screen edge, or over a drop zone (a position with dropZone), and it snaps there. `perch zones` writes this.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "description": "Snap windows dropped on an edge or a zone (default true)." },
+        "edges": {
+          "description": "What each screen edge snaps to: a position id (yours or ready-made), or off. Edges left out use their default: left-half, right-half, maximize at the top, quarters in the corners, nothing at the bottom.",
+          "type": "object",
+          "propertyNames": { "enum": ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"] },
+          "additionalProperties": { "type": "string" }
+        },
+        "reveal": { "enum": ["shift", "option", "control", "command", "always"], "description": "The key you hold while dragging to see your drop zones (default shift), or always." }
+      }
     }
   },
   "$defs": {
@@ -94,6 +109,7 @@
         "shortcut": { "type": "string", "description": "Modifiers then one key, joined by +, e.g. ctrl+opt+cmd+1." },
         "display": { "type": "string", "description": "Always snap onto this display key, wherever the window is." },
         "fallback": { "enum": ["none", "scale"], "description": "On a display with no frame: none (say so) or scale another display's frame." },
+        "dropZone": { "type": "boolean", "description": "Show it as a drop zone while you drag a window: let go over it to snap there." },
         "frames": { "type": "array", "items": { "$ref": "#/$defs/frame" } }
       }
     },

@@ -33,7 +33,7 @@ struct HealthCheck {
 
     var title: String {
         ["accessibility": "Permission to move windows", "config": "Settings file", "validation": "Settings that need fixing",
-         "shortcuts": "Shortcuts", "displays": "Displays", "frames": "Places on each display", "sync": "Sync",
+         "shortcuts": "Shortcuts", "displays": "Displays", "frames": "Places on each display", "zones": "Drag to snap", "sync": "Sync",
          "login": "Open at login", "command": "The perch command"][id] ?? id.capitalized
     }
 }
@@ -54,12 +54,13 @@ struct Health {
 
 /// The Settings window's pages, in sidebar order.
 enum Page: String, CaseIterable, Identifiable {
-    case positions, layouts, displays, health, general
+    case positions, zones, layouts, displays, health, general
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String { self == .zones ? "Drop Zones" : rawValue.capitalized }
     var symbol: String {
         switch self {
         case .positions: return "macwindow"
+        case .zones: return "rectangle.dashed"
         case .layouts: return "rectangle.3.group"
         case .displays: return "display.2"
         case .health: return "stethoscope"
@@ -243,6 +244,30 @@ final class Model: ObservableObject {
                 case .success(let any):
                     if (any as? [String: Any])?["clamped"] as? Bool == true {
                         let app = ((any as? [String: Any])?["window"] as? [String: Any])?["app"] as? String ?? "The app"
+                        Overlays.showHUD("\(app) kept its own size.", isError: true)
+                    }
+                case .failure(let f):
+                    if f.code == "NO_ACCESSIBILITY" { self.promptForAccessibility() }
+                    Overlays.showHUD(f.guiText, isError: true)
+                }
+            }
+        }
+    }
+
+    /// A window let go of during a drag: snap it to the edge or drop zone
+    /// under the pointer, the same `zones.drop` as `perch zones drop`. Only
+    /// problems show.
+    func dropWindow(_ window: UInt32, at point: ScreenPoint, revealed: Bool) {
+        let agent = self.agent
+        queue.async {
+            let data = agent.handle("zones.drop", Input(["window": .number(Double(window)), "x": .number(point.x),
+                                                          "y": .number(point.y), "revealed": .bool(revealed)]))
+            DispatchQueue.main.async {
+                switch Model.decode(data) {
+                case .success(let any):
+                    let moved = (any as? [String: Any])?["moved"] as? [String: Any]
+                    if moved?["clamped"] as? Bool == true {
+                        let app = (moved?["window"] as? [String: Any])?["app"] as? String ?? "The app"
                         Overlays.showHUD("\(app) kept its own size.", isError: true)
                     }
                 case .failure(let f):
