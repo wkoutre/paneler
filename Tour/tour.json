@@ -20,7 +20,7 @@
           "revision": 3,
           "title": "Windows exactly where you want them",
           "body": "Paneler moves the window you're using to a place you chose, with a keyboard shortcut. Each place knows where to go on each of your displays, and pressing a shortcut again moves the window to its next place.",
-          "changed": "Perch is now called Paneler. Your positions, layouts and shortcuts came with it, and the command is now `paneler`.",
+          "changed": "Perch is now called Paneler. Your positions, layouts and shortcuts came with it, and the command is now paneler.",
           "figure": "ideas",
           "covers": {}
         }
@@ -132,7 +132,7 @@
         {
           "id": "agent",
           "revision": 2,
-          "changed": "The command is now `paneler`. If you added Perch to an agent, run `paneler skills add` or `paneler mcp add` again.",
+          "changed": "The command is now paneler. If you added Perch to an agent, run paneler skills add or paneler mcp add again.",
           "title": "Or let your AI agent set it up",
           "body": "Everything in Paneler is also a paneler command, so Claude Code, Codex or any agent can arrange your positions for you. Install the command, then give your agent the prompt below.",
           "control": "agentSetup",
