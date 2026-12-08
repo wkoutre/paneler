@@ -31,6 +31,10 @@ enum Snapshots {
         for (name, step) in saveSteps {
             shots.append((name, { NSHostingView(rootView: SaveLayoutSheet(model: model, close: {}, sample: Snapshots.saveLayoutSample(step))) }, .zero, false))
         }
+        shots.append(("layout-card-wide", {
+            NSHostingView(rootView: LayoutCard(model: model, layout: Snapshots.saveLayoutSample(.choose).layouts[0])
+                .padding(DS.Space.space8).background(DS.Palette.canvas).dsDefaults())
+        }, NSSize(width: SettingsView.pageMinWidth, height: 380), false))
         shots.append(("toast", { NSHostingView(rootView: VStack(spacing: 0) {
             ToastView(text: "Saved Browser left.", status: .ok)
             ToastView(text: "Perch doesn't snap or save its own windows. Click the window you want, then press the shortcut again.", status: .warn)
@@ -95,52 +99,72 @@ enum Snapshots {
         next(0)
     }
 
-    /// A desk with a studio display and a laptop: Chrome and Messages moved
-    /// since the layout was saved, Notes is new, Slack is closed.
+    /// A desk with a laptop, a studio display and an ultrawide (7680x2160,
+    /// the widest display Macs drive): Chrome and Messages moved since the
+    /// layout was saved, Notes is new, Slack is closed. Three displays with
+    /// an ultrawide is the widest row of pictures the panel and the layout
+    /// cards draw, so it's the one the fit check measures.
+    static let ultrawide = "Odyssey G95NC"
+
     static func saveLayoutSample(_ step: SaveLayoutSheet.Step) -> SaveLayoutSheet.Sample {
         let windows = [
             WindowInfo(id: 1, app: "Chrome", bundleID: "com.google.Chrome", title: "Perch on GitHub", frame: Rect(x: 0, y: 0, w: 1280, h: 1440), desktop: 1),
             WindowInfo(id: 2, app: "Code", bundleID: "com.microsoft.VSCode", title: "perch", frame: Rect(x: 1280, y: 0, w: 1280, h: 1440), desktop: 1),
             WindowInfo(id: 3, app: "Messages", bundleID: "com.apple.MobileSMS", title: "Messages", frame: Rect(x: 2560, y: 0, w: 756, h: 982), desktop: 1),
             WindowInfo(id: 4, app: "Notes", bundleID: "com.apple.Notes", title: "Groceries", frame: Rect(x: 3316, y: 0, w: 756, h: 982), desktop: 1),
+            WindowInfo(id: 5, app: "Linear", bundleID: "com.linear", title: "Inbox", frame: Rect(x: 4072, y: 0, w: 1920, h: 2160), desktop: 1),
+            WindowInfo(id: 6, app: "Ghostty", bundleID: "com.mitchellh.ghostty", title: "~", frame: Rect(x: 5992, y: 0, w: 1920, h: 2160), desktop: 1),
         ]
+        let sizes = ["studio": "2560x1440", "laptop": "1512x982", ultrawide: "7680x2160"]
         func w(_ app: String, _ name: String, _ title: String, _ display: String, _ x: Double, _ width: Double, _ h: Double) -> LayoutWindow {
             LayoutWindow(app: app, appName: name, title: title, display: display, x: x, y: 0, w: width, h: h,
-                         size: display == "studio" ? "2560x1440" : "1512x982", desktop: 1)
+                         size: sizes[display], desktop: 1)
         }
         let now = [
             w("com.google.Chrome", "Chrome", "Perch on GitHub", "studio", 0, 1280, 1440),
             w("com.microsoft.VSCode", "Code", "perch", "studio", 1280, 1280, 1440),
             w("com.apple.MobileSMS", "Messages", "Messages", "laptop", 0, 756, 982),
             w("com.apple.Notes", "Notes", "Groceries", "laptop", 756, 756, 982),
+            w("com.linear", "Linear", "Inbox", ultrawide, 0, 1920, 2160),
+            w("com.mitchellh.ghostty", "Ghostty", "~", ultrawide, 1920, 1920, 2160),
         ]
-        let desk = PerchCore.Layout(id: "desk", name: "Desk", shortcut: "ctrl+opt+cmd+d", auto: true, screens: ["laptop", "studio"], windows: now)
-        let travel = PerchCore.Layout(id: "travel", name: "Travel", shortcut: "ctrl+opt+cmd+t", screens: ["laptop"], windows: Array(now.suffix(2)))
+        let desk = PerchCore.Layout(id: "desk", name: "Desk", shortcut: "ctrl+opt+cmd+d", auto: true, screens: ["laptop", "studio", ultrawide], windows: now)
+        let travel = PerchCore.Layout(id: "travel", name: "Travel", shortcut: "ctrl+opt+cmd+t", screens: ["laptop"], windows: Array(now[2...3]))
         let changes = Agent.Changes(added: [Agent.Change(app: "Notes", title: "Groceries", display: "laptop")],
                                     removed: [Agent.Change(app: "Slack", title: "general", display: "studio")],
-                                    moved: [Agent.Change(app: "Messages", title: "Messages", display: "laptop", from: "studio")],
-                                    unchanged: 2)
+                                    moved: [Agent.Change(app: "Messages", title: "Messages", display: "laptop", from: ultrawide)],
+                                    unchanged: 4)
         return SaveLayoutSheet.Sample(windows: windows, layouts: [desk, travel],
                                       preview: Agent.Saved(layout: Agent.LayoutView(desk), created: false, changes: changes, dryRun: true),
                                       step: step)
     }
 
     /// fit.txt: each page's width when offered the page's width at the
-    /// window's smallest size, places open. A page wider than that would be
-    /// laid out wider than the window (issue 14), so any "too wide" line is a
-    /// bug to fix in that page's layout.
+    /// window's smallest size, places open, then each Save Layout step and a
+    /// layout card across three displays with an ultrawide. Anything wider
+    /// than its window would be laid out wider than it, centred and cut off
+    /// on both sides (issue 14, and the Update window), so any "too wide"
+    /// line is a bug to fix in that view's layout.
     static func writeFitReport(into folder: URL, model: Model, actions: AppActions) {
-        let available = SettingsView.pageMinWidth
         var lines: [String] = []
-        for page in Page.allCases {
-            model.page = page
-            let host = NSHostingController(rootView: PageContent(model: model, actions: actions)
-                .padding(.horizontal, DS.Space.space8)
-                .environment(\.placesExpanded, true)
-                .dsDefaults())
+        func measure<V: View>(_ name: String, _ view: V, in available: CGFloat) {
+            let host = NSHostingController(rootView: view.dsDefaults())
             let width = host.sizeThatFits(in: CGSize(width: available, height: 100_000)).width
             let fits = width <= available + 0.5
-            lines.append("\(page.rawValue): \(Int(width.rounded())) of \(Int(available)) pt \(fits ? "fits" : "too wide")")
+            lines.append("\(name): \(Int(width.rounded())) of \(Int(available)) pt \(fits ? "fits" : "too wide")")
+        }
+        let page = SettingsView.pageMinWidth
+        for p in Page.allCases {
+            model.page = p
+            measure(p.rawValue, PageContent(model: model, actions: actions)
+                .padding(.horizontal, DS.Space.space8)
+                .environment(\.placesExpanded, true), in: page)
+        }
+        measure("layout-card-wide", LayoutCard(model: model, layout: saveLayoutSample(.choose).layouts[0])
+            .padding(.horizontal, DS.Space.space8), in: page)
+        let steps: [(String, SaveLayoutSheet.Step)] = [("save-layout-choose", .choose), ("save-layout-update", .update("desk")), ("save-layout-new", .new)]
+        for (name, step) in steps {
+            measure(name, SaveLayoutSheet(model: model, close: {}, sample: saveLayoutSample(step), measuring: true), in: SaveLayoutSheet.width)
         }
         try? (lines.joined(separator: "\n") + "\n").write(to: folder.appendingPathComponent("fit.txt"), atomically: true, encoding: .utf8)
     }

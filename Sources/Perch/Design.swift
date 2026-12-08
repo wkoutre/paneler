@@ -446,16 +446,26 @@ struct FrameMap: View {
 }
 
 /// A display with a layout's windows on it, each labelled with its app.
+/// It takes the width it is offered, up to `maxWidth`, and is as tall as the
+/// display's shape makes it: a row of them always fits the space it has,
+/// however many displays a layout has or how wide they are.
 struct LayoutMap: View {
     struct Item { var frame: Rect; var app: String }
     let display: Rect
     let windows: [Item]
-    var width: CGFloat = 200
+    var maxWidth: CGFloat = 200
 
     var body: some View {
+        WidthFit(aspect: max(display.w, 1) / max(display.h, 1), maxWidth: maxWidth, minHeight: 40) {
+            GeometryReader { geo in drawing(width: geo.size.width, height: geo.size.height) }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(windows.isEmpty ? "No windows on this display" : "Windows: " + windows.map(\.app).joined(separator: ", "))
+    }
+
+    func drawing(width: CGFloat, height: CGFloat) -> some View {
         let scale = width / max(display.w, 1)
-        let height = max(display.h * scale, 40)
-        ZStack(alignment: .topLeading) {
+        return ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous).fill(DS.Palette.display)
             RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous).strokeBorder(DS.Palette.borderStrong.opacity(0.6))
             ForEach(Array(windows.enumerated()), id: \.offset) { _, item in
@@ -479,7 +489,54 @@ struct LayoutMap: View {
         }
         .frame(width: width, height: height)
         .clipped()
-        .accessibilityElement()
-        .accessibilityLabel(windows.isEmpty ? "No windows on this display" : "Windows: " + windows.map(\.app).joined(separator: ", "))
+    }
+
+    /// The offered width, at most `maxWidth`, and the height that keeps the
+    /// display's shape. Asked for its ideal size, it is `maxWidth` wide.
+    struct WidthFit: SwiftUI.Layout {
+        var aspect: CGFloat
+        var maxWidth: CGFloat
+        var minHeight: CGFloat
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let width = max(0, min(proposal.width ?? maxWidth, maxWidth))
+            return CGSize(width: width, height: max(width / aspect, minHeight))
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            for view in subviews { view.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+        }
+    }
+}
+
+/// A layout's displays side by side, each with its label under it. The row
+/// is never wider than the space it is given: each display gets an equal
+/// share of it, up to `maxMapWidth`, and long labels wrap. Used by the
+/// layout cards in Settings and by the Save Layout panel, which must both fit
+/// a layout across three displays with an ultrawide.
+struct LayoutMapsRow: View {
+    struct Column: Identifiable {
+        var id: String
+        var display: Rect
+        var windows: [LayoutMap.Item]
+        var label: String
+        var warn = false
+    }
+
+    let columns: [Column]
+    var maxMapWidth: CGFloat = 200
+
+    var body: some View {
+        HStack(alignment: .top, spacing: DS.Space.space4) {
+            ForEach(columns) { c in
+                VStack(alignment: .leading, spacing: DS.Space.space1) {
+                    LayoutMap(display: c.display, windows: c.windows, maxWidth: maxMapWidth)
+                    Text(c.label).font(DS.TextStyle.caption)
+                        .foregroundStyle(c.warn ? DS.Palette.warning : DS.Palette.textTertiary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

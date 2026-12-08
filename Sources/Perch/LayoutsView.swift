@@ -74,18 +74,11 @@ struct LayoutCard: View {
                 }
                 .help(problem ?? "Click, then press the shortcut that puts these windows back. Escape cancels, Delete clears.")
             }
-            HStack(alignment: .top, spacing: DS.Space.space4) {
-                ForEach(maps, id: \.id) { map in
-                    VStack(alignment: .leading, spacing: DS.Space.space1) {
-                        LayoutMap(display: size(of: map.display), windows: map.windows.map {
-                            LayoutMap.Item(frame: Rect(x: $0.x, y: $0.y, w: $0.w, h: $0.h), app: $0.appName ?? $0.app)
-                        })
-                        Text(label(map.display, desktop: map.desktop)).font(DS.TextStyle.caption)
-                            .foregroundStyle(connectedKeys.contains(map.display) ? DS.Palette.textTertiary : DS.Palette.warning)
-                    }
-                }
-                Spacer()
-            }
+            LayoutMapsRow(columns: maps.map { map in
+                LayoutMapsRow.Column(id: map.id, display: size(of: map.display), windows: map.windows.map {
+                    LayoutMap.Item(frame: Rect(x: $0.x, y: $0.y, w: $0.w, h: $0.h), app: $0.appName ?? $0.app)
+                }, label: label(map.display, desktop: map.desktop), warn: !connectedKeys.contains(map.display))
+            })
             Text(summary).font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
             Toggle("Put back by itself when these displays connect", isOn: Binding(
                 get: { layout.auto ?? false },
