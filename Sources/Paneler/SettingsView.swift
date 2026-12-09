@@ -290,6 +290,7 @@ struct InlineName: View {
     var body: some View {
         TextField(prompt, text: $text)
             .textFieldStyle(.plain)
+            .scrollsWhileEditing()
             .font(DS.TextStyle.headline)
             .foregroundStyle(DS.Palette.text)
             .focused($focused)
