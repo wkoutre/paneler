@@ -156,6 +156,7 @@ struct DSTextField: View {
             .font(monospaced && !text.isEmpty ? DS.TextStyle.code : DS.TextStyle.body)
             .foregroundStyle(DS.Palette.text)
             .focused($focused)
+            .scrollsWhileEditing()
             .onSubmit { onSubmit?(); onReturn?() }
             .onChange(of: focused) { _, now in
                 if now { atFocus = text } else if text != atFocus { onSubmit?() }
@@ -163,6 +164,60 @@ struct DSTextField: View {
             .modifier(FieldChrome(focused: focused, invalid: invalid))
             .accessibilityLabel(label)
             .onAppear { if autofocus { DispatchQueue.main.async { focused = true } } }
+    }
+}
+
+/// Keeps what is typed in view. SwiftUI gives a text field a truncating cell
+/// that can't scroll (`isScrollable` false) inside a List row or under an
+/// explicit truncation mode, and the first time a window edits such a field
+/// AppKit sizes the field editor's text container to the field: typing past
+/// the edge keeps the caret stuck at the right and the new text hidden
+/// (betterlink's Link Rules editor, traced on macOS 27.2, 2026-12-09). Setting
+/// `isScrollable` doesn't last (SwiftUI resets it), so this widens the field
+/// editor when editing starts or the caret moves. Every text field wears it;
+/// `TextFieldsScrollTests` checks.
+extension View {
+    func scrollsWhileEditing() -> some View { background(ScrollsWhileEditing()) }
+}
+
+private struct ScrollsWhileEditing: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { FieldEditorWidener() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+/// Sits behind one text field (same frame) and widens that field's editor.
+final class FieldEditorWidener: NSView {
+    private var tokens: [NSObjectProtocol] = []
+
+    deinit { tokens.forEach(NotificationCenter.default.removeObserver) }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        tokens.forEach(NotificationCenter.default.removeObserver)
+        tokens = []
+        guard window != nil else { return }
+        let names: [Notification.Name] = [NSControl.textDidBeginEditingNotification, NSTextView.didChangeSelectionNotification]
+        tokens = names.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
+                let field = (note.object as? NSTextField)
+                    ?? ((note.object as? NSTextView).flatMap { $0.isFieldEditor ? $0.delegate as? NSTextField : nil })
+                if let field { self?.widenEditor(of: field) }
+            }
+        }
+    }
+
+    func widenEditor(of field: NSTextField) {
+        guard window != nil, field.window === window,
+              let editor = field.currentEditor() as? NSTextView, let container = editor.textContainer else { return }
+        // Only the field this view sits behind.
+        let mine = convert(bounds, to: nil)
+        guard field.convert(field.bounds, to: nil).contains(NSPoint(x: mine.midX, y: mine.midY)),
+              container.widthTracksTextView || container.size.width < 10_000 else { return }
+        container.widthTracksTextView = false
+        container.size = NSSize(width: 40_000, height: container.size.height)
+        editor.isHorizontallyResizable = true
+        editor.maxSize = NSSize(width: 40_000, height: editor.maxSize.height)
+        editor.sizeToFit()
     }
 }
 
