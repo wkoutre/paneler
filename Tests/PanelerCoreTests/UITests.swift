@@ -267,6 +267,9 @@ func uiAgent(_ ui: FakeUI = FakeUI()) -> Agent {
         #expect((r["error"] as! [String: Any])["code"] as? String == "PROTECTED_APP")
         let t = call(a, "ui.type", ["text": .string("x"), "into": .string("Paneler")])
         #expect((t["error"] as! [String: Any])["code"] as? String == "PROTECTED_APP")
+        // A name it doesn't have is refused as protected too, not NO_CONTROL.
+        let missing = call(a, "ui.press", ["control": .string("No Such Button")])
+        #expect((missing["error"] as! [String: Any])["code"] as? String == "PROTECTED_APP")
         #expect(ui.presses.isEmpty)
         #expect(ui.typed.isEmpty)
         // Listing only reads.
