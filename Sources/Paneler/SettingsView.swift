@@ -51,6 +51,7 @@ struct PageContent: View {
         case .hints: HintsPane(model: model)
         case .health: HealthPane(model: model, actions: actions)
         case .general: GeneralPane(model: model, actions: actions)
+        case .agents: AgentsPane(model: model)
         case .changelog: ChangelogPane()
         }
     }
@@ -85,7 +86,7 @@ extension Page {
         case .positions: DS.Palette.tileSky
         case .zones: DS.Palette.tileSky
         case .layouts: DS.Palette.tileTeal
-        case .displays: DS.Palette.tileViolet
+        case .displays, .agents: DS.Palette.tileViolet
         case .hints: DS.Palette.tileNeutral
         case .health: DS.Palette.tileRose
         case .general, .changelog: DS.Palette.tileNeutral
@@ -105,7 +106,7 @@ struct NavColumn: View {
                 ForEach([Page.positions, .zones, .layouts, .displays, .hints]) { NavRow(model: model, page: $0) }
             }
             VStack(alignment: .leading, spacing: DS.Space.space1) {
-                ForEach([Page.health, .general, .changelog]) { NavRow(model: model, page: $0) }
+                ForEach([Page.health, .general, .agents, .changelog]) { NavRow(model: model, page: $0) }
             }
             Spacer(minLength: 0)
         }
@@ -815,15 +816,9 @@ struct GeneralPane: View {
     @ObservedObject var model: Model
     @ObservedObject private var updater = Updater.shared
     let actions: AppActions
-    @State private var commandMessage: String?
-
-    static let agentPrompt = """
-    Set up Paneler, my window manager, for me. Run `paneler --llms` to learn its commands and `paneler doctor` to see what needs fixing. \
-    Then ask me how I like my windows arranged on each display, and create positions with shortcuts for me.
-    """
 
     var body: some View {
-        PageHeader(title: "General", subtitle: "Startup, animation, updates, sync between Macs, and your AI agent.")
+        PageHeader(title: "General", subtitle: "Startup, animation, updates and sync between Macs.")
         DSSection("Startup") {
             Toggle("Open Paneler at login", isOn: Binding(get: { model.openAtLogin }, set: { model.setOpenAtLogin($0) }))
         } footer: {
@@ -844,21 +839,6 @@ struct GeneralPane: View {
             }
         } footer: {
             Text("Pick a folder your sync service keeps (iCloud Drive, Dropbox, Google Drive, Box). paneler.json moves there, and every Mac that picks the same folder shares your positions.")
-        }
-        DSSection("Your AI agent") {
-            VStack(alignment: .leading, spacing: DS.Space.space3) {
-                Text("Everything here is also a `paneler` command, so an agent like Claude Code or Codex can set Paneler up for you. Install the command, then give your agent this:")
-                    .foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
-                Quote(text: GeneralPane.agentPrompt)
-                HStack(spacing: DS.Space.space2) {
-                    Button("Install the paneler Command") { model.installCommand { commandMessage = $0 } }
-                    Button("Copy Prompt") { copyToPasteboard(GeneralPane.agentPrompt) }.buttonStyle(.dsPrimary)
-                }
-                if let m = commandMessage { Note(text: m) }
-            }
-        } footer: {
-            Text("Also: `paneler skills add` installs Paneler's skills for your agent, and `paneler mcp add` adds Paneler as an MCP server.")
-                .textSelection(.enabled)
         }
         TourSection(tour: actions.tour, actions: actions)
         DSSection("Support Paneler") {

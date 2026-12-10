@@ -55,6 +55,8 @@ struct Health {
 /// The Settings window's pages, in sidebar order.
 enum Page: String, CaseIterable, Identifiable {
     case positions, zones, layouts, displays, hints, health, general
+    /// How to hand Paneler to a coding agent (AgentsPane).
+    case agents
     /// Every release and what it changed (ChangelogPane).
     case changelog
     var id: String { rawValue }
@@ -74,6 +76,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .hints: return "keyboard"
         case .health: return "stethoscope"
         case .general: return "gearshape"
+        case .agents: return "terminal.fill"
         case .changelog: return "clock.arrow.circlepath"
         }
     }
