@@ -67,8 +67,13 @@ try:
         raise SystemExit("Build first: make build")
     WINDOW_BIN.parent.mkdir(exist_ok=True)
     subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-window.swift"), "-o", str(WINDOW_BIN)], check=True)
-    subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-drag.swift"), "-o", str(DRAG_BIN)], check=True)
-    subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-key.swift"), "-o", str(KEY_BIN)], check=True)
+    # Each tool is one script plus the shared guard, compiled as one file
+    # (swiftc allows top-level code only in a single-file program).
+    guard = (ROOT / "scripts/e2e-guard.swift").read_text()
+    for name, out in (("e2e-drag", DRAG_BIN), ("e2e-key", KEY_BIN)):
+        src = ROOT / f".build/paneler-{name}.swift"
+        src.write_text(guard + "\n" + (ROOT / f"scripts/{name}.swift").read_text())
+        subprocess.run(["swiftc", "-O", str(src), "-o", str(out)], check=True)
 
     print(f"Paneler from {APP}, settings in {home}")
     procs.append(subprocess.Popen([str(APP / "Contents/MacOS/Paneler")], env=ENV,
@@ -91,6 +96,7 @@ try:
         wins = paneler("windows", "list", "--app", "paneler-e2e-window")
         if wins:
             wid = wins[0]["id"]
+            wpid = wins[0]["pid"]
             break
         time.sleep(0.2)
     check("lists the test window", wid is not None)
@@ -339,8 +345,9 @@ try:
     # Drag to snap: real mouse drags of the test window's title bar.
     def drag_title_to(x, y, shift=False):
         f = window_frame(wid)
-        args = [str(DRAG_BIN), str(f["x"] + f["w"] / 2), str(f["y"] + 12), str(x), str(y)] + (["--shift"] if shift else [])
-        subprocess.run(args, check=True)
+        args = [str(DRAG_BIN), str(f["x"] + f["w"] / 2), str(f["y"] + 12), str(x), str(y), "--pid", str(wpid)]
+        # Refuses (exit 3, the test stops) rather than drag in another app's window.
+        subprocess.run(args + (["--shift"] if shift else []), check=True)
         time.sleep(0.8)
 
     def park():
@@ -458,10 +465,12 @@ try:
     ordered = [c for row in rows for c in sorted(row, key=lambda c: (c["frame"]["x"], c["id"]))]
     alphabet = "ASDFJKLGHEWRUIOQTYPCMVNXBZ"
     label = alphabet[[c["label"] for c in ordered].index("Press Me")] if len(ordered) <= 26 else None
+    subprocess.run([str(KEY_BIN), "--front", "--pid", str(wpid)], check=True)
     shown = paneler("ui", "hints", "--window", str(wid))
     time.sleep(1.0)
     if label:
-        subprocess.run([str(KEY_BIN), label], check=True)
+        # Refuses (exit 3) unless the keys can only reach the hints or the test window.
+        subprocess.run([str(KEY_BIN), label, "--pid", str(wpid), "--also", str(procs[0].pid)], check=True)
         time.sleep(0.5)
     check("keyboard hints: typing a label presses its control", shown["shown"] is True and label is not None and title() == "paneler-e2e pressed",
           f"label {label}, title {title()}")

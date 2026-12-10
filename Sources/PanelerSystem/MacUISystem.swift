@@ -66,9 +66,10 @@ final class UIState: @unchecked Sendable {
         guard let items = try? fm.contentsOfDirectory(atPath: frameworks.path) else { return false }
         // Electron: "<App> Helper (Renderer).app" sits in Contents/Frameworks.
         if items.contains(where: { $0.hasSuffix("Helper (Renderer).app") }) { return true }
-        // Chromium browsers: inside "<Browser> Framework.framework", in Helpers
-        // (or a version folder's Helpers).
-        for fw in items where fw.hasSuffix(" Framework.framework") {
+        // Chromium browsers: inside their framework, in Helpers (or a version
+        // folder's Helpers). Its name varies: "Google Chrome Framework",
+        // "Brave Browser Framework", Dia and Arc's "ArcCore".
+        for fw in items where fw.hasSuffix(".framework") {
             let root = frameworks.appendingPathComponent(fw)
             var helpers = [root.appendingPathComponent("Helpers"), root.appendingPathComponent("Versions/Current/Helpers")]
             if let versions = try? fm.contentsOfDirectory(atPath: root.appendingPathComponent("Versions").path) {
@@ -100,8 +101,7 @@ extension MacWindowSystem: UISystem {
         let (running, windowElements) = try target(scope)
         let pid = running.processIdentifier
         let appEl = element(app: pid)
-        let turnedOn = beginWebAccess(running, appEl)
-        if turnedOn, let first = windowElements.first { waitForWebContent(in: first) }
+        _ = beginWebAccess(running, appEl, window: windowElements.first)
 
         var found: [UIControl] = []
         var byID: [String: AXUIElement] = [:]
@@ -173,34 +173,42 @@ extension MacWindowSystem: UISystem {
     /// Chromium and Electron apps show their web content to Accessibility only
     /// once asked: AXManualAccessibility (no side effects), else
     /// AXEnhancedUserInterface (which also makes their window resizes
-    /// animate, so it's never left on). Paneler sets the first one the app
-    /// takes, only while it reads or hints show, and `endAccess` turns it off
-    /// again. Left alone when it's already on: then it belongs to someone else
-    /// (VoiceOver, another tool). Returns whether it was turned on now.
-    func beginWebAccess(_ app: NSRunningApplication, _ appEl: AXUIElement) -> Bool {
+    /// animate, so it's never left on). Paneler sets the first one that
+    /// makes the page's content appear, only while it reads or hints show,
+    /// and `endAccess` turns it off again. Nothing is set when the page
+    /// already shows (someone else, VoiceOver or another tool, turned it on).
+    /// Chromium never lets AXManualAccessibility be read back (measured on
+    /// Chrome and Dia, macOS 27.2: kAXErrorAttributeUnsupported), so what
+    /// tells whether it took is the page's content appearing.
+    /// Returns whether Paneler turned anything on now.
+    func beginWebAccess(_ app: NSRunningApplication, _ appEl: AXUIElement, window: AXUIElement?) -> Bool {
         let pid = app.processIdentifier
         guard !uiState.holding(pid), uiState.isChromium(app.bundleURL) else { return false }
+        if let window, webAreaHasContent(window) == true { return false }
+        if (copy(appEl, "AXEnhancedUserInterface") as? Bool) == true { return false }
+        var set: [String] = []
         for attribute in ["AXManualAccessibility", "AXEnhancedUserInterface"] {
-            if (copy(appEl, attribute) as? Bool) == true { return false }
-            // Chromium can answer the set with an error and take it anyway, so
-            // the value is always read back.
             AXUIElementSetAttributeValue(appEl, attribute as CFString, kCFBooleanTrue)
-            if (copy(appEl, attribute) as? Bool) == true {
-                uiState.hold(pid, appEl, [attribute])
-                return true
-            }
+            set.append(attribute)
+            uiState.hold(pid, appEl, set)
+            guard let window else { return true }
+            // The page's content showed: done. Still nothing (an empty web
+            // area, or none yet): this app ignores that attribute, try the next.
+            if waitForWebContent(in: window) == true { return true }
         }
-        return false
+        return true
     }
 
     /// Chromium builds the tree of the page after it's asked to, a moment
-    /// later. Waits (at most a second) until the window's web area has content.
-    func waitForWebContent(in window: AXUIElement) {
+    /// later. Waits (at most a second) for the window's web area to have
+    /// content, and says whether it came.
+    func waitForWebContent(in window: AXUIElement) -> Bool {
         let deadline = Date().addingTimeInterval(1)
         repeat {
-            if let ready = webAreaHasContent(window), ready { return }
+            if webAreaHasContent(window) == true { return true }
             Thread.sleep(forTimeInterval: 0.05)
         } while Date() < deadline
+        return false
     }
 
     /// nil when the window has no web area within a few levels.
