@@ -11,12 +11,8 @@ struct AgentsPane: View {
 
     /// What to paste into an agent's chat. Also the tour's `agentSetup` step.
     static let prompt = """
-    I use Paneler, a Mac app that snaps windows to places I define, with my own shortcuts. Help me set it up with its command, `paneler`.
-    - Run `paneler --llms` to see every command, and add `--help` to any command for its options.
-    - Start with `paneler doctor` and `paneler displays list` to see what needs fixing and which displays I have.
-    - Ask me how I like my windows arranged on each display. Then add positions with shortcuts (`paneler positions add`, `paneler positions frame set`), or capture where a window is now (`paneler positions capture`).
-    - Check a position with `paneler snap <position> --dry-run` before you move a window.
-    - Changes show up in Paneler right away. Change paneler.json only through the paneler command, never by editing the file.
+    I use Paneler, a Mac app that snaps windows to places I define, with my own shortcuts. Help me set it up with its command, `paneler`: run `paneler --llms` to learn the commands and `paneler doctor` to see what needs fixing. \
+    Then ask me how I like my windows arranged on each display, and add positions with shortcuts. Check a position with `paneler snap <position> --dry-run` before you move a window, and change paneler.json only through the paneler command.
     """
 
     /// Things to ask an agent for, each something the window does in several
@@ -44,15 +40,24 @@ struct AgentsPane: View {
         PageHeader(title: "Agents",
                    subtitle: "Everything in Paneler is also a `paneler` command, so a coding agent such as Claude Code or Codex can set it up and change it for you.")
         DSSection("Command") {
-            SettingRow(title: "The paneler command", detail: commandDetail) {
-                HStack(spacing: DS.Space.space2) {
-                    if let check = commandCheck { StatusBadge(check.status, check.status == .ok ? "Installed" : "Needs a fix") }
+            HStack(alignment: .center, spacing: DS.Space.space4) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: DS.Space.space2) {
+                        Text("The paneler command").font(DS.TextStyle.body).foregroundStyle(DS.Palette.text)
+                        if let check = commandCheck { StatusBadge(check.status, check.status == .ok ? "Installed" : "Needs a fix") }
+                    }
+                    Text(commandDetail).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: DS.Space.space2)
+                Group {
                     if commandCheck?.status == .ok {
                         Button("Reinstall") { install() }
                     } else {
                         Button("Install the paneler Command") { install() }.buttonStyle(.dsPrimary)
                     }
                 }
+                .fixedSize()
             }
             if let m = commandMessage { Note(text: m) }
         } footer: {
