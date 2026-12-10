@@ -110,8 +110,8 @@ public enum TourRegistry {
                   symbol: "terminal.fill", tile: .tileViolet, tier: .essential, page: "agents", steps: [
             TourStep(id: "agent", revision: 3,
                      title: "Or let your AI agent set it up",
-                     body: "Everything in Paneler is also a paneler command, so Claude Code, Codex or any agent can arrange your positions for you. Install the command, then give your agent the prompt below. The Agents page has more to ask it for.",
-                     changed: "Your agent has its own Agents page now, with things to ask it and tips, in place of the section on General.", symbol: "terminal.fill", figure: nil,
+                     body: "Everything in Paneler is also a paneler command, so Claude Code, Codex or any agent can arrange your positions for you. Install the command, then give your agent the prompt below.",
+                     changed: "Your agent now has its own Agents page, with things to ask it.", symbol: "terminal.fill", figure: nil,
                      status: nil, control: .agentSetup, requires: nil,
                      cli: "paneler command install", cliWhy: nil),
         ]),

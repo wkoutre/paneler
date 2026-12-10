@@ -11,8 +11,8 @@ struct AgentsPane: View {
 
     /// What to paste into an agent's chat. Also the tour's `agentSetup` step.
     static let prompt = """
-    I use Paneler, a Mac app that snaps windows to places I define, with my own shortcuts. Help me set it up with its command, `paneler`: run `paneler --llms` to learn the commands and `paneler doctor` to see what needs fixing. \
-    Then ask me how I like my windows arranged on each display, and add positions with shortcuts. Check a position with `paneler snap <position> --dry-run` before you move a window, and change paneler.json only through the paneler command.
+    I use Paneler, a Mac app that snaps windows to places I define, with my own shortcuts. Set it up for me with `paneler`: run `paneler --llms` to learn the commands and `paneler doctor` to see what needs fixing. \
+    Then ask me how I like my windows arranged on each display, and add positions with shortcuts. Check each with `paneler snap <position> --dry-run`, and change paneler.json only through the paneler command.
     """
 
     /// Things to ask an agent for, each something the window does in several
@@ -43,7 +43,7 @@ struct AgentsPane: View {
             HStack(alignment: .center, spacing: DS.Space.space4) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: DS.Space.space2) {
-                        Text("The paneler command").font(DS.TextStyle.body).foregroundStyle(DS.Palette.text)
+                        Text("The paneler command").font(DS.TextStyle.body).foregroundStyle(DS.Palette.text).fixedSize()
                         if let check = commandCheck { StatusBadge(check.status, check.status == .ok ? "Installed" : "Needs a fix") }
                     }
                     Text(commandDetail).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
