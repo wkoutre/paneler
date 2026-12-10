@@ -337,10 +337,9 @@ extension MacWindowSystem: UISystem {
     }
 
     /// Makes the app the one in front (keystrokes and clicks go to the app in
-    /// front), and waits until macOS says it is. NSRunningApplication's
-    /// activate does it; setting AXFrontmost alone answers success and
-    /// changes nothing on macOS 27.2 (measured on a Mac mini), so it's only
-    /// tried as well.
+    /// front), and waits until macOS says it is. On macOS 27.2 neither
+    /// setting AXFrontmost nor NSRunningApplication's activate does it alone
+    /// (measured on a Mac mini); AXFrontmost followed by activate does.
     func bringToFront(_ pid: pid_t, app name: String) throws {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, timeout)
@@ -352,11 +351,14 @@ extension MacWindowSystem: UISystem {
             return p != 0 ? p : Self.frontmost()?.processIdentifier ?? 0
         }
         if front() == pid { return }
+        // The order matters: AXFrontmost first, then activate. Measured on
+        // macOS 27.2 with Dia in front, each one alone leaves Dia in front,
+        // and the pair brings the app forward every time.
+        AXUIElementSetAttributeValue(element(app: pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         let activate: @MainActor () -> Void = {
             _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
         }
         if Thread.isMainThread { MainActor.assumeIsolated(activate) } else { DispatchQueue.main.sync { MainActor.assumeIsolated(activate) } }
-        AXUIElementSetAttributeValue(element(app: pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         let deadline = Date().addingTimeInterval(1.5)
         while Date() < deadline {
             if front() == pid { return }

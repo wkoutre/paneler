@@ -46,11 +46,13 @@ func owner(at p: CGPoint) -> pid_t {
 }
 
 /// Makes `pid` the app in front with its first window raised; false if
-/// macOS didn't within two seconds. AXFrontmost alone changes nothing on
-/// macOS 27.2; NSRunningApplication's activate does it.
+/// macOS didn't within two seconds. On macOS 27.2 neither AXFrontmost nor
+/// NSRunningApplication's activate does it alone; AXFrontmost, then
+/// activate, does (measured with Dia in front).
 func bringToFront(_ pid: pid_t) -> Bool {
-    _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
     let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
     var windows: CFTypeRef?
     if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows) == .success,
        let first = (windows as? [AXUIElement])?.first {
