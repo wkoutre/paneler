@@ -4,6 +4,7 @@
 // the browser in front on a test Mac, because the test window hadn't come to
 // the front). Each tool brings the test app to the front and refuses, exit 3,
 // unless it is really there.
+import AppKit
 import ApplicationServices
 import Foundation
 
@@ -19,7 +20,9 @@ func refuse(_ why: String) -> Never {
     exit(3)
 }
 
-/// The app macOS sends key presses to now.
+/// The app macOS sends key presses to now. Accessibility can name no app
+/// while a browser is in front, so the workspace is asked then (after a turn
+/// of the run loop, which is how its answer stays current in a tool).
 func frontPid() -> pid_t {
     let system = AXUIElementCreateSystemWide()
     var app: CFTypeRef?
@@ -27,7 +30,9 @@ func frontPid() -> pid_t {
     if AXUIElementCopyAttributeValue(system, kAXFocusedApplicationAttribute as CFString, &app) == .success, let app {
         AXUIElementGetPid(app as! AXUIElement, &pid)
     }
-    return pid
+    if pid != 0 { return pid }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+    return NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
 }
 
 /// The app whose window is under a global top-left point.
@@ -41,10 +46,11 @@ func owner(at p: CGPoint) -> pid_t {
 }
 
 /// Makes `pid` the app in front with its first window raised; false if
-/// macOS didn't within two seconds.
+/// macOS didn't within two seconds. AXFrontmost alone changes nothing on
+/// macOS 27.2; NSRunningApplication's activate does it.
 func bringToFront(_ pid: pid_t) -> Bool {
+    _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
     let app = AXUIElementCreateApplication(pid)
-    AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
     var windows: CFTypeRef?
     if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows) == .success,
        let first = (windows as? [AXUIElement])?.first {

@@ -337,16 +337,25 @@ extension MacWindowSystem: UISystem {
     }
 
     /// Makes the app the one in front (keystrokes and clicks go to the app in
-    /// front), and waits until macOS says it is.
+    /// front), and waits until macOS says it is. NSRunningApplication's
+    /// activate does it; setting AXFrontmost alone answers success and
+    /// changes nothing on macOS 27.2 (measured on a Mac mini), so it's only
+    /// tried as well.
     func bringToFront(_ pid: pid_t, app name: String) throws {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, timeout)
+        // Accessibility can name no app while a browser is in front, so the
+        // workspace's frontmost app is asked then.
         func front() -> pid_t {
             var p: pid_t = 0
             if let a = copy(system, kAXFocusedApplicationAttribute) { AXUIElementGetPid(a as! AXUIElement, &p) }
-            return p
+            return p != 0 ? p : Self.frontmost()?.processIdentifier ?? 0
         }
         if front() == pid { return }
+        let activate: @MainActor () -> Void = {
+            _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
+        }
+        if Thread.isMainThread { MainActor.assumeIsolated(activate) } else { DispatchQueue.main.sync { MainActor.assumeIsolated(activate) } }
         AXUIElementSetAttributeValue(element(app: pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         let deadline = Date().addingTimeInterval(1.5)
         while Date() < deadline {
