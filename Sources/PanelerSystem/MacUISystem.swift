@@ -102,6 +102,8 @@ extension MacWindowSystem: UISystem {
         let pid = running.processIdentifier
         let appEl = element(app: pid)
         _ = beginWebAccess(running, appEl, window: windowElements.first)
+        // The walk's own budget starts once the page's tree is there.
+        let walkStarted = Date()
 
         var found: [UIControl] = []
         var byID: [String: AXUIElement] = [:]
@@ -116,7 +118,7 @@ extension MacWindowSystem: UISystem {
             byWindow[number] = w
             guard let frame = readFrame(w) else { continue }
             let prefix = number == 0 ? "w\(i)" : String(number)
-            var walk = Walk(app: name, bundleID: running.bundleIdentifier, pid: pid, window: number, prefix: prefix, deadline: started.addingTimeInterval(Self.readBudget))
+            var walk = Walk(app: name, bundleID: running.bundleIdentifier, pid: pid, window: number, prefix: prefix, deadline: walkStarted.addingTimeInterval(Self.readBudget))
             walk.visit(w, path: [], clip: frame, depth: 0, system: self)
             found += walk.found
             byID.merge(walk.elements) { a, _ in a }
@@ -188,7 +190,10 @@ extension MacWindowSystem: UISystem {
         if (copy(appEl, "AXEnhancedUserInterface") as? Bool) == true { return false }
         var set: [String] = []
         for attribute in ["AXManualAccessibility", "AXEnhancedUserInterface"] {
-            AXUIElementSetAttributeValue(appEl, attribute as CFString, kCFBooleanTrue)
+            // Brave refuses AXManualAccessibility outright
+            // (kAXErrorAttributeUnsupported, measured on macOS 27.2): it never
+            // takes, so there's nothing to wait for or turn off.
+            if AXUIElementSetAttributeValue(appEl, attribute as CFString, kCFBooleanTrue) == .attributeUnsupported { continue }
             set.append(attribute)
             uiState.hold(pid, appEl, set)
             guard let window else { return true }
@@ -200,10 +205,11 @@ extension MacWindowSystem: UISystem {
     }
 
     /// Chromium builds the tree of the page after it's asked to, a moment
-    /// later. Waits (at most a second) for the window's web area to have
+    /// later: about 2 s in a freshly launched Brave in front (measured on
+    /// macOS 27.2). Waits (at most 3 s) for the window's web area to have
     /// content, and says whether it came.
     func waitForWebContent(in window: AXUIElement) -> Bool {
-        let deadline = Date().addingTimeInterval(1)
+        let deadline = Date().addingTimeInterval(3)
         repeat {
             if webAreaHasContent(window) == true { return true }
             Thread.sleep(forTimeInterval: 0.05)
