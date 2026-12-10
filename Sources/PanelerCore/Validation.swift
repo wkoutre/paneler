@@ -180,6 +180,10 @@ public enum Validation {
                 error(p, "There's no position \"\(id)\".")
             }
         }
+        if let ms = config.animation.duration, !AnimationSettings.durations.contains(ms) {
+            let r = AnimationSettings.durations
+            warn("animation.duration", "\(ms) ms is outside \(r.lowerBound) to \(r.upperBound); Paneler uses \(config.animation.effectiveDuration) ms.")
+        }
         return issues
     }
 

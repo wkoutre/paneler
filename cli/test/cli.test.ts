@@ -105,6 +105,10 @@ describe('paneler CLI', () => {
     [['zones', 'remove', 'chat'], 'zones.remove', { position: 'chat' }],
     [['zones', 'hit', '--x', '5', '--y', '400', '--revealed'], 'zones.hit', { x: 5, y: 400, revealed: true }],
     [['zones', 'drop', '--x', '5', '--y', '400', '--window', '42', '--dry-run'], 'zones.drop', { x: 5, y: 400, window: 42, dryRun: true }],
+    [['animation', 'status'], 'animation.status', {}],
+    [['animation', 'set', '--enabled', 'on'], 'animation.set', { enabled: true }],
+    [['animation', 'set', '--duration', '300', '--easing', 'snappy'], 'animation.set', { duration: 300, easing: 'snappy' }],
+    [['animation', 'set', '--enabled', 'off'], 'animation.set', { enabled: false }],
     [['shortcuts', 'set', 'show-hints', 'ctrl+opt+space'], 'shortcuts.set', { action: 'show-hints', shortcut: 'ctrl+opt+space' }],
     [['ui', 'list', '--app', 'Mail', '--kind', 'button', '--query', 'send'], 'ui.list', { app: 'Mail', kind: 'button', query: 'send' }],
     [['ui', 'list', '--window', '42', '--all-windows'], 'ui.list', { window: 42, allWindows: true }],
@@ -125,6 +129,15 @@ describe('paneler CLI', () => {
       const r = await run(args)
       expect(r.code, `${args.join(' ')}: ${r.stderr}${r.stdout}`).toBe(0)
       expect(last).toEqual({ command, input })
+    })
+  }
+
+  for (const args of [['animation', 'set', '--duration', '20'], ['animation', 'set', '--duration', '150.5'], ['animation', 'set', '--easing', 'bounce']]) {
+    test(`refuses ${args.join(' ')} before asking the app`, async () => {
+      last = undefined
+      const r = await run(args)
+      expect(r.code).not.toBe(0)
+      expect(last).toBeUndefined()
     })
   }
 
@@ -190,7 +203,7 @@ describe('paneler CLI', () => {
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'positions capture', 'positions frame set', 'positions frame remove', 'positions shortcut set',
-      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'shortcuts list', 'shortcuts set', 'shortcuts clear', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install', 'zones status', 'zones set', 'zones edge set', 'zones add', 'zones remove', 'zones hit', 'zones drop']) {
+      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'shortcuts list', 'shortcuts set', 'shortcuts clear', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install', 'zones status', 'zones set', 'zones edge set', 'zones add', 'zones remove', 'zones hit', 'zones drop', 'animation status', 'animation set']) {
       expect(r.stdout).toContain(`paneler ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')

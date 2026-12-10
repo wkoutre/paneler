@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import QuartzCore
 import PanelerCore
 
 /// PanelerCore's WindowSystem on macOS: displays from CoreGraphics (plus
@@ -107,13 +108,19 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
         return info
     }
 
-    public func setFrame(_ frame: Rect, of window: WindowInfo) throws -> Rect {
+    public func setFrame(_ frame: Rect, of window: WindowInfo, animation: SnapAnimation?) throws -> Rect {
         try requireTrust()
         guard let el = element(for: window) else {
             throw PanelerError(.noWindow, "That window is gone.")
         }
+        // Held for the whole glide: with the flag on, macOS animates each
+        // write itself, and every frame would cut the last one short.
         let hold = EnhancedUIHold(pid: window.pid, timeout: timeout)
         defer { hold.restore() }
+
+        if let animation, !Self.reduceMotion() {
+            glide(el, animation)
+        }
 
         // Size, then position, then size again: an app limits a window's size
         // to the display it's on, so a window moving to a bigger display only
@@ -128,6 +135,69 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
                              hint: r2 == .cannotComplete ? "The app isn't responding." : nil)
         }
         return readFrame(el) ?? frame
+    }
+
+    // MARK: - Snap animation
+
+    /// Moves the window along the animation's path, one frame per display
+    /// refresh, then returns; `setFrame` writes the exact frame after it.
+    /// Each frame's place comes from the time that has passed, so an app slow
+    /// to take a frame makes the glide skip frames, never run long. Runs on
+    /// the agent's queue, so the next shortcut waits for the window to land
+    /// (and "press again" then reads where it landed).
+    func glide(_ el: AXUIElement, _ animation: SnapAnimation) {
+        let canResize = settable(el, kAXSizeAttribute)
+        let interval = 1 / Double(max(30, Self.refreshRate(at: animation.to)))
+        let start = CACurrentMediaTime()
+        var current = animation.from
+        var tick = start
+        while true {
+            let elapsed = CACurrentMediaTime() - start
+            if elapsed >= animation.duration { break }
+            var next = animation.frame(at: elapsed)
+            if !canResize { next.w = current.w; next.h = current.h }
+            for attribute in SnapAnimation.writes(from: current, to: next) {
+                // A refused write (an app busy, or a window at its smallest)
+                // leaves the glide going; the final write puts it right.
+                switch attribute {
+                case .position: _ = set(el, kAXPositionAttribute, CGPoint(x: next.x, y: next.y))
+                case .size: _ = set(el, kAXSizeAttribute, CGSize(width: next.w, height: next.h))
+                }
+            }
+            current = next
+            // Wait for the next refresh; a frame that took longer is skipped.
+            tick += interval
+            let now = CACurrentMediaTime()
+            while tick < now { tick += interval }
+            if tick - start >= animation.duration { break }
+            Thread.sleep(forTimeInterval: tick - now)
+        }
+    }
+
+    func settable(_ el: AXUIElement, _ attribute: String) -> Bool {
+        var ok = DarwinBoolean(false)
+        return AXUIElementIsAttributeSettable(el, attribute as CFString, &ok) == .success && ok.boolValue
+    }
+
+    /// The fastest refresh of the display the window goes to (60, or 120 on ProMotion).
+    static func refreshRate(at frame: Rect) -> Int {
+        let read: @MainActor () -> Int = {
+            let mainHeight = NSScreen.screens.first?.frame.height ?? 0
+            let target = Coordinates.cocoa(fromTopLeft: frame, mainHeight: mainHeight).cgRect
+            let screen = NSScreen.screens.max { a, b in
+                a.frame.intersection(target).area < b.frame.intersection(target).area
+            }
+            return screen?.maximumFramesPerSecond ?? 60
+        }
+        if Thread.isMainThread { return MainActor.assumeIsolated(read) }
+        return DispatchQueue.main.sync { MainActor.assumeIsolated(read) }
+    }
+
+    /// System Settings › Accessibility › Display › Reduce motion: then windows jump.
+    public static func reduceMotion() -> Bool {
+        let read: @MainActor () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+        if Thread.isMainThread { return MainActor.assumeIsolated(read) }
+        return DispatchQueue.main.sync { MainActor.assumeIsolated(read) }
     }
 
     // MARK: - Accessibility helpers
@@ -274,6 +344,10 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
     private typealias GetWindow = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
     private static let getWindow: GetWindow? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow")
         .map { unsafeBitCast($0, to: GetWindow.self) }
+}
+
+extension CGRect {
+    fileprivate var area: CGFloat { isNull ? 0 : width * height }
 }
 
 extension Rect {

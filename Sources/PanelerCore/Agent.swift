@@ -34,6 +34,8 @@ public protocol AgentHost: Sendable {
     var welcomedBeforeTour: Bool { get }
     /// Shows keyboard hints over the controls in scope, as the shortcut does.
     func showHints(_ request: HintsRequest) throws
+    /// macOS's Reduce Motion setting; nil when only the app can read it.
+    func reduceMotion() -> Bool?
 }
 
 extension AgentHost {
@@ -46,6 +48,7 @@ extension AgentHost {
         throw PanelerError(.notAvailable, "Keyboard hints need the Paneler app running.", hint: "Open Paneler.app, then run `paneler ui hints`.")
     }
     public var welcomedBeforeTour: Bool { false }
+    public func reduceMotion() -> Bool? { nil }
     public func commandLink(shellPath: String?) -> CommandLink? { nil }
     public func updateSettings(_ change: UpdateChange?) throws -> UpdateState {
         throw PanelerError(.notAvailable, "Updates need the Paneler app running.", hint: "Open Paneler.app, then run `paneler updates status`.")
@@ -165,6 +168,7 @@ public final class Agent: @unchecked Sendable {
         "layouts.list", "layouts.show", "layouts.save", "layouts.apply", "layouts.rename", "layouts.remove",
         "layouts.shortcut.set", "layouts.shortcut.clear", "layouts.auto", "layouts.forget",
         "zones.status", "zones.set", "zones.edge.set", "zones.add", "zones.remove", "zones.hit", "zones.drop",
+        "animation.status", "animation.set",
         "snap", "move", "preview", "shortcuts.check", "shortcuts.list", "shortcuts.set", "shortcuts.clear",
         "config.path", "config.check", "config.show",
         "sync.status", "sync.folder.set", "sync.folder.reset",
@@ -223,6 +227,8 @@ public final class Agent: @unchecked Sendable {
         case "zones.remove": return try changing { try zonesMark(input, &$0, on: false) }
         case "zones.hit": return try zonesHit(input)
         case "zones.drop": return try zonesDrop(input)
+        case "animation.status": return try animationStatus()
+        case "animation.set": return try changing { try animationSet(input, &$0) }
         case "snap": return try snap(input)
         case "move": return try move(input)
         case "preview": return try preview(input)
@@ -675,6 +681,8 @@ public final class Agent: @unchecked Sendable {
         var dryRun: Bool
         /// The display id it went to, for `move --display`.
         var toDisplay: UInt32? = nil
+        /// It glided there (`paneler animation`) instead of jumping.
+        var animated = false
     }
 
     /// The window a command acts on: `window` (id), else the first window of
@@ -705,9 +713,11 @@ public final class Agent: @unchecked Sendable {
         if window.minimized { throw PanelerError(.windowMinimized, "That window is minimized.") }
         let requested = target.rounded
         if dryRun { return Moved(window: window, placement: placement, requested: requested, actual: nil, clamped: false, dryRun: true) }
-        let actual = try system.setFrame(requested, of: window)
+        let animation = SnapAnimation.plan(try store.load().animation, from: window.frame, to: requested,
+                                           displays: (try? system.displays()) ?? [])
+        let actual = try system.setFrame(requested, of: window, animation: animation)
         return Moved(window: window, placement: placement, requested: requested, actual: actual,
-                     clamped: !actual.isClose(to: requested, tolerance: 1), dryRun: false)
+                     clamped: !actual.isClose(to: requested, tolerance: 1), dryRun: false, animated: animation != nil)
     }
 
     func snap(_ input: Input) throws -> Moved {

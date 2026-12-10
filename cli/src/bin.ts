@@ -503,6 +503,30 @@ const zones = Cli.create('zones', {
     },
   })
 
+const animation = Cli.create('animation', {
+  description:
+    'Snap animation: a window you snap (a position\'s shortcut, `paneler snap` and `move`, a drop at an edge or on a zone) glides to its place instead of jumping. ' +
+    'Off by default. Moves to another display and putting a layout back stay instant, and so does everything while macOS\'s Reduce Motion is on',
+})
+  .command('status', {
+    description: 'Whether snapped windows animate, the duration in milliseconds, the easing, the easings to pick from, and whether Reduce Motion stops it',
+    run: () => core('animation.status'),
+  })
+  .command('set', {
+    description: 'Turn snap animation on or off, or change how long it takes and how it eases',
+    options: z.object({
+      enabled: onOff.optional().describe('Animate windows as they snap (default off)'),
+      duration: z.number().int().min(50).max(1000).optional().describe('How long the glide takes, in milliseconds: 50 to 1000 (default 200)'),
+      easing: z.enum(['ease-out', 'ease-in-out', 'snappy', 'linear']).optional()
+        .describe('ease-out starts quickly and settles gently (default); ease-in-out starts and ends gently; snappy leaps most of the way, then eases in; linear keeps one speed'),
+    }),
+    run: (c) => core('animation.set', {
+      enabled: c.options.enabled === undefined ? undefined : c.options.enabled === 'on',
+      duration: c.options.duration,
+      easing: c.options.easing,
+    }),
+  })
+
 const config = Cli.create('config', { description: 'paneler.json, the one file that holds your displays and positions' })
   .command('path', { description: 'Where paneler.json and this Mac\'s own files are', run: () => core('config.path') })
   .command('check', {
@@ -674,6 +698,7 @@ export const cli = Cli.create('paneler', {
     'Actions are Paneler\'s own shortcuts: next-display and previous-display move the front window to another display, save-layout opens the Save Layout window, and show-hints labels every control in the window in front (`paneler shortcuts set`). ' +
     'Other apps\' controls: `paneler ui list --app Mail` lists every button, link and field as text, `paneler ui press "Send" --app Mail` presses one, and `paneler ui type` types into a field (`paneler ui`). ' +
     'Drag to snap: a window let go of at a screen edge, or over a drop zone (a position marked with `paneler zones add`), snaps there (`paneler zones`). ' +
+    'Snapped windows can glide to their place instead of jumping (`paneler animation set --enabled on`). ' +
     'To set Paneler up for someone: run `paneler doctor`, then `paneler displays list`, then add positions with `paneler positions add` and `paneler positions frame set`, ' +
     'or capture where a window is now with `paneler positions capture`. ' +
     'Everything the Paneler window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing paneler.json between Macs. ' +
@@ -752,6 +777,7 @@ export const cli = Cli.create('paneler', {
   .command(windows)
   .command(shortcuts)
   .command(zones)
+  .command(animation)
   .command(config)
   .command(sync)
   .command(login)

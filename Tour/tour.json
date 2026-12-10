@@ -249,6 +249,29 @@
       ]
     },
     {
+      "id": "animation",
+      "title": "Snap animation",
+      "summary": "Let snapped windows glide to their place.",
+      "symbol": "wind",
+      "tile": "tileSky",
+      "tier": "more",
+      "page": "general",
+      "steps": [
+        {
+          "id": "snap-animation",
+          "revision": 1,
+          "title": "Watch windows glide into place",
+          "body": "Turn this on and a window you snap slides to its new place instead of jumping there. Pick how long it takes and how it eases on the General page. Moves to another display and whole layouts stay instant, as does everything while Reduce Motion is on.",
+          "control": "snapAnimation",
+          "cli": "paneler animation set --enabled on",
+          "covers": {
+            "commands": ["animation"],
+            "settings": ["AnimationView.settings.isEnabled", "AnimationView.settings.effectiveDuration", "AnimationView.settings.effectiveEasing"]
+          }
+        }
+      ]
+    },
+    {
       "id": "hints",
       "title": "Keyboard hints",
       "summary": "Press any button in any app from the keyboard.",

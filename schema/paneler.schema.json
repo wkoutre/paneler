@@ -30,6 +30,27 @@
       "propertyNames": { "enum": ["next-display", "previous-display", "save-layout", "show-hints"] },
       "additionalProperties": { "type": "string" }
     },
+    "animation": {
+      "description": "Snap animation: snapped windows glide to their place instead of jumping. Moves to another display and layouts stay instant. `paneler animation` writes this.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Animate windows as they snap (default false)."
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 1000,
+          "description": "How long the glide takes, in milliseconds (default 200)."
+        },
+        "easing": {
+          "enum": ["ease-out", "ease-in-out", "snappy", "linear"],
+          "description": "How the glide speeds up and slows down (default ease-out)."
+        }
+      }
+    },
     "zones": {
       "description": "Drag to snap: let go of a window at a screen edge, or over a drop zone (a position with dropZone), and it snaps there. `paneler zones` writes this.",
       "type": "object",

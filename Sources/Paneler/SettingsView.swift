@@ -822,12 +822,13 @@ struct GeneralPane: View {
     """
 
     var body: some View {
-        PageHeader(title: "General", subtitle: "Startup, updates, sync between Macs, and your AI agent.")
+        PageHeader(title: "General", subtitle: "Startup, animation, updates, sync between Macs, and your AI agent.")
         DSSection("Startup") {
             Toggle("Open Paneler at login", isOn: Binding(get: { model.openAtLogin }, set: { model.setOpenAtLogin($0) }))
         } footer: {
             Text("Shortcuts only work while Paneler is open.")
         }
+        AnimationSection(model: model)
         updatesSection
         DSSection("Sync between Macs") {
             VStack(alignment: .leading, spacing: DS.Space.space2) {

@@ -110,9 +110,18 @@ public protocol WindowSystem: Sendable {
     func focusedWindow() throws -> WindowInfo
     func window(id: UInt32) throws -> WindowInfo
     /// Moves and resizes the window, then returns the frame it actually has.
-    func setFrame(_ frame: Rect, of window: WindowInfo) throws -> Rect
+    /// With an animation, the window glides there first (and returns once it
+    /// has arrived); the system may still jump, as it does under Reduce Motion.
+    func setFrame(_ frame: Rect, of window: WindowInfo, animation: SnapAnimation?) throws -> Rect
     /// Whether this process may control other apps' windows.
     func hasAccessibility() -> Bool
+}
+
+extension WindowSystem {
+    /// Moves and resizes the window at once.
+    public func setFrame(_ frame: Rect, of window: WindowInfo) throws -> Rect {
+        try setFrame(frame, of: window, animation: nil)
+    }
 }
 
 /// The display a window is on: the one it overlaps most, else the nearest.

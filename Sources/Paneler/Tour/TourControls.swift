@@ -206,6 +206,13 @@ struct TourControlView: View {
                     set: { model.run("zones.set", ["enabled": .bool($0)]) }))
                 Button("Choose What Each Edge Does…") { actions.showSettings(.zones) }
             }
+        case .snapAnimation:
+            Card {
+                Toggle("Animate windows as they snap", isOn: Binding(
+                    get: { model.config.animation.isEnabled },
+                    set: { model.run("animation.set", ["enabled": .bool($0)]) }))
+                Button("Choose Duration and Style…") { actions.showSettings(.general) }
+            }
         case .updates:
             Card {
                 if updater.isAvailable {
