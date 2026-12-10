@@ -237,7 +237,7 @@ final class TourHost: AgentHost, @unchecked Sendable {
     @Test func updatingFromTheOldWelcomeOffersTodaysFeatures() {
         let seen = TourSeen.load(from: tempHome(), welcomedBeforeTour: true)
         let news = Tour.news(seen: seen, met: [.severalDisplays])
-        #expect(news.map(\.id) == ["welcome", "agent", "save-layout", "display-moves", "drop-zones", "snap-animation", "hints", "agent-controls", "auto-update"])
+        #expect(news.map(\.id) == ["welcome", "agent", "save-layout", "display-moves", "drop-zones", "snap-animation", "hints", "agent-controls", "auto-update", "changelog"])
         #expect(news.first?.note == .updated(TourRegistry.topics[0].steps[0].changed))
         // One display: the display moves wait for a second one.
         #expect(!Tour.news(seen: seen, met: []).map(\.id).contains("display-moves"))

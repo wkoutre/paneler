@@ -556,6 +556,10 @@ final class AppHost: AgentHost, @unchecked Sendable {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
 
+    /// Built into the app, so read once.
+    static let changelog = Changelog.bundled()
+    var changelog: Changelog? { Self.changelog }
+
     func shortcutProblems() -> [String: String] {
         if Thread.isMainThread { return MainActor.assumeIsolated { model?.hotKeys.problems ?? [:] } }
         return DispatchQueue.main.sync { MainActor.assumeIsolated { model?.hotKeys.problems ?? [:] } }

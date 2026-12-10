@@ -688,6 +688,20 @@ const tour = Cli.create('tour', {
     run: (c) => core('tour.reset', c.options),
   })
 
+// The changelog this copy of Paneler was built with (the Changelog page shows
+// the same). Read-only: it comes from git history at build time.
+const changelog = Cli.create('changelog', {
+  description: 'What changed in each release of Paneler, newest first, as built into this copy',
+})
+  .command('list', {
+    description: 'Releases with their date and changes, each linked to its pull request, newest first',
+    options: z.object({
+      since: z.string().regex(/^\d+\.\d+\.\d+$/, 'a version such as 0.1.20').optional().describe('Only releases newer than this version, e.g. 0.1.20'),
+      limit: z.number().int().positive().optional().describe('At most this many releases'),
+    }),
+    run: (c) => core('changelog.list', c.options),
+  })
+
 export const cli = Cli.create('paneler', {
   description:
     'Snap windows to exact places you define, per display and resolution, with your own shortcuts. ' +
@@ -702,7 +716,7 @@ export const cli = Cli.create('paneler', {
     'To set Paneler up for someone: run `paneler doctor`, then `paneler displays list`, then add positions with `paneler positions add` and `paneler positions frame set`, ' +
     'or capture where a window is now with `paneler positions capture`. ' +
     'Everything the Paneler window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing paneler.json between Macs. ' +
-    'The tour (`paneler tour status`) lists every feature with the command that does what its control does. ' +
+    'The tour (`paneler tour status`) lists every feature with the command that does what its control does, and `paneler changelog list` what changed in each release. ' +
     'Coordinates are points; a frame is measured from its display\'s top-left corner.',
   // Set at build time from Info.plist (the Makefile's cli target).
   version: process.env.PANELER_VERSION ?? 'dev',
@@ -785,6 +799,7 @@ export const cli = Cli.create('paneler', {
   .command(imports)
   .command(command)
   .command(tour)
+  .command(changelog)
   .command(ui)
 
 if (import.meta.main) cli.serve()
