@@ -8,12 +8,12 @@ struct HintsPane: View {
 
     var body: some View {
         PageHeader(title: "Keyboard Hints",
-                   subtitle: "Press a shortcut and every button, link and field in the window you're using gets a short label. Type a label to press it, without the mouse.")
+                   subtitle: "Press a shortcut and every button, link and field in the window you're using gets a short label. Type a label to click it, without the mouse.")
         DSSection(nil) {
             ActionShortcutRow(model: model, action: .showHints)
         } footer: {
             VStack(alignment: .leading, spacing: DS.Space.space2) {
-                Text("Shift on the last letter clicks with the mouse instead. Escape, a click or the shortcut again closes the hints.")
+                Text("Typing a label clicks that control for you, so it works in every app and page. Escape, a click or the shortcut again closes the hints.")
                 if let e = model.lastError { Note(text: e, isError: true) }
                 CommandHint(command: "paneler shortcuts set show-hints ctrl+opt+space")
             }

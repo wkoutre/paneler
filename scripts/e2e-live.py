@@ -523,7 +523,7 @@ try:
         # Refuses (exit 3) unless the keys can only reach the hints or the test window.
         subprocess.run([str(KEY_BIN), label, "--pid", str(wpid), "--also", str(procs[0].pid)], check=True)
         time.sleep(0.5)
-    check("keyboard hints: typing a label presses its control", shown["shown"] is True and label is not None and title() == "paneler-e2e pressed",
+    check("keyboard hints: typing a label in lower case clicks its control", shown["shown"] is True and label is not None and title() == "paneler-e2e pressed",
           f"label {label}, title {title()}")
 finally:
     for p in reversed(procs):
