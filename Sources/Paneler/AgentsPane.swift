@@ -54,7 +54,7 @@ struct AgentsPane: View {
                     if commandCheck?.status == .ok {
                         Button("Reinstall") { install() }
                     } else {
-                        Button("Install the paneler Command") { install() }.buttonStyle(.dsPrimary)
+                        Button("Install Command") { install() }.buttonStyle(.dsPrimary)
                     }
                 }
                 .fixedSize()
