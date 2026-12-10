@@ -55,6 +55,8 @@ struct Health {
 /// The Settings window's pages, in sidebar order.
 enum Page: String, CaseIterable, Identifiable {
     case positions, zones, layouts, displays, hints, health, general
+    /// Every release and what it changed (ChangelogPane).
+    case changelog
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -72,6 +74,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .hints: return "keyboard"
         case .health: return "stethoscope"
         case .general: return "gearshape"
+        case .changelog: return "clock.arrow.circlepath"
         }
     }
 }

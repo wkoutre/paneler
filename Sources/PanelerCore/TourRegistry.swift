@@ -197,6 +197,16 @@ public enum TourRegistry {
                      status: nil, control: .updates, requires: nil,
                      cli: "paneler updates set --install on", cliWhy: nil),
         ]),
+        TourTopic(id: "changelog", title: "Changelog",
+                  summary: "What changed in each release.",
+                  symbol: "clock.arrow.circlepath", tile: .tileNeutral, tier: .more, page: "changelog", steps: [
+            TourStep(id: "changelog", revision: 1,
+                     title: "See what changed in each release",
+                     body: "The Changelog page lists every release, newest first: the day it shipped and what it changed, each line linked to the pull request behind it. It is built from Paneler's release history, so it never falls behind.",
+                     changed: nil, symbol: "clock.arrow.circlepath", figure: nil,
+                     status: nil, control: nil, requires: nil,
+                     cli: "paneler changelog list --limit 3", cliWhy: nil),
+        ]),
         TourTopic(id: "sync", title: "Sync between Macs",
                   summary: "Share your positions through a folder you sync.",
                   symbol: "arrow.triangle.2.circlepath", tile: .tileNeutral, tier: .more, page: "general", steps: [

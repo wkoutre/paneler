@@ -72,6 +72,7 @@ paneler updates set --install off   # ask before installing updates
 paneler command install             # link paneler into ~/.local/bin
 paneler import btt --dry-run        # what would come over from BetterTouchTool
 paneler tour status                 # every step of the tour, what's new, and each step's command
+paneler changelog list --limit 3    # what changed in the last three releases
 ```
 
 Every command takes `--json`, and `paneler --llms` prints the whole command reference for an agent. To give your agent the commands as tools:

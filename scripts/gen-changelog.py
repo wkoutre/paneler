@@ -15,8 +15,11 @@ its tag and the one before, and this script reads them:
   request's number. A "Changelog:" line in the commit message replaces it;
   "Changelog: none" leaves the commit out.
 
-The release workflow publishes a release's entry as its GitHub Release's
-notes, and scripts/release.sh refuses a release without one.
+`make build` writes the result into the app (Contents/Resources/changelog.json),
+where the Changelog page and `paneler changelog list` read it, and the
+release workflow publishes the same entry as the GitHub Release's notes. So
+the window, the command and the release page can't disagree.
+scripts/release.sh refuses a release without an entry.
 
   scripts/gen-changelog.py [--out FILE]      the whole changelog as JSON
   scripts/gen-changelog.py --markdown 0.3.22 one release's notes, as Markdown

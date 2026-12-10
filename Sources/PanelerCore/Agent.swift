@@ -36,6 +36,8 @@ public protocol AgentHost: Sendable {
     func showHints(_ request: HintsRequest) throws
     /// macOS's Reduce Motion setting; nil when only the app can read it.
     func reduceMotion() -> Bool?
+    /// The changelog built into the app; nil when it was built without one.
+    var changelog: Changelog? { get }
 }
 
 extension AgentHost {
@@ -49,6 +51,7 @@ extension AgentHost {
     }
     public var welcomedBeforeTour: Bool { false }
     public func reduceMotion() -> Bool? { nil }
+    public var changelog: Changelog? { nil }
     public func commandLink(shellPath: String?) -> CommandLink? { nil }
     public func updateSettings(_ change: UpdateChange?) throws -> UpdateState {
         throw PanelerError(.notAvailable, "Updates need the Paneler app running.", hint: "Open Paneler.app, then run `paneler updates status`.")
@@ -175,7 +178,7 @@ public final class Agent: @unchecked Sendable {
         "login.status", "login.set", "command.install",
         "updates.status", "updates.set", "updates.check", "updates.install",
         "import.btt", "support",
-    ] + tourCommands + uiCommands
+    ] + tourCommands + uiCommands + changelogCommands
 
     /// Runs a command and returns the envelope as JSON bytes. Never throws.
     public func handle(_ command: String, _ input: Input) -> Data {
@@ -253,6 +256,7 @@ public final class Agent: @unchecked Sendable {
         case "import.btt": return try importBTT(input)
         case "tour.status", "tour.show", "tour.done", "tour.reset": return try tour(command, input)
         case "ui.list", "ui.press", "ui.type", "ui.hints": return try uiCommand(command, input)
+        case "changelog.list": return try changelogList(input)
         case "command.install": return try host.installCommand(shellPath: try input.string("path"))
         case "support": return Support.view
         default:

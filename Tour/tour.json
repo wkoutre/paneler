@@ -328,6 +328,28 @@
       ]
     },
     {
+      "id": "changelog",
+      "title": "Changelog",
+      "summary": "What changed in each release.",
+      "symbol": "clock.arrow.circlepath",
+      "tile": "tileNeutral",
+      "tier": "more",
+      "page": "changelog",
+      "steps": [
+        {
+          "id": "changelog",
+          "revision": 1,
+          "title": "See what changed in each release",
+          "body": "The Changelog page lists every release, newest first: the day it shipped and what it changed, each line linked to the pull request behind it. It is built from Paneler's release history, so it never falls behind.",
+          "cli": "paneler changelog list --limit 3",
+          "covers": {
+            "pages": ["changelog"],
+            "commands": ["changelog"]
+          }
+        }
+      ]
+    },
+    {
       "id": "sync",
       "title": "Sync between Macs",
       "summary": "Share your positions through a folder you sync.",

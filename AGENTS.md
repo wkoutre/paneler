@@ -70,7 +70,7 @@ Reviewing a pull request, check each of these and say which you checked:
 
 ## The changelog
 
-Release notes come from git: `scripts/gen-changelog.py` reads the squash commits since the last `vX.Y.Z` tag, minus version bumps, Dependabot, and commits that only touch what release.yml's `paths-ignore` skips. So the PR title is the line. Write it for someone who uses Paneler. A `Changelog: <line>` in the squash message replaces it; `Changelog: none` leaves a change out. Never add a CHANGELOG file.
+The Changelog page in Settings, `paneler changelog list` and each GitHub Release's notes are one list, and nobody writes it: `scripts/gen-changelog.py` reads it from git history when the app is built. It reads the squash commits since the last `vX.Y.Z` tag, minus version bumps, Dependabot, and commits that only touch what release.yml's `paths-ignore` skips. So the PR title is the line. Write it for someone who uses Paneler. A `Changelog: <line>` in the squash message replaces it; `Changelog: none` leaves a change out. Never add a CHANGELOG file.
 
 ## Releasing
 

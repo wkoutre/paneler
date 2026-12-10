@@ -104,6 +104,9 @@ build: icon cli
 	if [ "$(UPDATES)" != 1 ]; then /usr/libexec/PlistBuddy -c 'Set :SUPublicEDKey ""' $(CONTENTS)/Info.plist; fi
 	cp .build/AppIcon.icns $(CONTENTS)/Resources/AppIcon.icns
 	cp LICENSE $(CONTENTS)/Resources/LICENSE
+	# What changed in each release, read from git history (scripts/gen-changelog.py):
+	# the Changelog page and `paneler changelog list` show it.
+	python3 scripts/gen-changelog.py --out $(CONTENTS)/Resources/changelog.json
 	cp .build/paneler-cli $(CONTENTS)/Helpers/paneler
 	codesign --force --sign - $(CONTENTS)/Helpers/paneler
 	codesign --force --sign - $(APP)
