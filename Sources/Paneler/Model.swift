@@ -287,8 +287,8 @@ final class Model: ObservableObject {
                     self.queue.async { agent.endHints() }
                     Overlays.showHUD("\(snapshot.app) shows no controls Paneler can label.", isError: true)
                 case .success(let snapshot):
-                    self.hints.show(snapshot.controls, pick: { [weak self] control, click in
-                        self?.pressHint(control, click: click)
+                    self.hints.show(snapshot.controls, pick: { [weak self] control in
+                        self?.pressHint(control)
                     }, close: { [weak self] in
                         self?.queue.async { agent.endHints() }
                     })
@@ -301,8 +301,12 @@ final class Model: ObservableObject {
         }
     }
 
-    private func pressHint(_ control: UIControl, click: Bool) {
-        run("ui.press", ["control": .string(control.id), "click": .bool(click)], reload: false, showsErrors: false) { result in
+    /// A hint is a click without the mouse, so it clicks: a real click at the
+    /// control's center, the pointer put back after. AXPress alone answered
+    /// success and did nothing on claude.ai's buttons in Brave on Nick's Mac
+    /// (macOS 27.2) while a click worked there, as clicks do everywhere.
+    private func pressHint(_ control: UIControl) {
+        run("ui.press", ["control": .string(control.id), "click": .bool(true)], reload: false, showsErrors: false) { result in
             if case .failure(let f) = result { Overlays.showHUD(f.guiText, isError: true) }
         }
     }

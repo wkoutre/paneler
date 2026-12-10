@@ -93,6 +93,9 @@ extension Agent {
             return (c, UIScope(window: c.window == 0 ? nil : c.window, pid: c.pid).merging(lastScope))
         }
         let snapshot = try readControls(scope)
+        // Refused before the name is looked up, so a protected app answers
+        // PROTECTED_APP whatever was asked for, not whether it has that control.
+        try ProtectedApps.refuse(snapshot.bundleID, app: snapshot.app)
         return (try UIQuery.resolve(name, in: snapshot.controls, kind: kind, index: index), scope)
     }
 

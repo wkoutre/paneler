@@ -2,9 +2,8 @@ import AppKit
 import PanelerCore
 
 /// Keyboard hints on screen: a small label of letters on every control of
-/// the window you're using. Typing a label presses its control; Shift on the
-/// last letter clicks it with the mouse instead. Escape, a click anywhere, or
-/// switching apps closes the hints.
+/// the window you're using. Typing a label clicks its control, upper or lower
+/// case alike. Escape, a click anywhere, or switching apps closes the hints.
 ///
 /// One clear, borderless panel per display covers the screen without taking
 /// clicks. The panel on the window's display takes the keyboard without
@@ -14,14 +13,14 @@ import PanelerCore
 final class HintsOverlay {
     private var panels: [HintsPanel] = []
     private var session: HintSession?
-    private var onPick: ((UIControl, Bool) -> Void)?
+    private var onPick: ((UIControl) -> Void)?
     private var onClose: (() -> Void)?
 
     var isShowing: Bool { !panels.isEmpty }
 
-    /// Shows labels over `controls`. `pick` gets the control and whether to
-    /// click it; `close` runs once when the hints go away without a pick.
-    func show(_ controls: [UIControl], pick: @escaping (UIControl, Bool) -> Void, close: @escaping () -> Void) {
+    /// Shows labels over `controls`. `pick` gets the control typed; `close`
+    /// runs once when the hints go away without a pick.
+    func show(_ controls: [UIControl], pick: @escaping (UIControl) -> Void, close: @escaping () -> Void) {
         dismiss(cancelled: true)
         guard !controls.isEmpty else { close(); return }
         session = HintSession(controls)
@@ -78,11 +77,10 @@ final class HintsOverlay {
         case .narrowed(let typed):
             for p in panels { (p.contentView as? HintsView)?.typed = typed }
         case .picked(let control):
-            let click = event.modifierFlags.contains(.shift)
             let pick = onPick
             onClose = nil
             dismiss(cancelled: false)
-            pick?(control, click)
+            pick?(control)
         case .noMatch:
             NSSound.beep()
         case .cancel:
