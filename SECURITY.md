@@ -1,6 +1,6 @@
 # Security policy
 
-Paneler holds the macOS Accessibility permission, which lets it move and resize other apps' windows and read their titles. A bug that lets another program or user drive Paneler, change `paneler.json`, or make Paneler do anything beyond moving windows is a security bug.
+Paneler holds the macOS Accessibility permission, which lets it move and resize other apps' windows, read their titles and controls, and press those controls (keyboard hints and `paneler ui`). A bug that lets another user drive Paneler, change `paneler.json`, or make Paneler press or type in an app it protects is a security bug.
 
 ## Reporting a vulnerability
 
@@ -18,8 +18,10 @@ Only the latest release gets security fixes.
 
 - The `paneler` command reaches the app over a Unix socket in Paneler's settings folder, created `0600`, and the app checks each caller's user id (`getpeereid`). Requests are capped in size and time.
 - `paneler.json` is written atomically and `0600`. Paneler refuses to load one owned by another user or writable by anyone else.
-- Paneler reads window titles only to list them to you or your agent. It sends nothing anywhere: the only network request is Sparkle's update check, which verifies each update's EdDSA signature and Apple's notarization before installing.
+- Keyboard hints and `paneler ui` never press, click or type in System Settings, permission and password prompts, Keychain Access, Passwords, the login window or Paneler itself (`ProtectedApps` in `Sources/PanelerCore/UIControls.swift`), so Paneler can't be the way a program grants itself a permission. A click is sent only when the control's own app is the one under the pointer.
+- Chrome and Electron apps' web accessibility is turned on only while Paneler reads them and turned off again after, never left on.
+- Paneler reads window titles and controls only to list them to you or your agent. It sends nothing anywhere: the only network request is Sparkle's update check, which verifies each update's EdDSA signature and Apple's notarization before installing.
 
 ## Accepted risks
 
-Another program already running as you can talk to the socket or edit `paneler.json`, and so can move your windows. That program could do the same with its own Accessibility permission request; Paneler doesn't try to defend against your own user.
+Another program already running as you can talk to the socket or edit `paneler.json`, and so can move your windows, and press buttons or type in your other apps (outside the protected ones above) through `paneler ui`. That is what lets your coding agent use your apps. Such a program could do the same with its own Accessibility permission request; Paneler doesn't try to defend against your own user beyond keeping it out of the apps that guard permissions.

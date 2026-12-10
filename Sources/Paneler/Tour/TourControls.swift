@@ -166,6 +166,20 @@ struct TourControlView: View {
                 ActionShortcutRow(model: model, action: .saveLayout)
                 if let e = model.lastError { Note(text: e, isError: true) }
             }
+        case .hintsShortcut:
+            Card {
+                ActionShortcutRow(model: model, action: .showHints)
+                Text("Shift on the last letter clicks with the mouse instead. Escape closes the hints.")
+                    .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary).fixedSize(horizontal: false, vertical: true)
+                if let e = model.lastError { Note(text: e, isError: true) }
+            }
+        case .agentControls:
+            Card {
+                Text("Ask your agent to try it").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
+                CommandHint(command: "paneler ui list --app Finder")
+                CommandHint(command: "paneler ui press \"New Folder\" --app Finder")
+                Button("Open Keyboard Hints") { actions.showSettings(.hints) }
+            }
         case .displayMoveShortcuts:
             Card {
                 ForEach(Action.displayMoves, id: \.self) { action in

@@ -7,7 +7,10 @@ never touches real Paneler settings: every step uses a fresh `PANELER_HOME`
 1. `make test` and `make test-cli`. Expect every test to pass.
 2. `make build`, then `make test-live`. Expect "All live checks passed",
    including the ready-made position, layout and drag-to-snap checks near the end. The drag checks post real mouse drags of the test window's title bar (the pointer moves on screen while they run). The
-   layout checks move only the test window.
+   layout checks move only the test window. The `paneler ui` and keyboard
+   hints checks press, click and type only in the test window's own button,
+   field and checkbox (the test window comes to the front for the typing and
+   the click, and the pointer moves for a moment).
 3. Screenshots for visual review. Paneler draws its own windows to PNGs (no
    Screen Recording permission needed) and quits:
    ```sh

@@ -283,6 +283,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let text = model.config.shortcuts[Action.saveLayout.rawValue], let s = try? Shortcut(text) { save.setShortcut(s) }
         if let problem = model.shortcutProblems[Action.saveLayout.hotKeyID] { save.toolTip = problem }
         menu.addItem(save)
+        let hints = item("Show Keyboard Hints", #selector(showHintsAction), symbol: "keyboard")
+        if let text = model.config.shortcuts[Action.showHints.rawValue], let s = try? Shortcut(text) { hints.setShortcut(s) }
+        if let problem = model.shortcutProblems[Action.showHints.hotKeyID] { hints.toolTip = problem }
+        menu.addItem(hints)
         menu.addItem(.separator())
         let updater = Updater.shared
         if let version = updater.readyVersion {
@@ -356,6 +360,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func saveLayoutAction() { model.beginSavingLayout() }
+
+    /// Hints for the app in front: opening the menu bar menu leaves it in front.
+    @objc private func showHintsAction() { model.showHints() }
 
     @objc private func openAccessibility() {
         model.promptForAccessibility()
@@ -528,6 +535,11 @@ final class AppHost: AgentHost, @unchecked Sendable {
 
     func showTour(_ request: TourRequest) throws {
         DispatchQueue.main.async { MainActor.assumeIsolated { self.app?.showTour(request) } }
+    }
+
+    func showHints(_ request: HintsRequest) throws {
+        let scope = request.scope
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.showHints(scope) } }
     }
 
     func tourChanged() {

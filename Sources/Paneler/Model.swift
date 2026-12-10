@@ -54,15 +54,22 @@ struct Health {
 
 /// The Settings window's pages, in sidebar order.
 enum Page: String, CaseIterable, Identifiable {
-    case positions, zones, layouts, displays, health, general
+    case positions, zones, layouts, displays, hints, health, general
     var id: String { rawValue }
-    var title: String { self == .zones ? "Drop Zones" : rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .zones: return "Drop Zones"
+        case .hints: return "Keyboard Hints"
+        default: return rawValue.capitalized
+        }
+    }
     var symbol: String {
         switch self {
         case .positions: return "macwindow"
         case .zones: return "rectangle.dashed"
         case .layouts: return "rectangle.3.group"
         case .displays: return "display.2"
+        case .hints: return "keyboard"
         case .health: return "stethoscope"
         case .general: return "gearshape"
         }
@@ -112,7 +119,11 @@ final class Model: ObservableObject {
             if id.hasPrefix(Model.layoutPrefix) {
                 self?.applyLayout(String(id.dropFirst(Model.layoutPrefix.count)))
             } else if id.hasPrefix(Action.hotKeyPrefix), let action = Action(rawValue: String(id.dropFirst(Action.hotKeyPrefix.count))) {
-                if action == .saveLayout { self?.beginSavingLayout() } else { self?.moveToDisplay(action) }
+                switch action {
+                case .saveLayout: self?.beginSavingLayout()
+                case .showHints: self?.showHints()
+                case .nextDisplay, .previousDisplay: self?.moveToDisplay(action)
+                }
             } else {
                 self?.snap(id)
             }
@@ -251,6 +262,46 @@ final class Model: ObservableObject {
                     Overlays.showHUD(f.guiText, isError: true)
                 }
             }
+        }
+    }
+
+    let hints = HintsOverlay()
+
+    /// Keyboard hints, from their shortcut, the menu or `paneler ui hints`:
+    /// labels every control in the window in front (or the scope's), and
+    /// typing a label presses it with the same `ui press` the CLI runs.
+    /// Pressing the shortcut while hints show closes them.
+    func showHints(_ scope: UIScope = UIScope()) {
+        if hints.isShowing {
+            hints.dismiss(cancelled: true)
+            return
+        }
+        let agent = self.agent
+        queue.async {
+            let result = Result { try agent.hintControls(scope) }
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let snapshot) where snapshot.controls.isEmpty:
+                    self.queue.async { agent.endHints() }
+                    Overlays.showHUD("\(snapshot.app) shows no controls Paneler can label.", isError: true)
+                case .success(let snapshot):
+                    self.hints.show(snapshot.controls, pick: { [weak self] control, click in
+                        self?.pressHint(control, click: click)
+                    }, close: { [weak self] in
+                        self?.queue.async { agent.endHints() }
+                    })
+                case .failure(let error):
+                    let e = error as? PanelerError ?? PanelerError(.ioFailed, "\(error)")
+                    if e.code == .noAccessibility { self.promptForAccessibility() }
+                    Overlays.showHUD(PanelerFailure(code: e.code.rawValue, message: e.message, hint: e.hint).guiText, isError: true)
+                }
+            }
+        }
+    }
+
+    private func pressHint(_ control: UIControl, click: Bool) {
+        run("ui.press", ["control": .string(control.id), "click": .bool(click)], reload: false, showsErrors: false) { result in
+            if case .failure(let f) = result { Overlays.showHUD(f.guiText, isError: true) }
         }
     }
 
