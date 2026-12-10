@@ -11,6 +11,8 @@ import PanelerCore
 /// answer (the system default is several seconds).
 public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
     public let timeout: Float
+    /// What reading other apps' controls left behind (MacUISystem.swift).
+    let uiState = UIState()
 
     public init(timeout: Float = 0.3) {
         self.timeout = timeout

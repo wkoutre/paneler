@@ -32,6 +32,8 @@ public protocol AgentHost: Sendable {
     /// This Mac finished the welcome Paneler had before the tour (0.1.15 and
     /// older), so the tour starts from what that welcome showed.
     var welcomedBeforeTour: Bool { get }
+    /// Shows keyboard hints over the controls in scope, as the shortcut does.
+    func showHints(_ request: HintsRequest) throws
 }
 
 extension AgentHost {
@@ -40,6 +42,9 @@ extension AgentHost {
         throw PanelerError(.notAvailable, "The tour needs the Paneler app running.", hint: "Open Paneler.app, then run `paneler tour show`.")
     }
     public func tourChanged() {}
+    public func showHints(_ request: HintsRequest) throws {
+        throw PanelerError(.notAvailable, "Keyboard hints need the Paneler app running.", hint: "Open Paneler.app, then run `paneler ui hints`.")
+    }
     public var welcomedBeforeTour: Bool { false }
     public func commandLink(shellPath: String?) -> CommandLink? { nil }
     public func updateSettings(_ change: UpdateChange?) throws -> UpdateState {
@@ -135,6 +140,23 @@ public final class Agent: @unchecked Sendable {
     private var cachedStore: ConfigStore?
     private let storeLock = NSLock()
 
+    /// The last read of an app's controls and what it was asked for, so
+    /// `ui press <id>` (and a picked hint) uses what was just listed.
+    private var lastControls: (UISnapshot, UIScope)?
+    private let controlsLock = NSLock()
+
+    func rememberUI(_ snapshot: UISnapshot, _ scope: UIScope) {
+        controlsLock.lock()
+        defer { controlsLock.unlock() }
+        lastControls = (snapshot, scope)
+    }
+
+    func lastUI() -> (UISnapshot, UIScope)? {
+        controlsLock.lock()
+        defer { controlsLock.unlock() }
+        return lastControls
+    }
+
     public static let commands: [String] = [
         "status", "doctor", "displays.list", "displays.name", "displays.forget",
         "windows.list", "windows.focused",
@@ -149,7 +171,7 @@ public final class Agent: @unchecked Sendable {
         "login.status", "login.set", "command.install",
         "updates.status", "updates.set", "updates.check", "updates.install",
         "import.btt", "support",
-    ] + tourCommands
+    ] + tourCommands + uiCommands
 
     /// Runs a command and returns the envelope as JSON bytes. Never throws.
     public func handle(_ command: String, _ input: Input) -> Data {
@@ -224,6 +246,7 @@ public final class Agent: @unchecked Sendable {
         case "updates.install": return try host.updateNow(.install)
         case "import.btt": return try importBTT(input)
         case "tour.status", "tour.show", "tour.done", "tour.reset": return try tour(command, input)
+        case "ui.list", "ui.press", "ui.type", "ui.hints": return try uiCommand(command, input)
         case "command.install": return try host.installCommand(shellPath: try input.string("path"))
         case "support": return Support.view
         default:

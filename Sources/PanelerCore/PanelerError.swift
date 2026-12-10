@@ -39,5 +39,15 @@ public struct PanelerError: Error, Equatable, Sendable, CustomStringConvertible 
         case moveFailed = "MOVE_FAILED"
         case unknownCommand = "UNKNOWN_COMMAND"
         case notAvailable = "NOT_AVAILABLE"
+        /// No control in the window matches what `ui press` or `ui type` named.
+        case noControl = "NO_CONTROL"
+        /// Several controls match; pass an id, --index or --kind.
+        case ambiguousControl = "AMBIGUOUS_CONTROL"
+        /// The window changed since the control was listed, and it's gone.
+        case staleControl = "STALE_CONTROL"
+        /// The app has no Accessibility tree to read, so it has no controls to list.
+        case noControls = "NO_CONTROLS"
+        /// System Settings and the like: Paneler never presses or types there.
+        case protectedApp = "PROTECTED_APP"
     }
 }

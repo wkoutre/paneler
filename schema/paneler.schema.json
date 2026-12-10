@@ -25,9 +25,9 @@
       "items": { "$ref": "#/$defs/layout" }
     },
     "shortcuts": {
-      "description": "Shortcuts for Paneler's own actions: next-display and previous-display move the front window to the next or previous display (left to right), keeping its place and share of the screen; save-layout opens the Save Layout window, to update a layout with the windows as they are now or save them as a new one. `paneler shortcuts set` writes these.",
+      "description": "Shortcuts for Paneler's own actions: next-display and previous-display move the front window to the next or previous display (left to right), keeping its place and share of the screen; save-layout opens the Save Layout window, to update a layout with the windows as they are now or save them as a new one; show-hints labels every control in the window in front, and typing a label presses it. `paneler shortcuts set` writes these.",
       "type": "object",
-      "propertyNames": { "enum": ["next-display", "previous-display", "save-layout"] },
+      "propertyNames": { "enum": ["next-display", "previous-display", "save-layout", "show-hints"] },
       "additionalProperties": { "type": "string" }
     },
     "zones": {

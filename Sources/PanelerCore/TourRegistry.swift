@@ -17,6 +17,8 @@ public enum TourControl: String, CaseIterable, Sendable {
     case displayMoveShortcuts
     case nameDisplays
     case dropZones
+    case hintsShortcut
+    case agentControls
     case updates
     case syncFolder
     case openHealth
@@ -67,7 +69,7 @@ public enum TourRegistry {
                   symbol: "lock.open.fill", tile: .tileRose, tier: .essential, page: "health", steps: [
             TourStep(id: "accessibility", revision: 1,
                      title: "Allow Paneler to move windows",
-                     body: "Paneler needs Accessibility to see and move other apps' windows, and asks for nothing else: no screen recording, no keystrokes, no network. macOS shows its Privacy settings, where you turn Paneler on. This step updates by itself.",
+                     body: "Paneler needs Accessibility to see and move other apps' windows and to press their buttons for you. It asks for nothing else: no screen recording, no reading your keystrokes, no network. macOS shows its Privacy settings, where you turn Paneler on. This step updates by itself.",
                      changed: nil, symbol: "lock.open.fill", figure: nil,
                      status: .accessibility, control: .allowAccessibility, requires: nil,
                      cli: nil, cliWhy: "macOS lets only you allow this, in System Settings."),
@@ -157,6 +159,22 @@ public enum TourRegistry {
                      changed: nil, symbol: "rectangle.dashed", figure: nil,
                      status: nil, control: .dropZones, requires: nil,
                      cli: "paneler zones set --enabled on", cliWhy: nil),
+        ]),
+        TourTopic(id: "hints", title: "Keyboard hints",
+                  summary: "Press any button in any app from the keyboard.",
+                  symbol: "keyboard", tile: .tileNeutral, tier: .more, page: "hints", steps: [
+            TourStep(id: "hints", revision: 1,
+                     title: "Press any button from the keyboard",
+                     body: "Keyboard hints put a short label on every button, link and field in the window you're using. Type a label and Paneler presses that control, or puts the cursor in that field. Click the box below, then press the keys you want.",
+                     changed: nil, symbol: "keyboard", figure: nil,
+                     status: nil, control: .hintsShortcut, requires: nil,
+                     cli: "paneler shortcuts set show-hints ctrl+opt+space", cliWhy: nil),
+            TourStep(id: "agent-controls", revision: 1,
+                     title: "Let your agent press buttons too",
+                     body: "Your coding agent reads the same controls as text, with no screenshot: each one's label, kind and place. It presses one by its label or types into a field, with the permission Paneler already has.",
+                     changed: nil, symbol: "keyboard", figure: nil,
+                     status: nil, control: .agentControls, requires: nil,
+                     cli: "paneler ui list --app Finder", cliWhy: nil),
         ]),
         TourTopic(id: "updates", title: "Updates",
                   summary: "Paneler keeps itself up to date.",

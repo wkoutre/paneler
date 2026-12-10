@@ -25,6 +25,7 @@ APP = ROOT / "dist/Paneler.app"
 PANELER = APP / "Contents/Helpers/paneler"
 WINDOW_BIN = ROOT / ".build/paneler-e2e-window"
 DRAG_BIN = ROOT / ".build/paneler-e2e-drag"
+KEY_BIN = ROOT / ".build/paneler-e2e-key"
 
 failures = []
 
@@ -67,6 +68,7 @@ try:
     WINDOW_BIN.parent.mkdir(exist_ok=True)
     subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-window.swift"), "-o", str(WINDOW_BIN)], check=True)
     subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-drag.swift"), "-o", str(DRAG_BIN)], check=True)
+    subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-key.swift"), "-o", str(KEY_BIN)], check=True)
 
     print(f"Paneler from {APP}, settings in {home}")
     procs.append(subprocess.Popen([str(APP / "Contents/MacOS/Paneler")], env=ENV,
@@ -406,6 +408,63 @@ try:
     check("tour new opens What's New", shown["shown"] is True, json.dumps(shown))
     code, text = paneler("tour", "done", "--step", "no-such-step", ok=False)
     check("an unknown step is refused with BAD_INPUT", code != 0 and "BAD_INPUT" in text, text)
+
+    # Other apps' controls (`paneler ui`) and keyboard hints, on the test window's own controls.
+    def controls():
+        return {c["label"]: c for c in paneler("ui", "list", "--window", str(wid))["controls"]}
+
+    def title():
+        return next(w["title"] for w in paneler("windows", "list", "--app", "paneler-e2e-window") if w["id"] == wid)
+
+    listed = paneler("ui", "list", "--window", str(wid))
+    found = {c["label"]: c["kind"] for c in listed["controls"]}
+    check("ui list finds the test window's button, field and checkbox",
+          found.get("Press Me") == "button" and found.get("Notes") == "text-field" and found.get("Remember") == "checkbox",
+          json.dumps(found))
+    check("ui list reads the window in under a second", listed["ms"] < 1000, listed["ms"])
+    print(f"        (read {len(listed['controls'])} controls in {listed['ms']} ms)")
+    pressed = paneler("ui", "press", "Press Me", "--window", str(wid))
+    time.sleep(0.2)
+    check("ui press presses a button by its label", pressed["how"] == "press" and title() == "paneler-e2e pressed", title())
+    paneler("ui", "press", controls()["Reset"]["id"])
+    time.sleep(0.2)
+    check("ui press takes an id from ui list", title() == "paneler-e2e", title())
+    paneler("ui", "press", "Remember", "--window", str(wid))
+    time.sleep(0.2)
+    check("ui press ticks a checkbox", controls()["Remember"].get("value") == "1", json.dumps(controls().get("Remember")))
+    typed = paneler("ui", "type", "hello e2e", "--into", "Notes", "--window", str(wid))
+    time.sleep(0.3)
+    check("ui type types into a field", controls()["Notes"].get("value") == "hello e2e" and typed["characters"] == 9,
+          json.dumps(controls().get("Notes")))
+    paneler("ui", "press", "Press Me", "--click", "--window", str(wid))
+    time.sleep(0.3)
+    check("ui press --click clicks with the mouse", title() == "paneler-e2e pressed", title())
+    code, text = paneler("ui", "press", "No Such Button", "--window", str(wid), ok=False)
+    check("an unknown control is refused with NO_CONTROL", code != 0 and "NO_CONTROL" in text, text)
+    code, text = paneler("ui", "press", "Paneler", "--app", "System Settings", ok=False)
+    check("System Settings is never pressed in", code != 0 and ("PROTECTED_APP" in text or "NO_WINDOW" in text), text)
+
+    # Keyboard hints: labels go to enabled controls in reading order (HintLabels.alphabet).
+    paneler("ui", "press", "Reset", "--window", str(wid))
+    time.sleep(0.2)
+    enabled = [c for c in paneler("ui", "list", "--window", str(wid))["controls"] if c["enabled"]]
+    ordered = sorted(enabled, key=lambda c: (c["frame"]["y"], c["frame"]["x"], c["id"]))
+    rows = []
+    for c in ordered:  # the reading order's rows: tops within 4 points
+        if rows and abs(rows[-1][0]["frame"]["y"] - c["frame"]["y"]) <= 4:
+            rows[-1].append(c)
+        else:
+            rows.append([c])
+    ordered = [c for row in rows for c in sorted(row, key=lambda c: (c["frame"]["x"], c["id"]))]
+    alphabet = "ASDFJKLGHEWRUIOQTYPCMVNXBZ"
+    label = alphabet[[c["label"] for c in ordered].index("Press Me")] if len(ordered) <= 26 else None
+    shown = paneler("ui", "hints", "--window", str(wid))
+    time.sleep(1.0)
+    if label:
+        subprocess.run([str(KEY_BIN), label], check=True)
+        time.sleep(0.5)
+    check("keyboard hints: typing a label presses its control", shown["shown"] is True and label is not None and title() == "paneler-e2e pressed",
+          f"label {label}, title {title()}")
 finally:
     for p in reversed(procs):
         p.terminate()

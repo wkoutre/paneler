@@ -351,14 +351,15 @@ const layouts = Cli.create('layouts', {
   .command('remove', { description: 'Remove a layout', args: layoutArg, run: (c) => core('layouts.remove', c.args) })
   .command(layoutShortcut)
 
-const action = z.enum(['next-display', 'previous-display', 'save-layout'])
+const action = z.enum(['next-display', 'previous-display', 'save-layout', 'show-hints'])
   .describe(
     'next-display or previous-display: move the front window to the next or previous display (left to right, wrapping), keeping its place and share of the screen. ' +
-      'save-layout: open the Save Layout window, which updates a layout with the windows as they are now or saves them as a new one (`paneler layouts save` does the same from here)',
+      'save-layout: open the Save Layout window, which updates a layout with the windows as they are now or saves them as a new one (`paneler layouts save` does the same from here). ' +
+      'show-hints: label every control in the window in front; typing a label presses it (`paneler ui hints` does the same from here)',
   )
 
 const shortcuts = Cli.create('shortcuts', {
-  description: 'Every shortcut, and the shortcuts for Paneler\'s own actions (next-display, previous-display, save-layout). Positions and layouts set theirs with their own `shortcut set`',
+  description: 'Every shortcut, and the shortcuts for Paneler\'s own actions (next-display, previous-display, save-layout, show-hints). Positions and layouts set theirs with their own `shortcut set`',
 })
   .command('check', {
     description: 'Problems with shortcuts: invalid, used twice, a macOS shortcut, or held by another app. Covers positions, layouts and actions',
@@ -371,6 +372,78 @@ const shortcuts = Cli.create('shortcuts', {
     run: (c) => core('shortcuts.set', c.args),
   })
   .command('clear', { description: 'Remove an action\'s shortcut', args: z.object({ action }), run: (c) => core('shortcuts.clear', c.args) })
+
+const kind = z.enum([
+  'button', 'link', 'text-field', 'search-field', 'text-area', 'combo-box', 'tab', 'checkbox', 'radio',
+  'popup', 'menu-button', 'slider', 'disclosure', 'menu-item', 'row', 'cell', 'color-well', 'dock-item', 'image', 'text',
+]).describe('Only controls of this kind')
+
+const uiScope = {
+  app: z.string().optional().describe('The app, by name ("Mail") or bundle id. Default: the app in front, which from a terminal is the terminal'),
+  window: z.number().int().optional().describe('One window by id from `paneler windows list` (default: the app\'s focused window)'),
+  'all-windows': z.boolean().optional().describe('Every open window of the app, not only its focused one'),
+}
+
+/** The scope options in the app's words. */
+function scope(o: { app?: string; window?: number; 'all-windows'?: boolean }) {
+  return { app: o.app, window: o.window, allWindows: o['all-windows'] }
+}
+
+const pick = {
+  kind: kind.optional(),
+  index: z.number().int().optional().describe('When several controls match, the nth (from 1) in reading order: top to bottom, left to right'),
+}
+
+const ui = Cli.create('ui', {
+  description:
+    'Other apps\' buttons, links, fields and tabs, read through Accessibility: the controls keyboard hints label. ' +
+    'List them as text (no screenshot), press one by its label or id, or type into a field. ' +
+    'Chrome, Brave, Arc, Dia, Edge and Electron apps show their web content only while Paneler reads them; Paneler turns that on for the moment it reads and off again. ' +
+    'press works with the app in the background; --click and type bring the app to the front first, because clicks and keystrokes go to the app in front',
+})
+  .command('list', {
+    description:
+      'The controls in a window, in reading order: id, kind (button, link, text-field…), label, value (fields, checkboxes), frame (global points), enabled, focused. ' +
+      'An id stays the same while the window\'s layout does; truncated is true when the window had more than Paneler reads at once',
+    options: z.object({
+      ...uiScope,
+      kind: kind.optional(),
+      query: z.string().optional().describe('Only controls whose label or value contains this'),
+    }),
+    run: (c) => core('ui.list', { ...scope(c.options), kind: c.options.kind, query: c.options.query }),
+  })
+  .command('press', {
+    description:
+      'Press a control: by its id from `ui list`, or by its label (exact first, then the start of a label, then any part of it). ' +
+      'A text field gets the cursor instead. Several matches are an AMBIGUOUS_CONTROL error listing them; pass the id, --index or --kind',
+    args: z.object({ control: z.string().describe('The control\'s id or label, e.g. "Send"') }),
+    options: z.object({
+      ...uiScope,
+      ...pick,
+      click: z.boolean().optional().describe('A real mouse click at its center instead of Accessibility\'s press (brings the app to the front)'),
+    }),
+    run: (c) => core('ui.press', { control: c.args.control, ...scope(c.options), kind: c.options.kind, index: c.options.index, click: c.options.click }),
+  })
+  .command('type', {
+    description:
+      'Type text as keystrokes into the app\'s focused field, or into --into first. The app comes to the front first. ' +
+      'A newline in the text presses Return and a tab presses Tab',
+    args: z.object({ text: z.string().describe('What to type') }),
+    options: z.object({
+      ...uiScope,
+      ...pick,
+      into: z.string().optional().describe('The field to type into, by id or label, as `ui press` takes it'),
+      enter: z.boolean().optional().describe('Press Return after the text'),
+    }),
+    run: (c) => core('ui.type', {
+      text: c.args.text, into: c.options.into, enter: c.options.enter, ...scope(c.options), kind: c.options.kind, index: c.options.index,
+    }),
+  })
+  .command('hints', {
+    description: 'Show keyboard hints on screen, as their shortcut does (`paneler shortcuts set show-hints <keys>`): a label on every control; typing one presses it',
+    options: z.object(uiScope),
+    run: (c) => core('ui.hints', scope(c.options)),
+  })
 
 const onOff = z.enum(['on', 'off'])
 
@@ -598,7 +671,8 @@ export const cli = Cli.create('paneler', {
     'it holds a frame (x, y, w, h) for each display, and can hold several frames on one display, which pressing the shortcut again steps through. ' +
     'A display key is the name you give a display (like "studio"). ' +
     'A layout remembers where each app\'s windows go for a set of displays, and puts them all back with one shortcut. ' +
-    'Actions are Paneler\'s own shortcuts: next-display and previous-display move the front window to another display, and save-layout opens the Save Layout window (`paneler shortcuts set`). ' +
+    'Actions are Paneler\'s own shortcuts: next-display and previous-display move the front window to another display, save-layout opens the Save Layout window, and show-hints labels every control in the window in front (`paneler shortcuts set`). ' +
+    'Other apps\' controls: `paneler ui list --app Mail` lists every button, link and field as text, `paneler ui press "Send" --app Mail` presses one, and `paneler ui type` types into a field (`paneler ui`). ' +
     'Drag to snap: a window let go of at a screen edge, or over a drop zone (a position marked with `paneler zones add`), snaps there (`paneler zones`). ' +
     'To set Paneler up for someone: run `paneler doctor`, then `paneler displays list`, then add positions with `paneler positions add` and `paneler positions frame set`, ' +
     'or capture where a window is now with `paneler positions capture`. ' +
@@ -685,5 +759,6 @@ export const cli = Cli.create('paneler', {
   .command(imports)
   .command(command)
   .command(tour)
+  .command(ui)
 
 if (import.meta.main) cli.serve()
