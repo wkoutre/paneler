@@ -17,6 +17,7 @@ public enum TourControl: String, CaseIterable, Sendable {
     case displayMoveShortcuts
     case nameDisplays
     case dropZones
+    case snapAnimation
     case hintsShortcut
     case agentControls
     case updates
@@ -159,6 +160,16 @@ public enum TourRegistry {
                      changed: nil, symbol: "rectangle.dashed", figure: nil,
                      status: nil, control: .dropZones, requires: nil,
                      cli: "paneler zones set --enabled on", cliWhy: nil),
+        ]),
+        TourTopic(id: "animation", title: "Snap animation",
+                  summary: "Let snapped windows glide to their place.",
+                  symbol: "wind", tile: .tileSky, tier: .more, page: "general", steps: [
+            TourStep(id: "snap-animation", revision: 1,
+                     title: "Watch windows glide into place",
+                     body: "Turn this on and a window you snap slides to its new place instead of jumping there. Pick how long it takes and how it eases on the General page. Moves to another display and whole layouts stay instant, as does everything while Reduce Motion is on.",
+                     changed: nil, symbol: "wind", figure: nil,
+                     status: nil, control: .snapAnimation, requires: nil,
+                     cli: "paneler animation set --enabled on", cliWhy: nil),
         ]),
         TourTopic(id: "hints", title: "Keyboard hints",
                   summary: "Press any button in any app from the keyboard.",

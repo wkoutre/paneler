@@ -102,6 +102,8 @@ final class Model: ObservableObject {
     @Published var openAtLogin = SMAppService.mainApp.status == .enabled
     @Published var shortcutProblems: [String: String] = [:]
     @Published var lastError: String?
+    /// macOS's Reduce Motion: snapped windows don't animate while it's on.
+    var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     /// The app delegate's: opens the Save Layout panel, on the question
     /// "which layout?" or, given a layout id, on what updating it changes.
     var onSaveLayout: ((String?) -> Void)?

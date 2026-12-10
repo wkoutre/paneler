@@ -16,9 +16,12 @@ public struct PanelerConfig: Codable, Equatable, Sendable {
     public var shortcuts: [String: String]
     /// Drag to snap: screen edges and drop zones.
     public var zones: ZoneSettings
+    /// Whether snapped windows glide to their place, and how.
+    public var animation: AnimationSettings
 
     public init(displays: [String: DisplayEntry] = [:], positions: [Position] = [], layouts: [Layout] = [],
-                shortcuts: [String: String] = [:], zones: ZoneSettings = ZoneSettings()) {
+                shortcuts: [String: String] = [:], zones: ZoneSettings = ZoneSettings(),
+                animation: AnimationSettings = AnimationSettings()) {
         self.schema = PanelerConfig.schemaURL
         self.version = PanelerConfig.currentVersion
         self.displays = displays
@@ -26,12 +29,13 @@ public struct PanelerConfig: Codable, Equatable, Sendable {
         self.layouts = layouts
         self.shortcuts = shortcuts
         self.zones = zones
+        self.animation = animation
     }
 
     public static let schemaURL = "https://raw.githubusercontent.com/wkoutre/paneler/main/schema/paneler.schema.json"
 
     enum CodingKeys: String, CodingKey {
-        case schema = "$schema", version, displays, positions, layouts, shortcuts, zones
+        case schema = "$schema", version, displays, positions, layouts, shortcuts, zones, animation
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -43,6 +47,7 @@ public struct PanelerConfig: Codable, Equatable, Sendable {
         if !layouts.isEmpty { try c.encode(layouts, forKey: .layouts) }
         if !shortcuts.isEmpty { try c.encode(shortcuts, forKey: .shortcuts) }
         if !zones.isDefault { try c.encode(zones, forKey: .zones) }
+        if !animation.isDefault { try c.encode(animation, forKey: .animation) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -57,6 +62,7 @@ public struct PanelerConfig: Codable, Equatable, Sendable {
         layouts = try c.decodeIfPresent([Layout].self, forKey: .layouts) ?? []
         shortcuts = try c.decodeIfPresent([String: String].self, forKey: .shortcuts) ?? [:]
         zones = try c.decodeIfPresent(ZoneSettings.self, forKey: .zones) ?? ZoneSettings()
+        animation = try c.decodeIfPresent(AnimationSettings.self, forKey: .animation) ?? AnimationSettings()
     }
 
     public func layout(_ id: String) -> Layout? { layouts.first { $0.id == id } }

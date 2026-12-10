@@ -562,6 +562,7 @@ final class AppHost: AgentHost, @unchecked Sendable {
     }
 
     func systemTiling() -> SystemTiling? { MacTiling.read() }
+    func reduceMotion() -> Bool? { MacWindowSystem.reduceMotion() }
 
     func preview(_ placement: Placement) throws {
         let target = placement.target

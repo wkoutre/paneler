@@ -46,6 +46,8 @@ final class FakeSystem: WindowSystem, @unchecked Sendable {
     var trusted = true
     var minSize: (w: Double, h: Double)? = nil
     private(set) var moves: [(UInt32, Rect)] = []
+    /// The animation each move asked for, in order.
+    private(set) var animations: [SnapAnimation?] = []
 
     init(displays: [DisplayInfo] = [Fixture.laptop, Fixture.studio], windows: [WindowInfo]? = nil) {
         screens = displays
@@ -75,7 +77,8 @@ final class FakeSystem: WindowSystem, @unchecked Sendable {
         return w
     }
 
-    func setFrame(_ frame: Rect, of window: WindowInfo) throws -> Rect {
+    func setFrame(_ frame: Rect, of window: WindowInfo, animation: SnapAnimation?) throws -> Rect {
+        animations.append(animation)
         var actual = frame
         if let m = minSize {
             actual.w = max(actual.w, m.w)

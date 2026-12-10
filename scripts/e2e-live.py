@@ -26,6 +26,10 @@ PANELER = APP / "Contents/Helpers/paneler"
 WINDOW_BIN = ROOT / ".build/paneler-e2e-window"
 DRAG_BIN = ROOT / ".build/paneler-e2e-drag"
 KEY_BIN = ROOT / ".build/paneler-e2e-key"
+TRACE_BIN = ROOT / ".build/paneler-e2e-trace"
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import e2e_motion  # noqa: E402
 
 failures = []
 
@@ -67,6 +71,7 @@ try:
         raise SystemExit("Build first: make build")
     WINDOW_BIN.parent.mkdir(exist_ok=True)
     subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-window.swift"), "-o", str(WINDOW_BIN)], check=True)
+    subprocess.run(["swiftc", "-O", str(ROOT / "scripts/e2e-trace.swift"), "-o", str(TRACE_BIN)], check=True)
     # Each tool is one script plus the shared guard, compiled as one file
     # (swiftc allows top-level code only in a single-file program).
     guard = (ROOT / "scripts/e2e-guard.swift").read_text()
@@ -164,6 +169,52 @@ try:
     paneler("snap", "captured", "--window", str(wid))
     check("a captured position puts the window back", close(window_frame(wid),
           {"x": origin["x"] + 123, "y": origin["y"] + 77, "w": 640, "h": 420}), json.dumps(window_frame(wid)))
+
+    # Snap animation: off by default (the window jumps); on, it glides there
+    # in one motion at the display's rate and lands exactly.
+    def traced_move(frame):
+        """Moves the test window to `frame` (on the e2e display) while
+        e2e-trace.swift records where the window server shows it."""
+        start = window_frame(wid)
+        trace = subprocess.Popen([str(TRACE_BIN), "--window", str(wid), "--seconds", "2"],
+                                 stdout=subprocess.PIPE, text=True)
+        trace.stdout.readline()  # ready
+        began = time.monotonic()
+        moved = paneler("move", "--window", str(wid), "--display", "e2e",
+                        *[a for k in ("x", "y", "w", "h") for a in (f"--{k}", str(frame[k]))])
+        took = time.monotonic() - began
+        samples = [json.loads(line) for line in trace.stdout]
+        trace.wait()
+        end = {"x": origin["x"] + frame["x"], "y": origin["y"] + frame["y"], "w": frame["w"], "h": frame["h"]}
+        return moved, took, e2e_motion.analyze(samples, start, end), end
+
+    near = {"x": 60, "y": 80, "w": 420, "h": 300}
+    far = {"x": 700, "y": 260, "w": 900, "h": 560}
+    paneler("move", "--window", str(wid), "--display", "e2e", *[a for k in ("x", "y", "w", "h") for a in (f"--{k}", str(near[k]))])
+    moved, took, motion, end = traced_move(far)
+    check("animation is off by default: the window jumps", moved["animated"] is False and motion["frames"] <= 3 and motion["landed"],
+          json.dumps(motion))
+    status = paneler("animation", "set", "--enabled", "on", "--duration", "300", "--easing", "linear")
+    check("animation set turns it on", status == {"enabled": True, "duration": 300, "easing": "linear"}, json.dumps(status))
+    reduced = paneler("animation", "status").get("reduceMotion")
+    for easing in ("linear", "ease-out"):
+        paneler("animation", "set", "--easing", easing)
+        for target in (near, far):  # shrinking and growing, both ways
+            moved, took, motion, end = traced_move(target)
+            name = f"{easing}, {'shrinking' if target is near else 'growing'}"
+            print(f"        {name}: {json.dumps(motion)}, command took {took:.3f} s")
+            if reduced:
+                check(f"animation ({name}): Reduce Motion is on, so it jumps", motion["frames"] <= 3 and motion["landed"], json.dumps(motion))
+                continue
+            check(f"animation ({name}): says it glided", moved["animated"] is True, json.dumps(moved))
+            check(f"animation ({name}): lands exactly", motion["landed"] and close(window_frame(wid), end), json.dumps(window_frame(wid)))
+            check(f"animation ({name}): about 300 ms, start to finish", 0.25 <= motion["seconds"] <= 0.4 and took >= 0.28,
+                  f"{motion['seconds']:.3f} s on screen, {took:.3f} s for the command")
+            check(f"animation ({name}): at least 50 frames a second", motion["fps"] >= 50, f"{motion['fps']:.1f} fps")
+            check(f"animation ({name}): never pauses (no two-step)", motion["longestGap"] < 0.05, f"{motion['longestGap'] * 1000:.0f} ms")
+            check(f"animation ({name}): every edge moves one way only (no flicker)", motion["oneWay"], json.dumps(motion))
+    paneler("animation", "set", "--enabled", "off")
+    check("animation set --enabled off leaves the default", paneler("animation", "status")["enabled"] is False)
 
     # Hot keys registered with macOS.
     time.sleep(0.5)  # the app re-registers hot keys after each change to paneler.json

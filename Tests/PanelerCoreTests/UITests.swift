@@ -34,7 +34,9 @@ final class FakeUI: WindowSystem, UISystem, @unchecked Sendable {
     func windows(app: String?) throws -> [WindowInfo] { try windows.windows(app: app) }
     func focusedWindow() throws -> WindowInfo { try windows.focusedWindow() }
     func window(id: UInt32) throws -> WindowInfo { try windows.window(id: id) }
-    func setFrame(_ frame: Rect, of window: WindowInfo) throws -> Rect { try windows.setFrame(frame, of: window) }
+    func setFrame(_ frame: Rect, of window: WindowInfo, animation: SnapAnimation?) throws -> Rect {
+        try windows.setFrame(frame, of: window, animation: animation)
+    }
     func hasAccessibility() -> Bool { true }
 
     func controls(_ scope: UIScope) throws -> UISnapshot {

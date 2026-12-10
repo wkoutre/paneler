@@ -56,6 +56,7 @@ test:
 	python3 scripts/gen-tokens.py --check
 	python3 scripts/gen-tour.py --check
 	python3 scripts/check-tour-pr.py --self-test
+	python3 scripts/e2e_motion.py --self-test
 	$(SWIFTPM_LOCK) swift test $(SWIFT_JOBS) $(SWIFT_TEST_FLAGS)
 
 # The paneler command (cli/), compiled with Bun into one executable that ships
