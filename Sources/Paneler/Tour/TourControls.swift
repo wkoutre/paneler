@@ -145,9 +145,13 @@ struct TourControlView: View {
                 Text("1. Install the command").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
                 Button("Install the paneler Command") { model.installCommand { message = $0 } }
                 if let message { Note(text: message) }
-                Text("2. Give your agent this").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
-                Quote(text: GeneralPane.agentPrompt)
-                Button("Copy Prompt") { copyToPasteboard(GeneralPane.agentPrompt) }
+                HStack(spacing: DS.Space.space2) {
+                    Text("2. Give your agent this").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
+                    Spacer(minLength: DS.Space.space2)
+                    CopyButton(title: "Copy Prompt", text: AgentsPane.prompt)
+                    Button("Open Agents") { actions.showSettings(.agents) }
+                }
+                Quote(text: AgentsPane.prompt)
             }
         case .saveLayout:
             Card {

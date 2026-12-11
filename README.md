@@ -42,7 +42,7 @@ Paneler keeps itself up to date. It looks for a new version every hour, download
 
 ## The command
 
-Paneler.app includes the `paneler` command. **Settings › General › Install the paneler Command** (or `paneler command install` from inside the app's bundle) links it into `~/.local/bin`. Homebrew links it for you.
+Paneler.app includes the `paneler` command. **Settings › Agents › Install Command** (or `paneler command install` from inside the app's bundle) links it into `~/.local/bin`. Homebrew links it for you.
 
 ```sh
 paneler status

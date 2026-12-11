@@ -107,11 +107,11 @@ public enum TourRegistry {
         ]),
         TourTopic(id: "agent", title: "Your AI agent",
                   summary: "Everything in Paneler is also a paneler command.",
-                  symbol: "terminal.fill", tile: .tileViolet, tier: .essential, page: "general", steps: [
-            TourStep(id: "agent", revision: 2,
+                  symbol: "terminal.fill", tile: .tileViolet, tier: .essential, page: "agents", steps: [
+            TourStep(id: "agent", revision: 3,
                      title: "Or let your AI agent set it up",
                      body: "Everything in Paneler is also a paneler command, so Claude Code, Codex or any agent can arrange your positions for you. Install the command, then give your agent the prompt below.",
-                     changed: "The command is now paneler. If you added Perch to an agent, run paneler skills add or paneler mcp add again.", symbol: "terminal.fill", figure: nil,
+                     changed: "Your agent now has its own Agents page, with things to ask it.", symbol: "terminal.fill", figure: nil,
                      status: nil, control: .agentSetup, requires: nil,
                      cli: "paneler command install", cliWhy: nil),
         ]),
