@@ -33,6 +33,7 @@ Paneler was called Perch until December 2026. Updating from Perch keeps your pos
 Paneler needs macOS 15 or later on Apple silicon.
 
 ```sh
+brew trust wkoutre/tap
 brew install --cask wkoutre/tap/paneler
 ```
 

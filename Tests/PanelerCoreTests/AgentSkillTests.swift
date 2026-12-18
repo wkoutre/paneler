@@ -114,6 +114,25 @@ final class SkillHost: AgentHost, @unchecked Sendable {
         #expect(fm.fileExists(atPath: home.appendingPathComponent("shared/paneler/SKILL.md").path))
     }
 
+    @Test func aLinkWhoseCopyIsGoneReadsMissingAndInstallReplacesIt() throws {
+        // npx skills add links Claude Code's folder to ~/.agents/skills/paneler;
+        // removing that copy (Codex's) leaves Claude Code's link pointing at nothing.
+        try fm.createDirectory(at: home.appendingPathComponent(".claude/skills"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: home.appendingPathComponent(".claude/skills/paneler"),
+                                  withDestinationURL: home.appendingPathComponent(".agents/skills/paneler"))
+        let claude = agentNamed("claude-code")
+        #expect(installer.state(claude) == .missing)
+        try installer.install(claude)
+        #expect(installer.state(claude) == .installed)
+        #expect((try? fm.destinationOfSymbolicLink(atPath: home.appendingPathComponent(".claude/skills/paneler").path)) == nil)
+        // remove tidies a dangling link away too.
+        try fm.removeItem(at: home.appendingPathComponent(".claude/skills/paneler"))
+        try fm.createSymbolicLink(at: home.appendingPathComponent(".claude/skills/paneler"),
+                                  withDestinationURL: home.appendingPathComponent("gone/paneler"))
+        try installer.remove(claude)
+        #expect((try? fm.destinationOfSymbolicLink(atPath: home.appendingPathComponent(".claude/skills/paneler").path)) == nil)
+    }
+
     @Test func removeLeavesOtherFilesInTheFolder() throws {
         try write(skill, at: ".claude/skills/paneler/SKILL.md")
         try write("notes", at: ".claude/skills/paneler/notes.md")

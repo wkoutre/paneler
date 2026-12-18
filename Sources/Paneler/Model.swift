@@ -608,8 +608,15 @@ final class Model: ObservableObject {
             }
             skillProblem = nil
         case .failure(let f):
-            if f.code == "NOT_AVAILABLE" && f.message.contains("built without its skill") { skillRows = nil }
             skillProblem = f.guiText
+            if f.code == "NOT_AVAILABLE" && f.message.contains("built without its skill") {
+                skillRows = nil
+            } else {
+                // A step may have changed some folders before it failed: show them as they are now.
+                run("agent-skill.status", reload: false, showsErrors: false) { result in
+                    if case .success = result { let problem = self.skillProblem; self.takeSkill(result); self.skillProblem = problem }
+                }
+            }
         }
     }
 

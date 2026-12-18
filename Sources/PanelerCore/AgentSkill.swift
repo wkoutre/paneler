@@ -107,10 +107,20 @@ public enum AgentSkill {
                          hint: "Move that folder away, then run `paneler agent-skill install --agents \(agent.id)`.")
         }
 
+        /// A `paneler` link whose copy is gone (`npx skills add` links some agents'
+        /// folders to ~/.agents/skills/paneler, and removing that copy leaves the
+        /// links). It reads as missing, and holds nothing to lose.
+        func danglingLink(_ agent: CodingAgent) -> Bool {
+            let path = folder(agent).path
+            return (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil
+                && !FileManager.default.fileExists(atPath: path)
+        }
+
         public func install(_ agent: CodingAgent) throws {
             let dir = folder(agent)
             if state(agent) == .other { throw othersSkill(agent) }
             do {
+                if danglingLink(agent) { try FileManager.default.removeItem(at: dir) }
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                 try Data(skill.utf8).write(to: dir.appendingPathComponent("SKILL.md"), options: .atomic)
             } catch {
@@ -125,7 +135,9 @@ public enum AgentSkill {
             let fm = FileManager.default
             let dir = folder(agent)
             switch state(agent) {
-            case .missing: return
+            case .missing:
+                if danglingLink(agent) { try? fm.removeItem(at: dir) }
+                return
             case .other: throw othersSkill(agent)
             case .installed, .outdated:
                 do {
@@ -230,8 +242,12 @@ extension Agent {
                     skipped.append(.init(id: a.id, reason: "\(installer.folder(a).path) holds a skill that isn't Paneler's."))
                     continue
                 }
-                try installer.install(a)
-                installed.append(a.id)
+                do {
+                    try installer.install(a)
+                    installed.append(a.id)
+                } catch let e as PanelerError where named == nil {
+                    skipped.append(.init(id: a.id, reason: e.message))
+                }
             }
             var r = report()
             r.installed = installed
