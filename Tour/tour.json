@@ -146,6 +146,28 @@
       ]
     },
     {
+      "id": "skill",
+      "title": "Agent skill",
+      "summary": "Teach your coding agents the paneler command, once.",
+      "symbol": "book.closed.fill",
+      "tile": "tileViolet",
+      "tier": "more",
+      "page": "agents",
+      "steps": [
+        {
+          "id": "skill",
+          "revision": 1,
+          "title": "Give your agent the Paneler skill",
+          "body": "The Paneler skill teaches a coding agent the paneler command, and has it install Paneler first on a Mac without it. Install Skill adds it for every coding agent found on this Mac, such as Claude Code, Codex or Cursor.",
+          "control": "installSkill",
+          "cli": "paneler agent-skill install",
+          "covers": {
+            "commands": ["agent-skill"]
+          }
+        }
+      ]
+    },
+    {
       "id": "layouts",
       "title": "Layouts",
       "summary": "Put every app back where it goes, with one shortcut.",

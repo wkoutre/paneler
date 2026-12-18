@@ -8,6 +8,7 @@ For coding agents and reviewers working in this repository. [CONTRIBUTING.md](CO
 - `Sources/PanelerSystem`: the macOS side of those protocols. Accessibility (`MacWindowSystem`), displays (CoreGraphics), Carbon hot keys (`HotKeys`).
 - `Sources/Paneler`: the menu bar app. The socket server the CLI talks to, the config watcher, the Settings window, overlays, Sparkle.
 - `cli/`: the `paneler` command (TypeScript, [incur](https://github.com/wevm/incur), compiled with Bun into `Contents/Helpers/paneler`). It only describes commands and passes inputs to the app; every check and write happens in `Agent`.
+- `skills/paneler/SKILL.md`: the agent skill (see "The agent skill" below).
 - `schema/paneler.schema.json`: the file's JSON Schema. `SchemaTests` fails when Paneler writes a key the schema lacks.
 
 ## Rules
@@ -32,6 +33,14 @@ On Linux (cloud sessions, CI's `core` job) `swift test` and `make test-cli` run 
 - PanelerCore: `make test`. A bug fix adds its failing case in the same commit.
 - CLI: `make test-cli`, against a stand-in socket.
 - Live: `make test-live` on a logged-in Mac whose build has Accessibility. It opens its own window (never a real app's), drives it only through `paneler`, and checks each move by reading the window back. Run it for any change to `PanelerSystem`, the app, or how a frame is computed.
+
+## The agent skill
+
+`skills/paneler/SKILL.md` is the skill people give their agents (`npx skills add wkoutre/paneler`, or Settings › Agents › Install Skill, the tour's `skill` step and `paneler agent-skill install`, which write the copy `make build` puts in `Contents/Resources/skills/paneler/`). It stays short on purpose: find or install the `paneler` command, learn it from `paneler --llms` and `--help`, what each command group changes, and what to leave to the person. Never copy command options or examples from `--help` into it; the command describes itself and can't go stale.
+
+Its "What it can do" table is the one list of what the command can change. `make test` (`scripts/gen-skill.py --check`) fails when a command group is added, renamed or removed without the table following, or when the skill names a command or option that doesn't exist. It can't tell when a row's sentence no longer says what its group does, or when the install steps change (a new cask name, a new download link). Those are yours: read the skill against your change.
+
+The install logic is `AgentSkill` in PanelerCore (agent folders from vercel-labs/skills' agent table). It never writes over a `paneler` skill folder that holds another skill, and each launch replaces an older Paneler skill with the app's. A test run never writes agents' real folders: with `PANELER_HOME` set the skill goes under `$PANELER_HOME/agent-home`, or `PANELER_SKILL_HOME`.
 
 ## The tour
 

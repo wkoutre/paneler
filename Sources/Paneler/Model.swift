@@ -559,6 +559,77 @@ final class Model: ObservableObject {
         }
     }
 
+    // MARK: - Agent skill
+
+    /// One coding agent on the Agents page, as `agent-skill status` lists it.
+    struct SkillRow: Identifiable, Equatable {
+        let id: String
+        let name: String
+        let folder: String
+        /// installed, outdated, missing or other (another skill named paneler).
+        let state: String
+    }
+
+    /// The agents found on this Mac, plus any other agent that already has the
+    /// skill. nil until read, or when this build carries no skill.
+    @Published var skillRows: [SkillRow]?
+    /// What `agent-skill` refused with, such as a build without the skill.
+    @Published var skillProblem: String?
+
+    /// Reads `agent-skill status`, the same command the CLI runs.
+    func refreshSkill() {
+        run("agent-skill.status", reload: false, showsErrors: false) { self.takeSkill($0) }
+    }
+
+    /// The agents Install Skill writes to: every row that isn't current and isn't someone else's skill.
+    var skillToInstall: [String] {
+        (skillRows ?? []).filter { $0.state == "missing" || $0.state == "outdated" }.map(\.id)
+    }
+
+    /// Install Skill: the same `agent-skill install --agents …` the CLI runs.
+    func installSkill(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        run("agent-skill.install", ["agents": .string(ids.joined(separator: ","))], reload: false, showsErrors: false) { self.takeSkill($0) }
+    }
+
+    /// Remove: the same `agent-skill remove --agents <id>` the CLI runs.
+    func removeSkill(_ id: String) {
+        run("agent-skill.remove", ["agents": .string(id)], reload: false, showsErrors: false) { self.takeSkill($0) }
+    }
+
+    private func takeSkill(_ result: Result<Any?, PanelerFailure>) {
+        switch result {
+        case .success(let any):
+            let agents = (any as? [String: Any])?["agents"] as? [[String: Any]] ?? []
+            skillRows = agents.map {
+                SkillRow(id: $0["id"] as? String ?? "", name: $0["name"] as? String ?? "",
+                         folder: ($0["folder"] as? String ?? "").replacingOccurrences(of: NSHomeDirectory(), with: "~"),
+                         state: $0["state"] as? String ?? "missing")
+            }
+            skillProblem = nil
+        case .failure(let f):
+            skillProblem = f.guiText
+            if f.code == "NOT_AVAILABLE" && f.message.contains("built without its skill") {
+                skillRows = nil
+            } else {
+                // A step may have changed some folders before it failed: show them as they are now.
+                run("agent-skill.status", reload: false, showsErrors: false) { result in
+                    if case .success = result { let problem = self.skillProblem; self.takeSkill(result); self.skillProblem = problem }
+                }
+            }
+        }
+    }
+
+    /// Brings every installed Paneler skill up to this version's (an update
+    /// changes SKILL.md), on the agent queue like every other file write.
+    func refreshOutdatedSkills() {
+        let agent = self.agent
+        queue.async {
+            let updated = agent.host.agentSkill?.refreshOutdated() ?? []
+            if !updated.isEmpty { NSLog("Paneler: updated the skill for %@", updated.map(\.name).joined(separator: ", ")) }
+        }
+    }
+
     /// Install the paneler Command: the same `command.install` the CLI runs.
     func installCommand(then: @escaping (String) -> Void) {
         run("command.install", reload: false, showsErrors: false) { result in

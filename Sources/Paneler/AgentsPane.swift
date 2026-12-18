@@ -63,6 +63,16 @@ struct AgentsPane: View {
         } footer: {
             Text("The command ships inside Paneler. Installing links it into ~/.local/bin, so `paneler` works in any terminal your agent opens.")
         }
+        DSSection("Skill") {
+            AgentSkillRows(model: model)
+        } footer: {
+            HStack(alignment: .firstTextBaseline, spacing: DS.Space.space2) {
+                Text("For another agent or Mac, run `\(AgentSkill.npxCommand)` in Terminal.")
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: DS.Space.space2)
+                CopyButton(title: "Copy Command", text: AgentSkill.npxCommand).fixedSize()
+            }
+        }
         DSSection("Prompt") {
             VStack(alignment: .leading, spacing: DS.Space.space3) {
                 Quote(text: Self.prompt)
@@ -82,12 +92,14 @@ struct AgentsPane: View {
             Text("Say it in your own words. Your agent finds the commands with `paneler --llms`.")
         }
         DSSection("Tips") {
-            Tip(text: "Give your agent Paneler's commands as tools: `paneler skills add` installs them as an agent skill, and `paneler mcp add` adds Paneler as an MCP server for Claude Code, Cursor and others.")
+            Tip(text: "Want Paneler's commands as tools instead? `paneler mcp add` adds Paneler as an MCP server for Claude Code, Cursor and others.")
             Tip(text: "Every command takes `--json`, and every error names the command that fixes it, so an agent can recover by itself.")
             Tip(text: "`paneler snap <position> --dry-run` says where a window would go without moving it, so your agent can check its work before it moves anything.")
             Tip(text: "Your agent can press buttons in other apps too, with the permission Paneler already has: `paneler ui list --app Mail` reads every control as text, with no screenshot.")
             Tip(text: "`paneler tour status` lists every feature with the command that does the same, and `paneler changelog list` says what changed lately.")
         }
+        .onAppear { model.refreshSkill() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshSkill() }
     }
 
     private func install() {
@@ -102,6 +114,74 @@ struct AgentsPane: View {
     private var commandDetail: String {
         guard let check = commandCheck else { return "Lets your agent run Paneler from any terminal." }
         return check.status == .ok ? "Your agent (and you) can run `paneler` in any terminal." : check.summary
+    }
+}
+
+/// The coding agents on this Mac and whether each has the Paneler skill, with
+/// Install Skill for all of them: the Agents page's Skill section and the
+/// tour's `installSkill` control (whoever shows it reads `agent-skill status`
+/// first, with `model.refreshSkill()`). Every button runs the `agent-skill`
+/// command the CLI runs.
+struct AgentSkillRows: View {
+    @ObservedObject var model: Model
+
+    /// A Group, so a DSSection draws each agent as its own row.
+    var body: some View {
+        Group {
+            if let rows = model.skillRows {
+                if rows.isEmpty {
+                    Text("No coding agent found on this Mac. Once Claude Code, Codex, Cursor or another agent has run here, it shows up in this list.")
+                        .foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(rows) { row in
+                    HStack(alignment: .center, spacing: DS.Space.space4) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: DS.Space.space2) {
+                                Text(row.name).font(DS.TextStyle.body).foregroundStyle(DS.Palette.text).fixedSize()
+                                badge(row.state)
+                            }
+                            Text(row.folder).font(DS.TextStyle.code).foregroundStyle(DS.Palette.textTertiary)
+                                .textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                        }
+                        Spacer(minLength: DS.Space.space2)
+                        Group {
+                            switch row.state {
+                            case "installed": Button("Remove") { model.removeSkill(row.id) }
+                            case "outdated": Button("Update") { model.installSkill([row.id]) }
+                            case "missing": Button("Install") { model.installSkill([row.id]) }
+                            default: EmptyView()
+                            }
+                        }
+                        .fixedSize()
+                    }
+                }
+                if !rows.isEmpty {
+                    HStack(alignment: .center, spacing: DS.Space.space2) {
+                        Text("Your agent then knows Paneler in every chat, and installs it on a Mac that doesn't have it.")
+                            .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: DS.Space.space2)
+                        Button("Install Skill") { model.installSkill(model.skillToInstall) }
+                            .buttonStyle(.dsPrimary)
+                            .disabled(model.skillToInstall.isEmpty)
+                            .fixedSize()
+                    }
+                }
+            } else {
+                Text(model.skillProblem ?? "Looking for coding agents…")
+                    .foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if model.skillRows != nil, let problem = model.skillProblem { Note(text: problem, isError: true) }
+        }
+    }
+
+    @ViewBuilder private func badge(_ state: String) -> some View {
+        switch state {
+        case "installed": StatusBadge(.ok, "Installed")
+        case "outdated": StatusBadge(.warn, "Older version")
+        case "other": StatusBadge(.warn, "Another skill named paneler")
+        default: EmptyView()
+        }
     }
 }
 

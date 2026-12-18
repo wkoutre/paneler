@@ -12,6 +12,7 @@ public enum TourControl: String, CaseIterable, Sendable {
     case newPosition
     case openAtLogin
     case agentSetup
+    case installSkill
     case saveLayout
     case saveLayoutShortcut
     case displayMoveShortcuts
@@ -114,6 +115,16 @@ public enum TourRegistry {
                      changed: "Your agent now has its own Agents page, with things to ask it.", symbol: "terminal.fill", figure: nil,
                      status: nil, control: .agentSetup, requires: nil,
                      cli: "paneler command install", cliWhy: nil),
+        ]),
+        TourTopic(id: "skill", title: "Agent skill",
+                  summary: "Teach your coding agents the paneler command, once.",
+                  symbol: "book.closed.fill", tile: .tileViolet, tier: .more, page: "agents", steps: [
+            TourStep(id: "skill", revision: 1,
+                     title: "Give your agent the Paneler skill",
+                     body: "The Paneler skill teaches a coding agent the paneler command, and has it install Paneler first on a Mac without it. Install Skill adds it for every coding agent found on this Mac, such as Claude Code, Codex or Cursor.",
+                     changed: nil, symbol: "book.closed.fill", figure: nil,
+                     status: nil, control: .installSkill, requires: nil,
+                     cli: "paneler agent-skill install", cliWhy: nil),
         ]),
         TourTopic(id: "layouts", title: "Layouts",
                   summary: "Put every app back where it goes, with one shortcut.",

@@ -36,7 +36,8 @@ on:
   push:
     branches: ["main"]
     paths-ignore:
-      - "**/*.md"
+      - "*.md" # docs at the top; skills/paneler/SKILL.md ships in the app
+      - "docs/**"
       - "LICENSE"
       - ".github/**"
       - "Tests/**"
