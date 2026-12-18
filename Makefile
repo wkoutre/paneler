@@ -39,7 +39,7 @@ SWIFT_TEST_FLAGS ?= -Xswiftc -F -Xswiftc $(CLT_FRAMEWORKS) -Xlinker -F -Xlinker 
 	-Xlinker -rpath -Xlinker $(CLT_FRAMEWORKS) -Xlinker -rpath -Xlinker $(DEVELOPER_DIR)/Library/Developer/usr/lib
 endif
 
-.PHONY: tokens tour icon cli build test test-cli test-live install clean
+.PHONY: tokens tour skill icon cli build test test-cli test-live install clean
 
 # Regenerates the Swift design tokens from Design/tokens.json (the design
 # system). `make test` checks they are current and readable.
@@ -51,7 +51,13 @@ tokens:
 tour:
 	python3 scripts/gen-tour.py
 
+# Checks the agent skill (skills/paneler/SKILL.md) against the command line.
+skill:
+	python3 scripts/gen-skill.py --check
+
 test:
+	python3 scripts/gen-skill.py --self-test
+	python3 scripts/gen-skill.py --check
 	python3 scripts/gen-changelog.py --self-test
 	python3 scripts/gen-tokens.py --check
 	python3 scripts/gen-tour.py --check
@@ -104,6 +110,9 @@ build: icon cli
 	if [ "$(UPDATES)" != 1 ]; then /usr/libexec/PlistBuddy -c 'Set :SUPublicEDKey ""' $(CONTENTS)/Info.plist; fi
 	cp .build/AppIcon.icns $(CONTENTS)/Resources/AppIcon.icns
 	cp LICENSE $(CONTENTS)/Resources/LICENSE
+	# The agent skill Install Skill writes for coding agents (AgentSkill).
+	mkdir -p $(CONTENTS)/Resources/skills/paneler
+	cp skills/paneler/SKILL.md $(CONTENTS)/Resources/skills/paneler/SKILL.md
 	# What changed in each release, read from git history (scripts/gen-changelog.py):
 	# the Changelog page and `paneler changelog list` show it.
 	python3 scripts/gen-changelog.py --out $(CONTENTS)/Resources/changelog.json

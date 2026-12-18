@@ -124,6 +124,10 @@ describe('paneler CLI', () => {
     [['tour', 'done', '--step', 'auto-update'], 'tour.done', { step: 'auto-update' }],
     [['tour', 'reset', '--topic', 'layouts'], 'tour.reset', { topic: 'layouts' }],
     [['changelog', 'list'], 'changelog.list', {}],
+    [['agent-skill', 'status'], 'agent-skill.status', {}],
+    [['agent-skill', 'install'], 'agent-skill.install', {}],
+    [['agent-skill', 'install', '--agents', 'claude-code,codex'], 'agent-skill.install', { agents: 'claude-code,codex' }],
+    [['agent-skill', 'remove', '--agents', 'cursor'], 'agent-skill.remove', { agents: 'cursor' }],
     [['changelog', 'list', '--since', '0.1.20', '--limit', '2'], 'changelog.list', { since: '0.1.20', limit: 2 }],
   ]
   for (const [args, command, input] of cases) {
@@ -206,7 +210,7 @@ describe('paneler CLI', () => {
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'positions capture', 'positions frame set', 'positions frame remove', 'positions shortcut set',
-      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'shortcuts list', 'shortcuts set', 'shortcuts clear', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install', 'zones status', 'zones set', 'zones edge set', 'zones add', 'zones remove', 'zones hit', 'zones drop', 'animation status', 'animation set', 'changelog list']) {
+      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'shortcuts list', 'shortcuts set', 'shortcuts clear', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install', 'zones status', 'zones set', 'zones edge set', 'zones add', 'zones remove', 'zones hit', 'zones drop', 'animation status', 'animation set', 'changelog list', 'agent-skill status', 'agent-skill install', 'agent-skill remove']) {
       expect(r.stdout).toContain(`paneler ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')

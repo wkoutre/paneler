@@ -654,6 +654,28 @@ const command = Cli.create('command', { description: 'The paneler command itself
     run: () => core('command.install', { path: process.env.PATH }),
   })
 
+// The Paneler skill (skills/paneler/SKILL.md, bundled in the app) in the
+// folders coding agents read skills from, as Settings › Agents › Install Skill
+// does. Only files in your home folder; nothing is downloaded.
+const agentIds = z.string().describe('Agents, comma-separated: claude-code, codex, cursor, gemini-cli, github-copilot, opencode, windsurf, amp, goose, cline')
+const agentSkill = Cli.create('agent-skill', {
+  description: 'The Paneler skill for your coding agents (Claude Code, Codex, Cursor and others): see where it is, install it, remove it. It teaches an agent the paneler command, and has it install Paneler first on a Mac without it',
+})
+  .command('status', {
+    description: 'The coding agents found in your home folder (and any other that has the skill), where each reads skills, and whether the skill is installed, outdated, missing or another skill. known lists every agent id Paneler can install for',
+    run: () => core('agent-skill.status'),
+  })
+  .command('install', {
+    description: "Install this copy's skill for the coding agents found in your home folder, or the ones named. Replaces an older Paneler skill, never another skill",
+    options: z.object({ agents: agentIds.optional() }),
+    run: (c) => core('agent-skill.install', { agents: c.options.agents }),
+  })
+  .command('remove', {
+    description: 'Remove the Paneler skill from every agent that has it, or from the ones named',
+    options: z.object({ agents: agentIds.optional() }),
+    run: (c) => core('agent-skill.remove', { agents: c.options.agents }),
+  })
+
 const tourStep = {
   step: z.string().optional().describe('One step, by id from `paneler tour status`'),
   topic: z.string().optional().describe('Every step of one topic, by id from `paneler tour status`'),
@@ -716,6 +738,7 @@ export const cli = Cli.create('paneler', {
     'To set Paneler up for someone: run `paneler doctor`, then `paneler displays list`, then add positions with `paneler positions add` and `paneler positions frame set`, ' +
     'or capture where a window is now with `paneler positions capture`. ' +
     'Everything the Paneler window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing paneler.json between Macs. ' +
+    'For coding agents: `paneler agent-skill install` installs the Paneler skill for Claude Code, Codex, Cursor and others. ' +
     'The tour (`paneler tour status`) lists every feature with the command that does what its control does, and `paneler changelog list` what changed in each release. ' +
     'Coordinates are points; a frame is measured from its display\'s top-left corner.',
   // Set at build time from Info.plist (the Makefile's cli target).
@@ -798,6 +821,7 @@ export const cli = Cli.create('paneler', {
   .command(updates)
   .command(imports)
   .command(command)
+  .command(agentSkill)
   .command(tour)
   .command(changelog)
   .command(ui)

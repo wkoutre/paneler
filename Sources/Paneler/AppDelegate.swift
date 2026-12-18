@@ -130,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NavInput.install(model: model) { [weak self] in self?.settingsWindow }
         setUpStatusItem()
         model.reload()
+        model.refreshOutdatedSkills()
         tourWatch = tour.objectWillChange.sink { [weak self] in
             DispatchQueue.main.async { self?.updateNewsDot() }
         }
@@ -569,6 +570,23 @@ final class AppHost: AgentHost, @unchecked Sendable {
     /// Built into the app, so read once.
     static let changelog = Changelog.bundled()
     var changelog: Changelog? { Self.changelog }
+
+    /// The skill this copy carries (Contents/Resources/skills/paneler/SKILL.md,
+    /// copied there by `make build`), read once. A development build without it
+    /// has none.
+    static let skill: String? = Bundle.main.url(forResource: "SKILL", withExtension: "md", subdirectory: "skills/paneler")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+
+    /// For the person's home folder; with PANELER_HOME set (tests, screenshots),
+    /// a home inside it, so a test never writes agents' real folders.
+    var agentSkill: AgentSkill.Installer? {
+        Self.skill.map { AgentSkill.Installer(home: AgentSkill.home(environment: ProcessInfo.processInfo.environment), skill: $0) }
+    }
+
+    /// `paneler agent-skill install|remove` from the CLI: the Agents page reads it again.
+    func agentSkillChanged() {
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.refreshSkill() } }
+    }
 
     func shortcutProblems() -> [String: String] {
         if Thread.isMainThread { return MainActor.assumeIsolated { model?.hotKeys.problems ?? [:] } }

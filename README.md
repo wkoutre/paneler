@@ -75,10 +75,22 @@ paneler tour status                 # every step of the tour, what's new, and ea
 paneler changelog list --limit 3    # what changed in the last three releases
 ```
 
-Every command takes `--json`, and `paneler --llms` prints the whole command reference for an agent. To give your agent the commands as tools:
+Every command takes `--json`, and `paneler --llms` prints the whole command reference for an agent.
+
+## Agent skill
+
+The Paneler skill ([skills/paneler/SKILL.md](skills/paneler/SKILL.md)) teaches a coding agent (Claude Code, Codex, Cursor and others) to find the `paneler` command, install Paneler first on a Mac that doesn't have it, and learn the commands from `paneler --llms`. Add it to your agents with:
 
 ```sh
-paneler skills add      # as an agent skill
+npx skills add wkoutre/paneler
+```
+
+Or, on a Mac with Paneler, **Settings › Agents › Install Skill** adds it for every coding agent found there (or `paneler agent-skill install`). Paneler keeps an installed copy up to date with each update.
+
+To give your agent the commands as tools instead:
+
+```sh
+paneler skills add      # one skill per command group
 paneler mcp add         # as an MCP server for Claude Code, Cursor and others
 ```
 

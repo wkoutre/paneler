@@ -153,6 +153,12 @@ struct TourControlView: View {
                 }
                 Quote(text: AgentsPane.prompt)
             }
+        case .installSkill:
+            Card {
+                AgentSkillRows(model: model)
+                Button("Open Agents") { actions.showSettings(.agents) }
+            }
+            .onAppear { model.refreshSkill() }
         case .saveLayout:
             Card {
                 Text("Arrange your windows, then save them").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
