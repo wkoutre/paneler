@@ -143,6 +143,25 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
         return readFrame(el) ?? frame
     }
 
+    /// Size, then the pointer, then position: two writes, with the place read
+    /// between them. No second size write: a drag stays on its display.
+    public func resizeHeld(_ window: WindowInfo, w: Double, h: Double, origin: () -> ScreenPoint) throws -> Rect {
+        try requireTrust()
+        guard let el = element(for: window) else {
+            throw PanelerError(.noWindow, "That window is gone.")
+        }
+        let hold = EnhancedUIHold(pid: window.pid, timeout: timeout)
+        defer { hold.restore() }
+        let r1 = set(el, kAXSizeAttribute, CGSize(width: w, height: h))
+        let o = origin()
+        let r2 = set(el, kAXPositionAttribute, CGPoint(x: o.x, y: o.y))
+        if r1 != .success && r2 != .success {
+            throw PanelerError(.moveFailed, "\(window.app) didn't let Paneler resize its window (error \(r1.rawValue)).",
+                             hint: r1 == .cannotComplete ? "The app isn't responding." : nil)
+        }
+        return readFrame(el) ?? Rect(x: o.x, y: o.y, w: w, h: h)
+    }
+
     // MARK: - Snap animation
 
     /// Moves the window along the animation's path, one frame per display

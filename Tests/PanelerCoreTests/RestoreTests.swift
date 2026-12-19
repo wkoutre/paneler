@@ -100,6 +100,24 @@ import Testing
         #expect(sys.all[0].frame == Rect(x: -2560 + 850 + 11 - 400, y: -458 + 7, w: 800, h: 600))
     }
 
+    @Test func aHeldWindowsPlaceIsReadAfterItsResize() {
+        let sys = FakeSystem()
+        let (a, _) = agent(sys)
+        _ = call(a, "snap", ["position": .string("code")])
+        sys.pointerAt = ScreenPoint(x: -2560 + 850, y: -458 + 12)
+        // The pointer moves on 6 right and 4 down while the app resizes.
+        sys.afterResize = { sys.pointerAt = ScreenPoint(x: -2560 + 850 + 6, y: -458 + 12 + 4) }
+        let r = call(a, "windows.restore", ["window": .number(10), "grabX": .number(850), "grabY": .number(12),
+                                            "held": .bool(true)])
+        #expect(r["ok"] as? Bool == true)
+        let placed = Rect(x: -2560 + 850 + 6 - 400, y: -458 + 4, w: 800, h: 600)
+        #expect(sys.all[0].frame == placed)
+        let requested = data(r)["requested"] as? [String: Any]
+        #expect(requested?["x"] as? Double == placed.x && requested?["y"] as? Double == placed.y)
+        #expect(data(r)["clamped"] as? Bool == false)
+        #expect(!a.snaps.has(10))
+    }
+
     @Test func heldNeedsAGrabPoint() {
         let sys = FakeSystem()
         let (a, _) = agent(sys)

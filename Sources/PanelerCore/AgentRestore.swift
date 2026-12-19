@@ -37,6 +37,21 @@ extension Agent {
         if try input.bool("dryRun") ?? false {
             return Moved(window: window, placement: nil, requested: target, actual: nil, clamped: false, dryRun: true)
         }
+        if held, let grabX, let grabY {
+            // The pointer keeps moving while the window resizes, so where it
+            // goes is read after the resize, just before the move.
+            let grab = ScreenPoint(x: grabX, y: grabY)
+            let offset = SnapMemory.offset(entry.before, now: window.frame, grab: grab)
+            var placed = target
+            let actual = try system.resizeHeld(window, w: target.w, h: target.h) {
+                let p = system.pointer() ?? ScreenPoint(x: window.frame.x + grab.x, y: window.frame.y + grab.y)
+                placed = Rect(x: p.x - offset.x, y: p.y - offset.y, w: target.w, h: target.h).rounded
+                return ScreenPoint(x: placed.x, y: placed.y)
+            }
+            snaps.forget(window.id)
+            return Moved(window: window, placement: nil, requested: placed, actual: actual,
+                         clamped: !actual.isClose(to: placed, tolerance: 1), dryRun: false, animated: false)
+        }
         // While a drag holds the window, it follows the pointer: no glide.
         let animation = grabX != nil ? nil : SnapAnimation.plan(try store.load().animation, from: window.frame, to: target,
                                                               displays: (try? system.displays()) ?? [])

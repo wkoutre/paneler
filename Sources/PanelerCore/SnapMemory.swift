@@ -87,9 +87,15 @@ public final class SnapMemory: @unchecked Sendable {
     /// `pointer` is where that point is on screen now; without it, it's where
     /// `now` puts it.
     public static func restored(_ before: Rect, now: Rect, grab: ScreenPoint, pointer: ScreenPoint? = nil) -> Rect {
+        let held = pointer ?? ScreenPoint(x: now.x + grab.x, y: now.y + grab.y)
+        let o = offset(before, now: now, grab: grab)
+        return Rect(x: held.x - o.x, y: held.y - o.y, w: before.w, h: before.h)
+    }
+
+    /// Where the held point is in the restored window, from its top-left.
+    public static func offset(_ before: Rect, now: Rect, grab: ScreenPoint) -> ScreenPoint {
         let share = now.w > 0 ? min(max(grab.x / now.w, 0), 1) : 0.5
         let down = min(max(grab.y, 0), max(before.h - 1, 0))
-        let held = pointer ?? ScreenPoint(x: now.x + grab.x, y: now.y + grab.y)
-        return Rect(x: held.x - share * before.w, y: held.y - down, w: before.w, h: before.h)
+        return ScreenPoint(x: (share * before.w).rounded(), y: down.rounded())
     }
 }

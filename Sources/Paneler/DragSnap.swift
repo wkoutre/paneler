@@ -65,7 +65,15 @@ final class DragSnap {
     private func handle(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:
-            drag = Drag(down: DragSnap.location(event))
+            // The window under the button as it goes down, and its frame then:
+            // by the first drag event it may have moved off this point (a
+            // title bar is only a few points tall).
+            var d = Drag(down: DragSnap.location(event))
+            if let (id, frame) = DragSnap.window(at: d.down) {
+                d.window = id
+                d.start = frame
+            }
+            drag = d
         case .leftMouseDragged:
             guard var d = drag else { return }
             if !d.moving {
@@ -99,24 +107,18 @@ final class DragSnap {
         let now = ProcessInfo.processInfo.systemUptime
         guard now - d.lastLook > 0.03 else { return true }
         d.lastLook = now
-        guard let id = d.window else {
-            guard let (id, frame) = DragSnap.window(at: d.down) else { return false }
-            d.window = id
-            d.start = frame
-            return true
-        }
-        guard let start = d.start, let frame = DragSnap.frame(of: id) else { return false }
+        guard let id = d.window, let start = d.start, let frame = DragSnap.frame(of: id) else { return false }
         // Resizing, not moving.
         if abs(frame.width - start.width) > 1 || abs(frame.height - start.height) > 1 { return false }
         if abs(frame.minX - start.minX) > 2 || abs(frame.minY - start.minY) > 2 {
             d.moving = true
             d.tiling = MacTiling.read()
             // A window Paneler snapped gets its old size back as you drag it
-            // away, with the point you hold staying under the pointer. The
-            // pointer and this frame both come from the window server, so
-            // they agree; the restore reads the pointer again when it runs.
+            // away, with the point you hold staying under the pointer: where
+            // the button went down on the window as it was then. The restore
+            // reads the pointer again when it runs.
             if model.config.zones.restoresOnDrag {
-                model.unsnapWindow(id, grab: ScreenPoint(x: p.x - frame.minX, y: p.y - frame.minY))
+                model.unsnapWindow(id, grab: ScreenPoint(x: d.down.x - start.minX, y: d.down.y - start.minY))
             }
             return true
         }
