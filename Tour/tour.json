@@ -268,6 +268,17 @@
             "commands": ["zones", "zones.edge"],
             "settings": ["ZonesView.settings.isEnabled", "ZonesView.edge.name", "ZonesView.settings.effectiveReveal", "ZonesView.p.dropZone"]
           }
+        },
+        {
+          "id": "restore-on-drag",
+          "revision": 1,
+          "title": "Drag a snapped window back to its size",
+          "body": "After a shortcut, an edge or a drop zone snaps a window, drag it by its title bar and it goes back to the size it had before, right under the pointer. This works with drag to snap turned off too.",
+          "control": "restoreOnDrag",
+          "cli": "paneler zones set --restore on",
+          "covers": {
+            "settings": ["ZonesView.settings.restoresOnDrag"]
+          }
         }
       ]
     },

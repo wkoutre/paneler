@@ -135,6 +135,8 @@ public final class Agent: @unchecked Sendable {
     public let system: WindowSystem
     public let host: AgentHost
     public private(set) var locations: Locations
+    /// What each window snapped by Paneler had before, for `windows.restore`.
+    public let snaps = SnapMemory()
 
     public init(system: WindowSystem, locations: Locations, host: AgentHost = NoHost()) {
         self.system = system
@@ -172,7 +174,7 @@ public final class Agent: @unchecked Sendable {
 
     public static let commands: [String] = [
         "status", "doctor", "displays.list", "displays.name", "displays.forget",
-        "windows.list", "windows.focused",
+        "windows.list", "windows.focused", "windows.restore",
         "positions.list", "positions.show", "positions.add", "positions.rename", "positions.remove", "positions.set",
         "positions.shortcut.set", "positions.shortcut.clear", "positions.frame.set", "positions.frame.remove", "positions.capture", "positions.presets.list", "positions.presets.add",
         "layouts.list", "layouts.show", "layouts.save", "layouts.apply", "layouts.rename", "layouts.remove",
@@ -207,6 +209,7 @@ public final class Agent: @unchecked Sendable {
         case "displays.forget": return try displaysForget(input)
         case "windows.list": return try system.windows(app: try input.string("app"))
         case "windows.focused": return try system.focusedWindow()
+        case "windows.restore": return try windowsRestore(input)
         case "positions.list": return try store.load().positions.map(PositionView.init)
         case "positions.show": return PositionView(try position(try input.requireString("position"), in: store.load()))
         case "positions.add": return try changing { try positionsAdd(input, &$0) }
@@ -728,6 +731,7 @@ public final class Agent: @unchecked Sendable {
         let animation = SnapAnimation.plan(try store.load().animation, from: window.frame, to: requested,
                                            displays: (try? system.displays()) ?? [])
         let actual = try system.setFrame(requested, of: window, animation: animation)
+        snaps.snapped(window.id, from: window.frame, to: actual)
         return Moved(window: window, placement: placement, requested: requested, actual: actual,
                      clamped: !actual.isClose(to: requested, tolerance: 1), dryRun: false, animated: animation != nil)
     }

@@ -90,6 +90,24 @@ final class FakeSystem: WindowSystem, @unchecked Sendable {
     }
 
     func hasAccessibility() -> Bool { trusted }
+
+    /// Where the pointer is, for `windows.restore --held`.
+    var pointerAt: ScreenPoint? = nil
+    func pointer() -> ScreenPoint? { pointerAt }
+
+    /// Runs between a held window's resize and its move: the pointer moving on.
+    var afterResize: (() -> Void)? = nil
+    func resizeHeld(_ window: WindowInfo, w: Double, h: Double, origin: () -> ScreenPoint) throws -> Rect {
+        guard let i = all.firstIndex(where: { $0.id == window.id }) else { throw PanelerError(.noWindow, "gone") }
+        all[i].frame.w = w
+        all[i].frame.h = h
+        afterResize?()
+        let o = origin()
+        all[i].frame.x = o.x
+        all[i].frame.y = o.y
+        moves.append((window.id, all[i].frame))
+        return all[i].frame
+    }
 }
 
 /// A fresh temp folder used as PANELER_HOME.

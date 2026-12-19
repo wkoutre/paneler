@@ -27,6 +27,8 @@ extension Agent {
         var enabled: Bool
         /// When your drop zones show while you drag: shift, option, control, command or always.
         var reveal: String
+        /// Dragging a window Paneler snapped gives it back its old size.
+        var restore: Bool
         var edges: [EdgeView]
         var zones: [ZoneView]
         /// macOS's own tiling; nil when only the app can tell.
@@ -62,13 +64,19 @@ extension Agent {
             notes.append("No drop zones yet: mark a position with `paneler zones add <position>`.")
         }
         return ZonesStatus(enabled: config.zones.isEnabled, reveal: config.zones.effectiveReveal.rawValue,
-                           edges: edges, zones: zones, macOSTiling: tiling, notes: notes)
+                           restore: config.zones.restoresOnDrag, edges: edges, zones: zones, macOSTiling: tiling, notes: notes)
     }
 
-    /// `zones.set`: `enabled` (bool) and `reveal` (shift, option, control, command, always).
+    /// `zones.set`: `enabled` (bool), `reveal` (shift, option, control, command,
+    /// always) and `restore` (bool).
     func zonesSet(_ input: Input, _ config: inout PanelerConfig) throws -> ZoneSettings {
-        guard input.has("enabled") || input.has("reveal") else {
-            throw PanelerError(.badInput, "Say what to change: enabled or reveal.", hint: "e.g. `paneler zones set --enabled off` or `--reveal option`.")
+        guard input.has("enabled") || input.has("reveal") || input.has("restore") else {
+            throw PanelerError(.badInput, "Say what to change: enabled, reveal or restore.",
+                             hint: "e.g. `paneler zones set --enabled off`, `--reveal option` or `--restore off`.")
+        }
+        if input.has("restore") {
+            // On is the default, so it's left out of paneler.json.
+            config.zones.restore = (try input.bool("restore") ?? true) ? nil : false
         }
         if input.has("enabled") {
             // On is the default, so it's left out of paneler.json.

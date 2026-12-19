@@ -18,6 +18,7 @@ public enum TourControl: String, CaseIterable, Sendable {
     case displayMoveShortcuts
     case nameDisplays
     case dropZones
+    case restoreOnDrag
     case snapAnimation
     case hintsShortcut
     case agentControls
@@ -171,6 +172,12 @@ public enum TourRegistry {
                      changed: nil, symbol: "rectangle.dashed", figure: nil,
                      status: nil, control: .dropZones, requires: nil,
                      cli: "paneler zones set --enabled on", cliWhy: nil),
+            TourStep(id: "restore-on-drag", revision: 1,
+                     title: "Drag a snapped window back to its size",
+                     body: "After a shortcut, an edge or a drop zone snaps a window, drag it by its title bar and it goes back to the size it had before, right under the pointer. This works with drag to snap turned off too.",
+                     changed: nil, symbol: "rectangle.dashed", figure: nil,
+                     status: nil, control: .restoreOnDrag, requires: nil,
+                     cli: "paneler zones set --restore on", cliWhy: nil),
         ]),
         TourTopic(id: "animation", title: "Snap animation",
                   summary: "Let snapped windows glide to their place.",

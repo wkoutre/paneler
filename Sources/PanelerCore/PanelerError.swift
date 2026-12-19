@@ -37,6 +37,8 @@ public struct PanelerError: Error, Equatable, Sendable, CustomStringConvertible 
         case unsafeConfig = "UNSAFE_CONFIG"
         case ioFailed = "IO_FAILED"
         case moveFailed = "MOVE_FAILED"
+        /// `windows.restore`: Paneler didn't snap that window, or it was resized since.
+        case notSnapped = "NOT_SNAPPED"
         case unknownCommand = "UNKNOWN_COMMAND"
         case notAvailable = "NOT_AVAILABLE"
         /// No control in the window matches what `ui press` or `ui type` named.

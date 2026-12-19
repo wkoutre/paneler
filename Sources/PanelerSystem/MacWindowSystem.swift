@@ -21,6 +21,12 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
 
     public func hasAccessibility() -> Bool { AXIsProcessTrusted() }
 
+    /// From the window server, so it is where the pointer is at this moment
+    /// (Accessibility's window positions lag behind a drag).
+    public func pointer() -> ScreenPoint? {
+        CGEvent(source: nil).map { ScreenPoint(x: $0.location.x, y: $0.location.y) }
+    }
+
     // MARK: - Displays
 
     public func displays() throws -> [DisplayInfo] {
@@ -135,6 +141,31 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
                              hint: r2 == .cannotComplete ? "The app isn't responding." : nil)
         }
         return readFrame(el) ?? frame
+    }
+
+    /// Position, size, position: the window first moves to where the
+    /// restored size will sit under the pointer, so while the app takes its
+    /// time over the resize the window is already in place (resizing first
+    /// left it a frame or more at the old place). Then the place is read
+    /// again, since the pointer kept moving during the resize. No second size
+    /// write: a drag stays on its display.
+    public func resizeHeld(_ window: WindowInfo, w: Double, h: Double, origin: () -> ScreenPoint) throws -> Rect {
+        try requireTrust()
+        guard let el = element(for: window) else {
+            throw PanelerError(.noWindow, "That window is gone.")
+        }
+        let hold = EnhancedUIHold(pid: window.pid, timeout: timeout)
+        defer { hold.restore() }
+        let first = origin()
+        let r1 = set(el, kAXPositionAttribute, CGPoint(x: first.x, y: first.y))
+        let r2 = set(el, kAXSizeAttribute, CGSize(width: w, height: h))
+        let then = origin()
+        if then != first { _ = set(el, kAXPositionAttribute, CGPoint(x: then.x, y: then.y)) }
+        if r1 != .success && r2 != .success {
+            throw PanelerError(.moveFailed, "\(window.app) didn't let Paneler resize its window (error \(r2.rawValue)).",
+                             hint: r2 == .cannotComplete ? "The app isn't responding." : nil)
+        }
+        return readFrame(el) ?? Rect(x: then.x, y: then.y, w: w, h: h)
     }
 
     // MARK: - Snap animation

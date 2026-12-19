@@ -13,17 +13,24 @@ public struct ZoneSettings: Codable, Equatable, Sendable {
     public var edges: [String: String]?
     /// When your drop zones show while dragging. Nil means Shift.
     public var reveal: ZoneReveal?
+    /// Dragging a window Paneler snapped gives it back the size it had before.
+    /// Nil means on. Works with drag to snap off too.
+    public var restore: Bool?
 
-    public init(enabled: Bool? = nil, edges: [String: String]? = nil, reveal: ZoneReveal? = nil) {
+    public init(enabled: Bool? = nil, edges: [String: String]? = nil, reveal: ZoneReveal? = nil, restore: Bool? = nil) {
         self.enabled = enabled
         self.edges = edges
         self.reveal = reveal
+        self.restore = restore
     }
 
     public var isEnabled: Bool { enabled ?? true }
     public var effectiveReveal: ZoneReveal { reveal ?? .shift }
+    public var restoresOnDrag: Bool { restore ?? true }
+    /// Paneler watches window drags: to snap them, or to restore a snapped window's size.
+    public var watchesDrags: Bool { isEnabled || restoresOnDrag }
     /// Nothing changed from the defaults, so paneler.json leaves the key out.
-    public var isDefault: Bool { enabled == nil && (edges ?? [:]).isEmpty && reveal == nil }
+    public var isDefault: Bool { enabled == nil && (edges ?? [:]).isEmpty && reveal == nil && restore == nil }
 
     /// What `edge` snaps to: a position id, or nil when it's off.
     public func target(_ edge: ScreenEdge) -> String? {

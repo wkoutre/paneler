@@ -115,9 +115,25 @@ public protocol WindowSystem: Sendable {
     func setFrame(_ frame: Rect, of window: WindowInfo, animation: SnapAnimation?) throws -> Rect
     /// Whether this process may control other apps' windows.
     func hasAccessibility() -> Bool
+    /// Where the pointer is now, in global top-left points; nil where there
+    /// is no pointer to read.
+    func pointer() -> ScreenPoint?
+    /// For a window the pointer is dragging: gives it this size at the place
+    /// `origin` says. `origin` may be asked more than once (before and after
+    /// the resize); the last answer is where the window ends up, so it is
+    /// worked out from where the pointer is by then.
+    /// Returns the frame it ends with.
+    func resizeHeld(_ window: WindowInfo, w: Double, h: Double, origin: () -> ScreenPoint) throws -> Rect
 }
 
 extension WindowSystem {
+    public func pointer() -> ScreenPoint? { nil }
+
+    public func resizeHeld(_ window: WindowInfo, w: Double, h: Double, origin: () -> ScreenPoint) throws -> Rect {
+        let o = origin()
+        return try setFrame(Rect(x: o.x, y: o.y, w: w, h: h), of: window, animation: nil)
+    }
+
     /// Moves and resizes the window at once.
     public func setFrame(_ frame: Rect, of window: WindowInfo) throws -> Rect {
         try setFrame(frame, of: window, animation: nil)
