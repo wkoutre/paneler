@@ -110,6 +110,9 @@ build: icon cli
 	if [ "$(UPDATES)" != 1 ]; then /usr/libexec/PlistBuddy -c 'Set :SUPublicEDKey ""' $(CONTENTS)/Info.plist; fi
 	cp .build/AppIcon.icns $(CONTENTS)/Resources/AppIcon.icns
 	cp LICENSE $(CONTENTS)/Resources/LICENSE
+	# Open at login, which also reopens Paneler if it crashes (KeepAlive).
+	mkdir -p $(CONTENTS)/Library/LaunchAgents
+	cp packaging/launchd/com.wkoutre.perch.keepalive.plist $(CONTENTS)/Library/LaunchAgents/
 	# The agent skill Install Skill writes for coding agents (AgentSkill).
 	mkdir -p $(CONTENTS)/Resources/skills/paneler
 	cp skills/paneler/SKILL.md $(CONTENTS)/Resources/skills/paneler/SKILL.md

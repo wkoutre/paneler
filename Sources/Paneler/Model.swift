@@ -116,7 +116,7 @@ final class Model: ObservableObject {
     @Published var accessibility = AXIsProcessTrusted()
     @Published var settingsFolder: URL
     @Published var conflicts: [String] = []
-    @Published var openAtLogin = SMAppService.mainApp.status == .enabled
+    @Published var openAtLogin = LoginAgent.isOn
     @Published var shortcutProblems: [String: String] = [:]
     @Published var lastError: String?
     /// macOS's Reduce Motion: snapped windows don't animate while it's on.
@@ -235,7 +235,7 @@ final class Model: ObservableObject {
                 self.screens = screens
                 self.conflicts = conflicts
                 self.accessibility = AXIsProcessTrusted()
-                self.openAtLogin = SMAppService.mainApp.status == .enabled
+                self.openAtLogin = LoginAgent.isOn
             }
         }
     }
@@ -539,7 +539,7 @@ final class Model: ObservableObject {
     /// The Open at Login toggle: the same `login.set` command the CLI runs.
     func setOpenAtLogin(_ on: Bool) {
         run("login.set", ["on": .bool(on)], reload: false) { _ in
-            self.openAtLogin = SMAppService.mainApp.status == .enabled
+            self.openAtLogin = LoginAgent.isOn
         }
     }
 

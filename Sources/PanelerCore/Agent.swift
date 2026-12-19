@@ -12,6 +12,9 @@ public protocol AgentHost: Sendable {
     func configChanged()
     /// Whether Paneler opens at login; turns it on or off first when `set` is given.
     func openAtLogin(_ set: Bool?) throws -> Bool
+    /// Whether launchd reopens Paneler if it quits unexpectedly (`KeepAlive`);
+    /// nil when only the app can tell.
+    func keepAlive() -> KeepAliveState?
     /// Links the paneler command inside the app into ~/.local/bin. `shellPath`
     /// is the caller's PATH (the CLI sends its own), to say whether that
     /// folder is on it; the app's own PATH says nothing about your shell's.
@@ -47,6 +50,7 @@ public protocol AgentHost: Sendable {
 
 extension AgentHost {
     public func systemTiling() -> SystemTiling? { nil }
+    public func keepAlive() -> KeepAliveState? { nil }
     public func showTour(_ request: TourRequest) throws {
         throw PanelerError(.notAvailable, "The tour needs the Paneler app running.", hint: "Open Paneler.app, then run `paneler tour show`.")
     }
@@ -255,10 +259,10 @@ public final class Agent: @unchecked Sendable {
         case "sync.status": return syncStatus()
         case "sync.folder.set": return try syncFolderSet(input)
         case "sync.folder.reset": return try syncFolderReset()
-        case "login.status": return Login(openAtLogin: try host.openAtLogin(nil))
+        case "login.status": return login(try host.openAtLogin(nil))
         case "login.set":
             guard let on = try input.bool("on") else { throw PanelerError(.badInput, "on is required (true or false).") }
-            return Login(openAtLogin: try host.openAtLogin(on))
+            return login(try host.openAtLogin(on))
         case "updates.status": return try host.updateSettings(nil)
         case "updates.set": return try updatesSet(input)
         case "updates.check": return try host.updateNow(.check)
@@ -853,7 +857,19 @@ public final class Agent: @unchecked Sendable {
         }
     }
 
-    public struct Login: Encodable { var openAtLogin: Bool }
+    public struct Login: Encodable {
+        var openAtLogin: Bool
+        /// Paneler starts again by itself if it quits unexpectedly (a crash);
+        /// on whenever Open at login is. Nil when only the app can tell.
+        var reopensIfItQuits: Bool?
+        /// The running copy is the one macOS reopens.
+        var watched: Bool?
+    }
+
+    func login(_ open: Bool) -> Login {
+        let k = host.keepAlive()
+        return Login(openAtLogin: open, reopensIfItQuits: k?.reopensIfItQuits, watched: k?.watched)
+    }
 
     public struct SyncStatus: Encodable { var settingsFolder: String; var local: Bool; var conflicts: [String] }
 

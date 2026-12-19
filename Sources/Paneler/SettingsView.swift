@@ -822,7 +822,10 @@ struct GeneralPane: View {
         DSSection("Startup") {
             Toggle("Open Paneler at login", isOn: Binding(get: { model.openAtLogin }, set: { model.setOpenAtLogin($0) }))
         } footer: {
-            Text("Shortcuts only work while Paneler is open.")
+            VStack(alignment: .leading, spacing: DS.Space.space2) {
+                Text("Shortcuts only work while Paneler is open. While this is on, macOS also opens Paneler again by itself if it ever quits unexpectedly.")
+                CommandHint(command: "paneler login set \(model.openAtLogin ? "off" : "on")")
+            }
         }
         AnimationSection(model: model)
         updatesSection
