@@ -118,9 +118,10 @@ public protocol WindowSystem: Sendable {
     /// Where the pointer is now, in global top-left points; nil where there
     /// is no pointer to read.
     func pointer() -> ScreenPoint?
-    /// For a window the pointer is dragging: gives it this size, then asks
-    /// `origin` where it goes and moves it there at once, so the place is
-    /// worked out after the resize, from where the pointer is by then.
+    /// For a window the pointer is dragging: gives it this size at the place
+    /// `origin` says. `origin` may be asked more than once (before and after
+    /// the resize); the last answer is where the window ends up, so it is
+    /// worked out from where the pointer is by then.
     /// Returns the frame it ends with.
     func resizeHeld(_ window: WindowInfo, w: Double, h: Double, origin: () -> ScreenPoint) throws -> Rect
 }
