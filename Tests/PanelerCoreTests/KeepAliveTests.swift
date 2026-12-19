@@ -54,7 +54,25 @@ import Testing
         #expect(KeepAlive.program(fromPrint: "Could not find service") == nil)
         // ServiceManagement jobs name the app by bundle id, or the program
         // relative to it: neither says which copy, so neither counts.
-        #expect(KeepAlive.program(fromPrint: "\tprogram identifier = com.wkoutre.perch.keepalive (mode: 2)\n\tparent bundle identifier = com.wkoutre.perch") == nil)
+        // What macOS 27.2.1 prints for an agent registered with SMAppService
+        // (a probe app, 2026-12-19): no path, and the same for every copy.
+        let submitted = """
+        gui/501/com.example.kaprobe.agent = {
+        \tpath = (submitted by smd.19849)
+        \ttype = Submitted
+        \tmanaged_by = com.apple.xpc.ServiceManagement
+        \tstate = running
+
+        \tprogram identifier = Contents/MacOS/KAProbe (mode: 2)
+        \tparent bundle identifier = com.example.kaprobe
+        \tparent bundle version = 1
+        \tenvironment = {
+        \t\tXPC_SERVICE_NAME => com.example.kaprobe.agent
+        \t}
+        \tpid = 59817
+        }
+        """
+        #expect(KeepAlive.program(fromPrint: submitted) == nil)
         #expect(KeepAlive.program(fromPrint: "\tprogram = Contents/MacOS/Paneler") == nil)
     }
 

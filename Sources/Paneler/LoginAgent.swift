@@ -28,14 +28,18 @@ enum LoginAgent {
 
     /// A Mac that had the plain login item gets the agent instead, once.
     /// Never in a test run (PANELER_HOME), which must not touch login items.
-    static func migrate() {
-        guard !isTestRun, SMAppService.mainApp.status == .enabled, service.status != .enabled else { return }
+    /// True when it registered the agent: launchd starts the agent's program
+    /// at once, and that is this copy's own app, so this copy can make way.
+    static func migrate() -> Bool {
+        guard !isTestRun, SMAppService.mainApp.status == .enabled, service.status != .enabled else { return false }
         do {
             try service.register()
             try? SMAppService.mainApp.unregister()
             NSLog("Paneler: Open at login now uses the launch agent %@", KeepAlive.label)
+            return service.status == .enabled
         } catch {
             NSLog("Paneler: couldn't switch Open at login to the launch agent: %@", "\(error)")
+            return false
         }
     }
 
@@ -53,12 +57,15 @@ enum LoginAgent {
     /// At launch, before anything else: when launchd watches Paneler but didn't
     /// start this copy, start the watched copy and say so (the caller quits).
     static func handOff() -> Bool {
-        migrate()
         let env = ProcessInfo.processInfo.environment
         guard !isTestRun, let executable = Bundle.main.executablePath else { return false }
         if KeepAlive.isWatched(environment: env) {
             UserDefaults.standard.set(executable, forKey: watchedProgramKey)
             return false
+        }
+        if migrate() {
+            NSLog("Paneler: handed over to the copy launchd watches (%@)", KeepAlive.label)
+            return true
         }
         guard service.status == .enabled else { return false }
         let target = "gui/\(getuid())/\(KeepAlive.label)"
