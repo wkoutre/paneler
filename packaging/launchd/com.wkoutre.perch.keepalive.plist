@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Open at login, which also keeps Paneler running (PanelerCore/KeepAlive.swift).
+  `make build` puts it in Contents/Library/LaunchAgents; SMAppService.agent
+  registers it. SuccessfulExit false: launchd starts Paneler at login (it
+  implies RunAtLoad) and again whenever it ends without a clean exit.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.wkoutre.perch.keepalive</string>
+	<key>BundleProgram</key>
+	<string>Contents/MacOS/Paneler</string>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>com.wkoutre.perch</string>
+	</array>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>

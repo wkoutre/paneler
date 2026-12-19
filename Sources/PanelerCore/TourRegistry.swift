@@ -100,10 +100,10 @@ public enum TourRegistry {
         TourTopic(id: "login", title: "Open at login",
                   summary: "Shortcuts work only while Paneler is open.",
                   symbol: "power", tile: .tileNeutral, tier: .essential, page: "general", steps: [
-            TourStep(id: "open-at-login", revision: 1,
+            TourStep(id: "open-at-login", revision: 2,
                      title: "Open Paneler at login",
-                     body: "Your shortcuts work only while Paneler is open, so start it when you log in. macOS lists it under Login Items in System Settings, where you can turn it off again.",
-                     changed: nil, symbol: "power", figure: nil,
+                     body: "Your shortcuts work only while Paneler is open, so start it when you log in. If Paneler ever quits unexpectedly, macOS opens it again by itself. macOS lists it under Login Items in System Settings, where you can turn it off again.",
+                     changed: "Open at login now also reopens Paneler by itself if it ever quits unexpectedly. macOS may say once that Paneler added a background item.", symbol: "power", figure: nil,
                      status: .openAtLogin, control: .openAtLogin, requires: nil,
                      cli: "paneler login set on", cliWhy: nil),
         ]),

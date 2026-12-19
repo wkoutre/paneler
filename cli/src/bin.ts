@@ -566,10 +566,17 @@ const sync = Cli.create('sync', {
   })
   .command('reset', { description: 'Keep paneler.json on this Mac only again', run: () => core('sync.folder.reset') })
 
-const login = Cli.create('login', { description: 'Whether Paneler opens when you log in' })
-  .command('status', { description: 'Whether Paneler opens at login', run: () => core('login.status') })
+const login = Cli.create('login', {
+  description:
+    'Whether Paneler opens when you log in. While it does, macOS also opens it again by itself if it ever quits unexpectedly (a crash); ' +
+    'quitting it from its menu, or a plain kill, leaves it quit',
+})
+  .command('status', {
+    description: 'Whether Paneler opens at login and reopens if it quits unexpectedly, and whether the running copy is the one macOS reopens',
+    run: () => core('login.status'),
+  })
   .command('set', {
-    description: 'Turn Open at Login on or off (macOS lists it under System Settings › General › Login Items)',
+    description: 'Turn Open at Login (and reopening after a crash) on or off. macOS lists it under System Settings › General › Login Items. A test run (PANELER_HOME) never changes it',
     args: z.object({ state: z.enum(['on', 'off']) }),
     run: (c) => core('login.set', { on: c.args.state === 'on' }),
   })

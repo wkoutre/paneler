@@ -88,6 +88,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Mac that ran Perch has the new app at .../Perch.app: rename it and
         // start again from there, so Finder, Spotlight and Launchpad say Paneler.
         if FormerAppName.renameAndRelaunch() { return }
+        // Open at login keeps Paneler running through launchd, which reopens
+        // only the copy it started: another copy starts that one and quits.
+        if LoginAgent.handOff() {
+            NSApp.terminate(nil)
+            return
+        }
+        LoginAgent.quitOnSIGTERM()
         if (ProcessInfo.processInfo.environment["PANELER_HOME"] ?? "").isEmpty {
             for line in FormerName.migrate(applicationSupport: Locations.applicationSupport) { NSLog("Paneler: %@", line) }
             if FileManager.default.fileExists(atPath: CommandPaths.helper.path) {
@@ -594,6 +601,7 @@ final class AppHost: AgentHost, @unchecked Sendable {
     }
 
     func systemTiling() -> SystemTiling? { MacTiling.read() }
+    func keepAlive() -> KeepAliveState? { LoginAgent.state }
     func reduceMotion() -> Bool? { MacWindowSystem.reduceMotion() }
 
     func preview(_ placement: Placement) throws {
@@ -608,23 +616,26 @@ final class AppHost: AgentHost, @unchecked Sendable {
     }
 
     func openAtLogin(_ set: Bool?) throws -> Bool {
-        let service = SMAppService.mainApp
         if let set {
+            if LoginAgent.isTestRun {
+                throw PanelerError(.notAvailable, "A test run (PANELER_HOME) never changes Open at Login.")
+            }
             do {
-                if set { try service.register() } else { try service.unregister() }
+                try LoginAgent.set(set)
             } catch {
                 throw PanelerError(.ioFailed, "macOS refused to change Open at Login: \(error.localizedDescription)",
                                  hint: "Check System Settings › General › Login Items, then run `paneler login set \(set ? "on" : "off")`.")
             }
-            let now = service.status
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.openAtLogin = now == .enabled } }
-            if set, now == .requiresApproval {
+            let now = LoginAgent.isOn
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.openAtLogin = now } }
+            if set, LoginAgent.service.status == .requiresApproval {
                 throw PanelerError(.notAvailable, "macOS wants you to allow Paneler under Login Items first.",
                                  hint: "Turn Paneler on in System Settings › General › Login Items, then run `paneler login status`.")
             }
         }
-        return service.status == .enabled
+        return LoginAgent.isOn
     }
+
 
     /// The updater lives on the main thread; agent commands run on the agent
     /// queue, which may wait for the main thread (never the other way round).

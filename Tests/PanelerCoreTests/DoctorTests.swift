@@ -6,6 +6,7 @@ import Testing
 struct FakeHost: AgentHost {
     var problems: [String: String] = [:]
     var login = true
+    var keep: KeepAliveState? = nil
     var link: CommandLink? = CommandLink(path: "/Users/n/.local/bin/paneler", target: "/Applications/Paneler.app/Contents/Helpers/paneler",
                                          current: true, onPath: true)
     var version: String { "1.0" }
@@ -13,6 +14,7 @@ struct FakeHost: AgentHost {
     func preview(_ placement: Placement) throws {}
     func configChanged() {}
     func openAtLogin(_ set: Bool?) throws -> Bool { login }
+    func keepAlive() -> KeepAliveState? { keep }
     func installCommand(shellPath: String?) throws -> InstalledCommand { InstalledCommand(path: "", target: "", onPath: nil) }
     func commandLink(shellPath: String?) -> CommandLink? { link }
 }

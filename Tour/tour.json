@@ -106,9 +106,10 @@
       "steps": [
         {
           "id": "open-at-login",
-          "revision": 1,
+          "revision": 2,
           "title": "Open Paneler at login",
-          "body": "Your shortcuts work only while Paneler is open, so start it when you log in. macOS lists it under Login Items in System Settings, where you can turn it off again.",
+          "body": "Your shortcuts work only while Paneler is open, so start it when you log in. If Paneler ever quits unexpectedly, macOS opens it again by itself. macOS lists it under Login Items in System Settings, where you can turn it off again.",
+          "changed": "Open at login now also reopens Paneler by itself if it ever quits unexpectedly. macOS may say once that Paneler added a background item.",
           "status": "openAtLogin",
           "control": "openAtLogin",
           "cli": "paneler login set on",

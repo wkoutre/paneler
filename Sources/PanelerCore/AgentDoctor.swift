@@ -138,8 +138,11 @@ extension Agent {
         }
 
         if let on = try? host.openAtLogin(nil) {
-            if on {
-                add("login", .ok, "Paneler opens at login.")
+            if on, let k = host.keepAlive(), !k.watched {
+                add("login", .warn, "Paneler opens at login, but this running copy isn't the one macOS reopens if it quits unexpectedly.",
+                    fix: "Quit Paneler and open it again.", command: "paneler login status")
+            } else if on {
+                add("login", .ok, "Paneler opens at login, and opens again by itself if it ever quits unexpectedly.")
             } else {
                 add("login", .warn, "Paneler doesn't open at login, so shortcuts stop after a restart.",
                     command: "paneler login set on")
