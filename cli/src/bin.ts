@@ -183,6 +183,22 @@ const windows = Cli.create('windows', { description: 'Windows Paneler can move' 
     description: 'The focused window (when run from a terminal, that is the terminal\'s window)',
     run: () => core('windows.focused'),
   })
+  .command('restore', {
+    description:
+      'Give a window Paneler snapped (a position, a screen edge, a drop zone, `paneler move`) the frame it had before. ' +
+      'Snapping it again first keeps the frame from before the first snap. Fails with NOT_SNAPPED when Paneler didn\'t snap it or it was resized since. ' +
+      'Dragging a snapped window away does this by itself (`paneler zones set --restore`)',
+    options: z.object({
+      ...target,
+      'grab-x': z.number().optional().describe('With --grab-y: only the size comes back, and this point of the window (points from its left edge) stays where it is, as when you drag it'),
+      'grab-y': z.number().optional().describe('With --grab-x: points from the window\'s top edge'),
+      'dry-run': z.boolean().optional(),
+    }),
+    run: (c) => {
+      const { 'grab-x': grabX, 'grab-y': grabY, 'dry-run': dryRun, ...rest } = c.options
+      return core('windows.restore', { ...rest, grabX, grabY, dryRun })
+    },
+  })
 
 const frames = Cli.create('frame', { description: 'A position\'s frames: one place per display (and optionally per resolution)' })
   .command('set', {
@@ -471,19 +487,21 @@ const zones = Cli.create('zones', {
     'An edge another display touches never snaps. While macOS\'s own tiling is on (System Settings › Desktop & Dock), Paneler leaves the edges it tiles to macOS',
 })
   .command('status', {
-    description: 'Whether drag to snap is on, the reveal key, what each edge snaps to, your drop zones on each display, and macOS\'s own tiling',
+    description: 'Whether drag to snap is on, the reveal key, whether dragging a snapped window away restores its size, what each edge snaps to, your drop zones on each display, and macOS\'s own tiling',
     run: () => core('zones.status'),
   })
   .command('set', {
-    description: 'Turn drag to snap on or off, or pick the key that shows your drop zones while you drag (or always)',
+    description: 'Turn drag to snap on or off, pick the key that shows your drop zones while you drag (or always), or whether dragging a snapped window away gives it back its old size',
     options: z.object({
       enabled: onOff.optional().describe('Snap windows dropped on an edge or a zone'),
       reveal: z.enum(['shift', 'option', 'control', 'command', 'always']).optional()
         .describe('Hold this key while dragging to see your drop zones; always shows them on every drag'),
+      restore: onOff.optional().describe('Dragging a window Paneler snapped gives it back the size it had before (default on; works with drag to snap off too)'),
     }),
     run: (c) => core('zones.set', {
       enabled: c.options.enabled === undefined ? undefined : c.options.enabled === 'on',
       reveal: c.options.reveal,
+      restore: c.options.restore === undefined ? undefined : c.options.restore === 'on',
     }),
   })
   .command(zonesEdge)
@@ -733,7 +751,7 @@ export const cli = Cli.create('paneler', {
     'A layout remembers where each app\'s windows go for a set of displays, and puts them all back with one shortcut. ' +
     'Actions are Paneler\'s own shortcuts: next-display and previous-display move the front window to another display, save-layout opens the Save Layout window, and show-hints labels every control in the window in front (`paneler shortcuts set`). ' +
     'Other apps\' controls: `paneler ui list --app Mail` lists every button, link and field as text, `paneler ui press "Send" --app Mail` presses one, and `paneler ui type` types into a field (`paneler ui`). ' +
-    'Drag to snap: a window let go of at a screen edge, or over a drop zone (a position marked with `paneler zones add`), snaps there (`paneler zones`). ' +
+    'Drag to snap: a window let go of at a screen edge, or over a drop zone (a position marked with `paneler zones add`), snaps there (`paneler zones`); drag a snapped window away and it gets back the size it had before (`paneler windows restore` does the same). ' +
     'Snapped windows can glide to their place instead of jumping (`paneler animation set --enabled on`). ' +
     'To set Paneler up for someone: run `paneler doctor`, then `paneler displays list`, then add positions with `paneler positions add` and `paneler positions frame set`, ' +
     'or capture where a window is now with `paneler positions capture`. ' +

@@ -4,7 +4,8 @@ import PanelerCore
 import QuartzCore
 import SwiftUI
 
-/// Drag to snap. While you drag another app's window, Paneler watches the
+/// Drag to snap, and restoring a snapped window's size as you drag it away.
+/// While you drag another app's window, Paneler watches the
 /// pointer: at a screen edge it outlines where the window will go, and with
 /// the reveal key held (Shift unless you pick another) it shows your drop
 /// zones. Let go and the window snaps there, through the same `zones.drop`
@@ -41,8 +42,8 @@ final class DragSnap {
 
     init(model: Model) {
         self.model = model
-        // On while drag to snap is on in paneler.json.
-        watching = model.$config.map(\.zones.isEnabled).removeDuplicates().sink { [weak self] on in
+        // On while drag to snap, or restoring a snapped window's size, is on in paneler.json.
+        watching = model.$config.map(\.zones.watchesDrags).removeDuplicates().sink { [weak self] on in
             MainActor.assumeIsolated { on ? self?.start() : self?.stop() }
         }
     }
@@ -110,6 +111,11 @@ final class DragSnap {
         if abs(frame.minX - start.minX) > 2 || abs(frame.minY - start.minY) > 2 {
             d.moving = true
             d.tiling = MacTiling.read()
+            // A window Paneler snapped gets its old size back as you drag it
+            // away, with the point you hold staying under the pointer.
+            if model.config.zones.restoresOnDrag {
+                model.unsnapWindow(id, grab: ScreenPoint(x: p.x - frame.minX, y: p.y - frame.minY))
+            }
             return true
         }
         // A title bar drag moves the window at once: a drag inside a window
@@ -119,6 +125,7 @@ final class DragSnap {
 
     private func refresh(_ d: inout Drag, at p: CGPoint, flags: NSEvent.ModifierFlags) {
         let config = model.config, screens = model.screens
+        guard config.zones.isEnabled else { return }
         let point = ScreenPoint(x: p.x, y: p.y)
         d.revealed = DragSnap.revealed(config.zones.effectiveReveal, flags)
         d.hit = DropZones.hit(at: point, config: config, displays: screens, revealed: d.revealed, system: d.tiling)

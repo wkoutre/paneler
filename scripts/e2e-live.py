@@ -451,6 +451,45 @@ try:
     paneler("zones", "remove", "e2e-zone")
     paneler("positions", "remove", "e2e-zone")
 
+    # Dragging a snapped window away gives it back its old size, under the pointer.
+    def drag_by(dx, dy):
+        f = window_frame(wid)
+        grab = (f["w"] / 2, 12)
+        start = (f["x"] + grab[0], f["y"] + grab[1])
+        drop = (start[0] + dx, start[1] + dy)
+        subprocess.run([str(DRAG_BIN), str(start[0]), str(start[1]), str(drop[0]), str(drop[1]), "--pid", str(wpid)], check=True)
+        time.sleep(0.8)
+        return f, grab, drop
+
+    def snap_big():
+        paneler("move", "--window", str(wid), "--x", "200", "--y", "150", "--w", "910", "--h", "570", "--display", "e2e", "--area", "visible")
+
+    check("restoring a snapped window's size on drag is on by default", paneler("zones", "status")["restore"] is True)
+    park()
+    paneler("windows", "restore", "--window", str(wid), ok=False)
+    snap_big()
+    remembered = paneler("windows", "restore", "--window", str(wid), "--dry-run")["requested"]
+    check("windows restore --dry-run names the size from before the snap", not close(remembered, window_frame(wid), tol=3),
+          json.dumps([remembered, window_frame(wid)]))
+    before, grab, drop = drag_by(150, 100)
+    after = window_frame(wid)
+    check("dragging a snapped window away gives it its old size back",
+          abs(after["w"] - remembered["w"]) <= 3 and abs(after["h"] - remembered["h"]) <= 3, json.dumps([after, remembered]))
+    share = grab[0] / before["w"]
+    check("the restored window stays under the pointer, at the same share across",
+          abs(after["x"] + share * after["w"] - drop[0]) <= 4 and abs(after["y"] + grab[1] - drop[1]) <= 4,
+          json.dumps([after, drop, share]))
+    gone = paneler("windows", "restore", "--window", str(wid), ok=False)
+    check("once restored, the window is no longer snapped", gone[0] != 0 and "NOT_SNAPPED" in gone[1], str(gone))
+    paneler("zones", "set", "--restore", "off")
+    snap_big()
+    drag_by(150, 100)
+    kept = window_frame(wid)
+    check("with restore off, a dragged snapped window keeps its size",
+          abs(kept["w"] - 910) <= 3 and abs(kept["h"] - 570) <= 3, json.dumps(kept))
+    paneler("zones", "set", "--restore", "on")
+    paneler("windows", "restore", "--window", str(wid), ok=False)
+
     # The tour: what this Mac has seen lives in PANELER_HOME, written only by the app.
     t = paneler("tour", "status")
     check("a new Mac starts before the first run", t["welcomed"] is False and t["showsNext"] == "welcome", json.dumps(t)[:200])

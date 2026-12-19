@@ -28,6 +28,7 @@ struct ZonesPane: View {
             edgesSection
             zonesSection
         }
+        restoreSection
         Color.clear.frame(height: 1)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 tiling = MacTiling.read()
@@ -114,6 +115,22 @@ struct ZonesPane: View {
 
     func set(_ edge: ScreenEdge, _ position: String) {
         model.run("zones.edge.set", ["edge": .string(edge.rawValue), "position": .string(position)])
+    }
+
+    // MARK: Snapped windows
+
+    /// Works with drag to snap off too: a shortcut can snap the window, and a drag gives its size back.
+    var restoreSection: some View {
+        DSSection("Snapped windows") {
+            Toggle("Give a snapped window its old size back when you drag it away", isOn: Binding(
+                get: { settings.restoresOnDrag },
+                set: { model.run("zones.set", ["restore": .bool($0)]) }))
+        } footer: {
+            VStack(alignment: .leading, spacing: DS.Space.space2) {
+                Text("After a shortcut, an edge or a zone snaps a window, drag it by its title bar and it goes back to the size it had, staying under the pointer.")
+                CommandHint(command: "paneler zones set --restore \(settings.restoresOnDrag ? "off" : "on")")
+            }
+        }
     }
 
     // MARK: Your zones

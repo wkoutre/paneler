@@ -63,7 +63,8 @@
           "propertyNames": { "enum": ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"] },
           "additionalProperties": { "type": "string" }
         },
-        "reveal": { "enum": ["shift", "option", "control", "command", "always"], "description": "The key you hold while dragging to see your drop zones (default shift), or always." }
+        "reveal": { "enum": ["shift", "option", "control", "command", "always"], "description": "The key you hold while dragging to see your drop zones (default shift), or always." },
+        "restore": { "type": "boolean", "description": "Dragging a window Paneler snapped gives it back the size it had before (default true)." }
       }
     }
   },

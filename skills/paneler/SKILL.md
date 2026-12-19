@@ -47,9 +47,9 @@ Don't guess commands or options. The command describes itself, and is always cur
 | `positions` | Positions: a named place for a window with a shortcut and one frame per display (or several, stepped through by pressing again), ready-made halves and thirds, and capturing where a window is now. |
 | `snap` · `move` · `preview` | Snap a window into a position, move it once to an exact frame or the next display, or outline where it would go. |
 | `layouts` | Where every app's windows go for a set of displays, put back by one shortcut or by itself when those displays connect. |
-| `displays` · `windows` | The displays Paneler knows and their names; the windows it can move. |
+| `displays` · `windows` | The displays Paneler knows and their names; the windows it can move, and putting a snapped window back as it was. |
 | `shortcuts` | Clashes with other apps, and Paneler's own actions: next and previous display, Save Layout, keyboard hints. |
-| `zones` · `animation` | Drag to snap at screen edges and drop zones; windows gliding into place. |
+| `zones` · `animation` | Drag to snap at screen edges and drop zones, and a snapped window getting its old size back when dragged away; windows gliding into place. |
 | `ui` | Other apps' controls read as text, pressed by label, typed into; keyboard hints on screen. |
 | `config` · `sync` | paneler.json: where it is, checking it, and keeping it in a folder a sync service shares between Macs. |
 | `login` · `updates` · `command` | Open at login, automatic updates, and linking the paneler command into ~/.local/bin. |

@@ -352,6 +352,22 @@ final class Model: ObservableObject {
         }
     }
 
+    /// A drag started moving `window`: if Paneler snapped it, give it back its
+    /// old size, keeping the point at `grab` (from its top-left corner) under
+    /// the pointer. Quiet when Paneler didn't snap it.
+    func unsnapWindow(_ window: UInt32, grab: ScreenPoint) {
+        let agent = self.agent
+        queue.async {
+            let data = agent.handle("windows.restore", Input(["window": .number(Double(window)),
+                                                              "grabX": .number(grab.x), "grabY": .number(grab.y)]))
+            DispatchQueue.main.async {
+                guard case .failure(let f) = Model.decode(data), f.code != "NOT_SNAPPED", f.code != "NO_WINDOW" else { return }
+                if f.code == "NO_ACCESSIBILITY" { self.promptForAccessibility() }
+                Overlays.showHUD(f.guiText, isError: true)
+            }
+        }
+    }
+
     /// Layout shortcuts register under "layout:<id>", so they never clash
     /// with a position id; `paneler shortcuts check` reads them the same way.
     static let layoutPrefix = "layout:"

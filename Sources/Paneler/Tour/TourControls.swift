@@ -216,6 +216,12 @@ struct TourControlView: View {
                     set: { model.run("zones.set", ["enabled": .bool($0)]) }))
                 Button("Choose What Each Edge Does…") { actions.showSettings(.zones) }
             }
+        case .restoreOnDrag:
+            Card {
+                Toggle("Give a snapped window its old size back when you drag it away", isOn: Binding(
+                    get: { model.config.zones.restoresOnDrag },
+                    set: { model.run("zones.set", ["restore": .bool($0)]) }))
+            }
         case .snapAnimation:
             Card {
                 Toggle("Animate windows as they snap", isOn: Binding(
