@@ -86,6 +86,28 @@ import Testing
         #expect(sys.moves.count == 2)
     }
 
+    @Test func aHeldWindowGoesUnderThePointerNotWhereAccessibilityLags() {
+        let sys = FakeSystem()
+        let (a, _) = agent(sys)
+        _ = call(a, "snap", ["position": .string("code")])
+        // Accessibility still reports the snapped frame, but the drag has
+        // carried the pointer (holding 850, 12 of the window) 11 right and 7
+        // down: the window goes under the pointer, not back where it was.
+        sys.pointerAt = ScreenPoint(x: -2560 + 850 + 11, y: -458 + 12 + 7)
+        let r = call(a, "windows.restore", ["window": .number(10), "grabX": .number(850), "grabY": .number(12),
+                                            "held": .bool(true)])
+        #expect(r["ok"] as? Bool == true)
+        #expect(sys.all[0].frame == Rect(x: -2560 + 850 + 11 - 400, y: -458 + 7, w: 800, h: 600))
+    }
+
+    @Test func heldNeedsAGrabPoint() {
+        let sys = FakeSystem()
+        let (a, _) = agent(sys)
+        _ = call(a, "snap", ["position": .string("code")])
+        #expect(code(call(a, "windows.restore", ["held": .bool(true)])) == "BAD_INPUT")
+        #expect(sys.all[0].frame == snapped)
+    }
+
     @Test func aGrabNeedsBothCoordinates() {
         let sys = FakeSystem()
         let (a, _) = agent(sys)

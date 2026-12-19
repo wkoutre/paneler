@@ -84,9 +84,12 @@ public final class SnapMemory: @unchecked Sendable {
     /// while the point held at `grab` (points from its top-left corner, where
     /// the pointer is during a drag) keeps its place on screen: the same share
     /// across, and the same distance down unless the restored window is shorter.
-    public static func restored(_ before: Rect, now: Rect, grab: ScreenPoint) -> Rect {
+    /// `pointer` is where that point is on screen now; without it, it's where
+    /// `now` puts it.
+    public static func restored(_ before: Rect, now: Rect, grab: ScreenPoint, pointer: ScreenPoint? = nil) -> Rect {
         let share = now.w > 0 ? min(max(grab.x / now.w, 0), 1) : 0.5
         let down = min(max(grab.y, 0), max(before.h - 1, 0))
-        return Rect(x: now.x + grab.x - share * before.w, y: now.y + grab.y - down, w: before.w, h: before.h)
+        let held = pointer ?? ScreenPoint(x: now.x + grab.x, y: now.y + grab.y)
+        return Rect(x: held.x - share * before.w, y: held.y - down, w: before.w, h: before.h)
     }
 }

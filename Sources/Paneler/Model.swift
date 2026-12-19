@@ -360,7 +360,8 @@ final class Model: ObservableObject {
         guard agent.snaps.has(window) else { return }
         queue.async {
             let data = agent.handle("windows.restore", Input(["window": .number(Double(window)),
-                                                              "grabX": .number(grab.x), "grabY": .number(grab.y)]))
+                                                              "grabX": .number(grab.x), "grabY": .number(grab.y),
+                                                              "held": .bool(true)]))
             DispatchQueue.main.async {
                 guard case .failure(let f) = Model.decode(data), f.code != "NOT_SNAPPED", f.code != "NO_WINDOW" else { return }
                 if f.code == "NO_ACCESSIBILITY" { self.promptForAccessibility() }

@@ -112,7 +112,9 @@ final class DragSnap {
             d.moving = true
             d.tiling = MacTiling.read()
             // A window Paneler snapped gets its old size back as you drag it
-            // away, with the point you hold staying under the pointer.
+            // away, with the point you hold staying under the pointer. The
+            // pointer and this frame both come from the window server, so
+            // they agree; the restore reads the pointer again when it runs.
             if model.config.zones.restoresOnDrag {
                 model.unsnapWindow(id, grab: ScreenPoint(x: p.x - frame.minX, y: p.y - frame.minY))
             }

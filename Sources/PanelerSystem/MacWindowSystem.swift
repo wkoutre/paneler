@@ -21,6 +21,12 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
 
     public func hasAccessibility() -> Bool { AXIsProcessTrusted() }
 
+    /// From the window server, so it is where the pointer is at this moment
+    /// (Accessibility's window positions lag behind a drag).
+    public func pointer() -> ScreenPoint? {
+        CGEvent(source: nil).map { ScreenPoint(x: $0.location.x, y: $0.location.y) }
+    }
+
     // MARK: - Displays
 
     public func displays() throws -> [DisplayInfo] {

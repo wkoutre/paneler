@@ -90,6 +90,10 @@ final class FakeSystem: WindowSystem, @unchecked Sendable {
     }
 
     func hasAccessibility() -> Bool { trusted }
+
+    /// Where the pointer is, for `windows.restore --held`.
+    var pointerAt: ScreenPoint? = nil
+    func pointer() -> ScreenPoint? { pointerAt }
 }
 
 /// A fresh temp folder used as PANELER_HOME.

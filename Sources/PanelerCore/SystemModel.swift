@@ -115,9 +115,14 @@ public protocol WindowSystem: Sendable {
     func setFrame(_ frame: Rect, of window: WindowInfo, animation: SnapAnimation?) throws -> Rect
     /// Whether this process may control other apps' windows.
     func hasAccessibility() -> Bool
+    /// Where the pointer is now, in global top-left points; nil where there
+    /// is no pointer to read.
+    func pointer() -> ScreenPoint?
 }
 
 extension WindowSystem {
+    public func pointer() -> ScreenPoint? { nil }
+
     /// Moves and resizes the window at once.
     public func setFrame(_ frame: Rect, of window: WindowInfo) throws -> Rect {
         try setFrame(frame, of: window, animation: nil)

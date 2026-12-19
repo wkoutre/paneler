@@ -23,7 +23,7 @@ never touches real Paneler settings: every step uses a fresh `PANELER_HOME`
    p zones add left-half    # so the Drop Zones page lists a drop zone
    # A made-up layout, so the Layouts page has a card to draw (no window moves).
    python3 scripts/seed-layout.py "$home/paneler.json" desk
-   wait $app   # it quits by itself after the last picture (about 40 s)
+   wait $app   # it quits by itself after the last picture (about 2 minutes)
    ls "$shots"; cat "$shots/fit.txt"
    ```
    The Settings shots are at the window's smallest width with every
@@ -31,7 +31,7 @@ never touches real Paneler settings: every step uses a fresh `PANELER_HOME`
    page, `layout-card-wide`, and each `save-layout-*` step, measured with a
    layout across three displays including a 7680x2160 ultrawide): a "too
    wide" line is laid out wider than its window and cut off (issue 14).
-   If the app hasn't quit after 90 seconds, kill it and say so. Push
+   If the app hasn't quit after 4 minutes, kill it and say so. Push
    nothing. Look at every PNG yourself and report, per file: anything
    blank, cut off, overlapping or clipped, text you can't read against its
    background, and any difference between the light and dark versions

@@ -5,6 +5,9 @@ extension Agent {
     /// before. With `grabX` and `grabY` (points from the window's top-left
     /// corner, where the pointer holds it), only the size comes back and that
     /// point stays where it is: what dragging a snapped window away does.
+    /// With `held` too, the pointer is holding the window right now (a drag),
+    /// so that point goes under the pointer: during a drag, Accessibility
+    /// reports where the window was a few moments ago, not where it is.
     /// NOT_SNAPPED when Paneler didn't snap the window or it was resized since.
     func windowsRestore(_ input: Input) throws -> Moved {
         let window = try targetWindow(input)
@@ -20,9 +23,14 @@ extension Agent {
         if (grabX == nil) != (grabY == nil) {
             throw PanelerError(.badInput, "Give both grabX and grabY, or neither.")
         }
+        let held = try input.bool("held") ?? false
+        if held && grabX == nil {
+            throw PanelerError(.badInput, "held needs grabX and grabY: the point of the window the pointer holds.")
+        }
         let target: Rect
         if let grabX, let grabY {
-            target = SnapMemory.restored(entry.before, now: window.frame, grab: ScreenPoint(x: grabX, y: grabY)).rounded
+            target = SnapMemory.restored(entry.before, now: window.frame, grab: ScreenPoint(x: grabX, y: grabY),
+                                         pointer: held ? system.pointer() : nil).rounded
         } else {
             target = entry.before.rounded
         }

@@ -192,6 +192,7 @@ const windows = Cli.create('windows', { description: 'Windows Paneler can move' 
       ...target,
       'grab-x': z.number().optional().describe('With --grab-y: only the size comes back, and this point of the window (points from its left edge) stays where it is, as when you drag it'),
       'grab-y': z.number().optional().describe('With --grab-x: points from the window\'s top edge'),
+      held: z.boolean().optional().describe('With --grab-x and --grab-y: the pointer is holding the window now, so that point goes under the pointer'),
       'dry-run': z.boolean().optional(),
     }),
     run: (c) => {
