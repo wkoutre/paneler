@@ -34,8 +34,9 @@ public enum KeepAlive {
     ///     XPC_SERVICE_NAME to the label for the copy it starts; a test run
     ///     (PANELER_HOME) never hands off.
     ///   - agentEnabled: the launch agent is registered (Open at login is on).
-    ///   - jobProgram: the program launchd would start (`launchctl print`),
-    ///     nil when it doesn't know the job.
+    ///   - jobProgram: the program launchd would start: a `program = ` line
+    ///     in `launchctl print`, else the path the watched copy saved when it
+    ///     last started; nil when neither is known.
     ///   - executable: this copy's own executable.
     public static func decide(environment: [String: String], agentEnabled: Bool, jobProgram: String?, executable: String) -> Decision {
         if environment["XPC_SERVICE_NAME"] == label { return .run }
@@ -52,13 +53,17 @@ public enum KeepAlive {
         environment["XPC_SERVICE_NAME"] == label
     }
 
-    /// The program in `launchctl print gui/<uid>/<label>`'s answer.
+    /// The program in `launchctl print gui/<uid>/<label>`'s answer, when it
+    /// names one by its full path.
     public static func program(fromPrint text: String) -> String? {
         for line in text.split(separator: "\n") {
             let t = line.trimmingCharacters(in: .whitespaces)
             guard t.hasPrefix("program = ") else { continue }
             let path = String(t.dropFirst("program = ".count)).trimmingCharacters(in: .whitespaces)
-            if !path.isEmpty { return path }
+            // A ServiceManagement agent may name its program relative to
+            // its app (Contents/MacOS/Paneler), which says nothing about
+            // which copy: only a full path counts.
+            if path.hasPrefix("/") { return path }
         }
         return nil
     }

@@ -44,16 +44,34 @@ enum LoginAgent {
                        watched: KeepAlive.isWatched(environment: ProcessInfo.processInfo.environment))
     }
 
+    /// The executable the watched copy last ran from, saved by that copy as it
+    /// starts. `launchctl print` names a ServiceManagement agent's app by
+    /// bundle id, not by path, so it can't tell an installed Paneler from a
+    /// development build with the same id; the watched copy's own word can.
+    static let watchedProgramKey = "PanelerWatchedProgram"
+
     /// At launch, before anything else: when launchd watches Paneler but didn't
     /// start this copy, start the watched copy and say so (the caller quits).
     static func handOff() -> Bool {
         migrate()
         let env = ProcessInfo.processInfo.environment
-        guard !KeepAlive.isWatched(environment: env), !isTestRun, service.status == .enabled,
-              let executable = Bundle.main.executablePath else { return false }
+        guard !isTestRun, let executable = Bundle.main.executablePath else { return false }
+        if KeepAlive.isWatched(environment: env) {
+            UserDefaults.standard.set(executable, forKey: watchedProgramKey)
+            return false
+        }
+        guard service.status == .enabled else { return false }
         let target = "gui/\(getuid())/\(KeepAlive.label)"
         let program = launchctl(["print", target]).flatMap { KeepAlive.program(fromPrint: $0.output) }
+            ?? UserDefaults.standard.string(forKey: watchedProgramKey)
+        guard let program else {
+            // Turned on, but launchd hasn't started Paneler since (it does at
+            // the next login): this copy runs, unwatched until then.
+            NSLog("Paneler: Open at login is on, but launchd hasn't started Paneler yet; running unwatched until the next login")
+            return false
+        }
         guard KeepAlive.decide(environment: env, agentEnabled: true, jobProgram: program, executable: executable) == .handOff else {
+            NSLog("Paneler: launchd watches another copy of Paneler (%@); this one runs unwatched", program)
             return false
         }
         // Not running (it quit cleanly, or this copy just registered it): start it.

@@ -52,6 +52,10 @@ import Testing
         """
         #expect(KeepAlive.program(fromPrint: print) == exe)
         #expect(KeepAlive.program(fromPrint: "Could not find service") == nil)
+        // ServiceManagement jobs name the app by bundle id, or the program
+        // relative to it: neither says which copy, so neither counts.
+        #expect(KeepAlive.program(fromPrint: "\tprogram identifier = com.wkoutre.perch.keepalive (mode: 2)\n\tparent bundle identifier = com.wkoutre.perch") == nil)
+        #expect(KeepAlive.program(fromPrint: "\tprogram = Contents/MacOS/Paneler") == nil)
     }
 
     /// The agent's plist in the repo is what `make build` puts in the app.
