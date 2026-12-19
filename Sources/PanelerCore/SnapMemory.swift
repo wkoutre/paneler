@@ -57,6 +57,14 @@ public final class SnapMemory: @unchecked Sendable {
         return e
     }
 
+    /// Paneler snapped `window` and hasn't forgotten it (its size isn't checked).
+    /// Cheap, so a drag of a window Paneler never snapped asks Accessibility nothing.
+    public func has(_ window: UInt32) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return entries[window] != nil
+    }
+
     public func forget(_ window: UInt32) {
         lock.lock()
         defer { lock.unlock() }

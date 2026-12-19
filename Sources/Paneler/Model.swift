@@ -357,6 +357,7 @@ final class Model: ObservableObject {
     /// the pointer. Quiet when Paneler didn't snap it.
     func unsnapWindow(_ window: UInt32, grab: ScreenPoint) {
         let agent = self.agent
+        guard agent.snaps.has(window) else { return }
         queue.async {
             let data = agent.handle("windows.restore", Input(["window": .number(Double(window)),
                                                               "grabX": .number(grab.x), "grabY": .number(grab.y)]))

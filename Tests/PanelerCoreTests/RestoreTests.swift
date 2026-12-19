@@ -18,6 +18,7 @@ import Testing
         let (a, _) = agent(sys)
         #expect(call(a, "snap", ["position": .string("code")])["ok"] as? Bool == true)
         #expect(sys.all[0].frame == snapped)
+        #expect(a.snaps.has(10) && !a.snaps.has(11))
 
         let r = call(a, "windows.restore", ["window": .number(10)])
         #expect(r["ok"] as? Bool == true)
@@ -25,6 +26,7 @@ import Testing
         #expect(data(r)["clamped"] as? Bool == false)
 
         // Restored: it's no longer snapped.
+        #expect(!a.snaps.has(10))
         #expect(code(call(a, "windows.restore", ["window": .number(10)])) == "NOT_SNAPPED")
     }
 
