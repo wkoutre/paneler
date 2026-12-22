@@ -39,6 +39,14 @@ SWIFT_TEST_FLAGS ?= -Xswiftc -F -Xswiftc $(CLT_FRAMEWORKS) -Xlinker -F -Xlinker 
 	-Xlinker -rpath -Xlinker $(CLT_FRAMEWORKS) -Xlinker -rpath -Xlinker $(DEVELOPER_DIR)/Library/Developer/usr/lib
 endif
 
+# The SDK, for the link. Swift 6.4's build system links with the toolchain's
+# clang and hands it the SDK as --sysroot, but clang reads the SDK's version
+# only from -isysroot (or SDKROOT, which that build system doesn't pass on).
+# Without it the app says it was built with the macOS 15 SDK, its deployment
+# target, and macOS runs it as such an old app (in betterlink's local builds, drags
+# never started).
+LINK_SDK = -Xswiftc -Xclang-linker -Xswiftc -isysroot -Xswiftc -Xclang-linker -Xswiftc $(shell xcrun --show-sdk-path 2>/dev/null)
+
 .PHONY: tokens tour skill icon cli build test test-cli test-live install clean
 
 # Regenerates the Swift design tokens from Design/tokens.json (the design
@@ -59,6 +67,7 @@ test:
 	python3 scripts/gen-skill.py --self-test
 	python3 scripts/gen-skill.py --check
 	python3 scripts/gen-changelog.py --self-test
+	./scripts/release-version.sh --self-test
 	python3 scripts/gen-tokens.py --check
 	python3 scripts/gen-tour.py --check
 	python3 scripts/check-tour-pr.py --self-test
@@ -97,10 +106,13 @@ icon:
 build: icon cli
 	# Only the versions Package.resolved pins: a tag moved upstream fails the
 	# build instead of being built in.
-	$(SWIFTPM_LOCK) swift build -c release --only-use-versions-from-resolved-file $(SWIFT_JOBS)
+	$(SWIFTPM_LOCK) swift build -c release --only-use-versions-from-resolved-file $(SWIFT_JOBS) $(LINK_SDK)
 	rm -rf $(APP)
 	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Helpers $(CONTENTS)/Resources $(CONTENTS)/Frameworks
 	cp .build/release/Paneler $(CONTENTS)/MacOS/Paneler
+	# Linked with the SDK's version, not the deployment target's (LINK_SDK above).
+	@v=$$(vtool -show-build $(CONTENTS)/MacOS/Paneler | awk '$$1 == "minos" {m = $$2} $$1 == "sdk" {s = $$2} END {print m, s}'); \
+	  if [ "$${v% *}" = "$${v#* }" ]; then echo "Paneler says it was built with the macOS $${v#* } SDK, its deployment target (LINK_SDK in the Makefile)" >&2; exit 1; fi
 	# Sparkle (updates) ships in Contents/Frameworks; ditto keeps its symlinks.
 	ditto "$$(swift build -c release --show-bin-path)/Sparkle.framework" $(CONTENTS)/Frameworks/Sparkle.framework
 	install_name_tool -add_rpath @executable_path/../Frameworks $(CONTENTS)/MacOS/Paneler
