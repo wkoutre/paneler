@@ -127,6 +127,9 @@ public struct FinderWindow: Equatable, Sendable {
 }
 
 public enum FolderPath {
+    /// The folder Finder shows as iCloud Drive.
+    public static var iCloudDrive: String { full("~/Library/Mobile Documents/com~apple~CloudDocs") }
+
     /// Without a trailing slash, except for "/" itself.
     public static func trimmed(_ path: String) -> String {
         var p = path

@@ -93,6 +93,25 @@ import Testing
         #expect(r.folders == ["/5", "/10", "/9", "/8", "/7", "/6", "/4", "/3"])
     }
 
+    @Test func aSlowAnswerIsReadAgainNotTakenForNone() {
+        let slow = SlowAnswers()
+        var reads = 0
+        // Unanswered twice, then answered.
+        let found = slow.settled(within: 5) { () -> [Int] in
+            reads += 1
+            if reads < 3 { slow.add(); return [] }
+            return [7]
+        }
+        #expect(found == [7] && reads == 3)
+        // Nothing there, and the app said so: no second read.
+        reads = 0
+        #expect(slow.settled(within: 5) { reads += 1; return reads } == 1)
+        // Answered, but not with what must be there yet.
+        #expect(slow.settled(within: 5, { reads += 1; return reads }) { $0 == 4 } == 4)
+        // Never answered.
+        #expect(slow.settled(within: 0.05) { slow.add() } == nil)
+    }
+
     // MARK: Commands
 
     static let textEdit = FileDialog(pid: 7, app: "TextEdit", bundleID: "com.apple.TextEdit", kind: .save, frame: Rect(x: 0, y: 0, w: 500, h: 300), front: true)

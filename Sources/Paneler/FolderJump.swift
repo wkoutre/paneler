@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import OSLog
 import PanelerCore
 
 /// Folder jumping by clicking: while an app shows an Open or Save window, a
@@ -10,6 +11,9 @@ import PanelerCore
 /// Input Monitoring permission, and only while folder jumping is on.
 @MainActor
 final class FolderJump {
+    /// Why a click did nothing, for `log show`. Never names a folder.
+    nonisolated static let log = Logger(subsystem: "com.wkoutre.perch", category: "folders")
+
     private let model: Model
     private var monitor: Any?
     private var observer: NSObjectProtocol?
@@ -98,7 +102,10 @@ final class FolderJump {
     private func finish() {
         guard let c = click, c.released, front.pid == c.finder, front.since >= c.time else { return }
         click = nil
-        guard front.since - c.time < 1 else { return }
+        guard front.since - c.time < 1 else {
+            Self.log.info("Click on Finder ignored: Finder took \(self.front.since - c.time) s to come forward")
+            return
+        }
         model.jumpToFinderWindow(c.window, from: c.app)
     }
 }
@@ -125,8 +132,6 @@ final class FolderMenu: NSObject {
                 i.target = self
                 i.representedObject = f.path
                 i.toolTip = FolderPath.short(f.path)
-                // Not the folder's own icon: reading it can wait on a slow drive.
-                i.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
                 menu.addItem(i)
             }
         }

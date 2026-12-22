@@ -650,6 +650,14 @@ try:
             subprocess.run(click, check=True)
             got = where(str(targets[2]))
             check("clicking a Finder window sends the Save window to its folder", same(got, targets[2]), got)
+            # An app busy for a moment looks like one with no window to send.
+            paneler("folders", "jump", str(targets[0]), "--app", "paneler-e2e-window")
+            subprocess.run([str(KEY_BIN), "--front", "--pid", str(wpid)], check=True)
+            time.sleep(0.5)
+            tell("stall")
+            subprocess.run(click, check=True)
+            got = where(str(targets[2]))
+            check("the click still works while the app is too busy to answer", same(got, targets[2]), got)
             recent = [r["path"] for r in paneler("folders", "status")["recent"]]
             check("recent folders list the jumps, newest first", same(recent[0], targets[2]) and len(recent) == len(set(recent)), json.dumps(recent))
             paneler("folders", "forget")

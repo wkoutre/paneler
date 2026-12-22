@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import ApplicationServices
 import PanelerCore
 import PanelerSystem
@@ -351,7 +352,8 @@ final class Model: ObservableObject {
         run("folders.jump", input, reload: false, showsErrors: false) { [weak self] result in
             switch result {
             case .success: self?.refreshRecentFolders()
-            case .failure(let f) where quietly.contains(f.code): break
+            case .failure(let f) where quietly.contains(f.code):
+                FolderJump.log.info("Click on Finder ignored: \(f.code, privacy: .public)")
             case .failure(let f): Overlays.showHUD(f.guiText, isError: true)
             }
         }

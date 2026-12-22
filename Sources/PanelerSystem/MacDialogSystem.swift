@@ -27,6 +27,10 @@ extension MacWindowSystem: DialogSystem {
         static let finderViews: Set<String> = ["ListView", "IconView", "GalleryView", columnView]
     }
 
+    /// How long an app gets to answer in full, while it is busy: Finder
+    /// often is for a moment after a click.
+    private static let patience: TimeInterval = 1.5
+
     // MARK: - Open and Save windows
 
     public func fileDialogs(pid: Int32?, app: String?) throws -> [FileDialog] {
@@ -40,13 +44,19 @@ extension MacWindowSystem: DialogSystem {
         } else {
             // The app in front first: when it shows one, that is the one meant.
             if let front, front.processIdentifier != getpid() {
-                let found = dialogs(of: front, front: true)
+                let found = try answered(front, front: true)
                 if !found.isEmpty { return found }
             }
-            apps = Self.apps(matching: nil)
+            // Every app is asked once: one that hangs mustn't hold up the rest.
+            return Self.apps(matching: nil).filter { $0.processIdentifier != getpid() }.flatMap { dialogs(of: $0, front: false) }
         }
-        return apps.filter { $0.processIdentifier != getpid() }
-            .flatMap { dialogs(of: $0, front: $0.processIdentifier == front?.processIdentifier) }
+        return try apps.filter { $0.processIdentifier != getpid() }
+            .flatMap { try answered($0, front: $0.processIdentifier == front?.processIdentifier) }
+    }
+
+    private func answered(_ app: NSRunningApplication, front: Bool) throws -> [FileDialog] {
+        if let found = slow.settled(within: Self.patience, { dialogs(of: app, front: front) }) { return found }
+        throw PanelerError(.noDialog, "\(app.localizedName ?? "The app") was too busy to say whether it shows an Open or Save window.", hint: "Try again.")
     }
 
     private func dialogs(of app: NSRunningApplication, front: Bool) -> [FileDialog] {
@@ -77,7 +87,8 @@ extension MacWindowSystem: DialogSystem {
 
     public func send(_ dialog: FileDialog, to folder: String) throws -> Bool {
         try requireTrust()
-        let pid = dialog.pid, all = panels(pid)
+        let pid = dialog.pid
+        let all = slow.settled(within: Self.patience, { panels(pid) }) ?? []
         // Exactly the window that was found: never another one of the app's.
         guard let panel = all.first(where: { $0.kind == dialog.kind && readFrame($0.element) == dialog.frame }) else {
             throw PanelerError(.noDialog, "\(dialog.app)'s Open or Save window closed or moved.", hint: "Try again.")
@@ -204,7 +215,24 @@ extension MacWindowSystem: DialogSystem {
     public func finderWindows(id: UInt32?) throws -> [FinderWindow] {
         try requireTrust()
         guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else { return [] }
-        return elements(of: element(app: finder.processIdentifier)).compactMap { w in
+        guard let id else {
+            return slow.settled(within: Self.patience) { windows(of: finder, id: nil) } ?? windows(of: finder, id: nil)
+        }
+        // A window the screen shows is one Finder has: ask until it says so.
+        let found = slow.settled(within: Self.patience, { windows(of: finder, id: id) }) { !$0.isEmpty || !Self.isOnScreen(id) }
+        guard let found else {
+            throw PanelerError(.noFolder, "Finder was too busy to say which folder its window shows.", hint: "Try again.")
+        }
+        return found
+    }
+
+    private static func isOnScreen(_ window: UInt32) -> Bool {
+        let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, window) as? [[String: Any]]
+        return list?.first?[kCGWindowIsOnscreen as String] as? Bool ?? false
+    }
+
+    private func windows(of finder: NSRunningApplication, id: UInt32?) -> [FinderWindow] {
+        elements(of: element(app: finder.processIdentifier)).compactMap { w in
             // Without a number there's no telling which window was clicked.
             guard let number = Self.number(of: w), id == nil || number == id,
                   (copy(w, kAXMinimizedAttribute) as? Bool) != true else { return nil }
@@ -230,7 +258,12 @@ extension MacWindowSystem: DialogSystem {
         func split(_ el: AXUIElement) -> AXUIElement? { children(el).first { text($0, kAXRoleAttribute) == kAXSplitGroupRole } }
         guard let content = split(w).flatMap(split) else { return out }
         for list in children(content) where text(list, kAXRoleAttribute) == kAXListRole {
-            let places = children(list).compactMap { el in path(el).map { FinderWindow.Place(text(el, kAXValueAttribute) ?? "", $0) } }
+            let places = children(list).compactMap { el -> FinderWindow.Place? in
+                let name = text(el, kAXValueAttribute) ?? ""
+                // iCloud Drive is the one folder Finder gives no address for.
+                guard let path = path(el) ?? (name == FolderPath.name(FolderPath.iCloudDrive) ? FolderPath.iCloudDrive : nil) else { return nil }
+                return FinderWindow.Place(name, path)
+            }
             // The scope bar in a search is a list too, without folders.
             if out.pathBar?.isEmpty ?? true { out.pathBar = places }
         }

@@ -167,7 +167,8 @@ extension Agent {
             }
             guard let shown = window.folder(name: FolderPath.name) else {
                 throw PanelerError(.noFolder, "Paneler can't tell which folder the Finder window “\(window.title)” shows.",
-                                   hint: "If the folder is empty, choose View › Show Path Bar in Finder.")
+                                   hint: window.pathBar == nil ? "Choose View › Show Path Bar in Finder, then try again."
+                                       : "A search, Recents and tags show files from many folders.")
             }
             folder = try existingFolder(shown)
         }

@@ -6,8 +6,8 @@
 // "Remember" checkbox.
 // For the folder jumping checks it takes commands on stdin, one a line: "open",
 // "save" and "sheet" show macOS's own Open window, Save window and Save sheet,
-// "where" prints the folder the shown one is in, "cancel" closes it. Nothing is
-// ever opened or saved.
+// "where" prints the folder the shown one is in, "stall" keeps the app from answering
+// for 0.9 s, "cancel" closes it. Nothing is ever opened or saved.
 //   swiftc scripts/e2e-window.swift -o .build/paneler-e2e-window
 import AppKit
 
@@ -51,6 +51,7 @@ var panel: NSSavePanel?
     case "where":
         print(panel?.directoryURL?.resolvingSymlinksInPath().path ?? "none")
         fflush(stdout)
+    case "stall": Thread.sleep(forTimeInterval: 0.9)
     case "cancel": panel?.cancel(nil)
     default: break
     }
