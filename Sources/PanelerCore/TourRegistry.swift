@@ -22,6 +22,7 @@ public enum TourControl: String, CaseIterable, Sendable {
     case snapAnimation
     case hintsShortcut
     case agentControls
+    case folderJump
     case updates
     case syncFolder
     case openHealth
@@ -204,6 +205,16 @@ public enum TourRegistry {
                      changed: nil, symbol: "keyboard", figure: nil,
                      status: nil, control: .agentControls, requires: nil,
                      cli: "paneler ui list --app Finder", cliWhy: nil),
+        ]),
+        TourTopic(id: "folders", title: "Folder jumping",
+                  summary: "Send Open and Save windows straight to your folders.",
+                  symbol: "folder", tile: .tileTeal, tier: .more, page: "folders", steps: [
+            TourStep(id: "folder-jump", revision: 1,
+                     title: "Jump to a folder when you open or save",
+                     body: "While an app shows an Open or Save window, click a Finder window and the Open or Save window goes to that folder. A shortcut lists your open, favorite and recent folders to pick from instead. It works in apps that use macOS's own Open and Save windows, and it is off until you turn it on.",
+                     changed: nil, symbol: "folder", figure: nil,
+                     status: nil, control: .folderJump, requires: nil,
+                     cli: "paneler folders set --enabled on", cliWhy: nil),
         ]),
         TourTopic(id: "updates", title: "Updates",
                   summary: "Paneler keeps itself up to date.",

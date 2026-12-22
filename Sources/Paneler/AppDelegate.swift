@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let capturePanel = CapturePanel()
     private let saveLayoutPanel = SaveLayoutPanel()
     private var dragSnap: DragSnap?
+    private var folderJump: FolderJump?
 
     private var actions: AppActions {
         AppActions(
@@ -132,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         watch(locations.settings)
         dragSnap = DragSnap(model: model)
+        folderJump = FolderJump(model: model)
         _ = Updater.shared
         setUpMainMenu()
         NavInput.install(model: model) { [weak self] in self?.settingsWindow }
@@ -302,6 +304,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let text = model.config.shortcuts[Action.showHints.rawValue], let s = try? Shortcut(text) { hints.setShortcut(s) }
         if let problem = model.shortcutProblems[Action.showHints.hotKeyID] { hints.toolTip = problem }
         menu.addItem(hints)
+        if model.config.folders.isEnabled {
+            let folder = item("Choose a Folder for the Open or Save Window…", #selector(chooseFolderAction), symbol: "folder")
+            if let text = model.config.shortcuts[Action.chooseFolder.rawValue], let s = try? Shortcut(text) { folder.setShortcut(s) }
+            if let problem = model.shortcutProblems[Action.chooseFolder.hotKeyID] { folder.toolTip = problem }
+            menu.addItem(folder)
+        }
         menu.addItem(.separator())
         let updater = Updater.shared
         if let version = updater.readyVersion {
@@ -378,6 +386,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Hints for the app in front: opening the menu bar menu leaves it in front.
     @objc private func showHintsAction() { model.showHints() }
+
+    @objc private func chooseFolderAction() { model.chooseFolder() }
 
     @objc private func openAccessibility() {
         model.promptForAccessibility()

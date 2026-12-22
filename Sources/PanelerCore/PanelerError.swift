@@ -49,6 +49,12 @@ public struct PanelerError: Error, Equatable, Sendable, CustomStringConvertible 
         case staleControl = "STALE_CONTROL"
         /// The app has no Accessibility tree to read, so it has no controls to list.
         case noControls = "NO_CONTROLS"
+        /// `folders jump`: no app shows macOS's Open or Save window.
+        case noDialog = "NO_DIALOG"
+        /// The folder isn't there, or a Finder window doesn't show which one it is in.
+        case noFolder = "NO_FOLDER"
+        /// The Open or Save window didn't take the folder.
+        case dialogFailed = "DIALOG_FAILED"
         /// System Settings and the like: Paneler never presses or types there.
         case protectedApp = "PROTECTED_APP"
     }

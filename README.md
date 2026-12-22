@@ -25,6 +25,7 @@ Paneler was called Perch until December 2026. Updating from Perch keeps your pos
 - **Drag to snap**: drag a window by its title bar and let go at a screen edge: left and right halves, maximize at the top, quarters in the corners (each edge can snap to any position, or nothing). Mark positions as **drop zones** and they show while you drag with Shift held; let go over one and the window fills it. Edges another display touches never snap, so moving between displays stays smooth. Set it up in **Settings › Drop Zones** (or `paneler zones`). If macOS's own tiling is on (System Settings › Desktop & Dock), Paneler leaves the edges it tiles to macOS; drop zones work either way.
 - **Snap animation**: turn it on and a window you snap glides to its new place instead of jumping, at your display's refresh rate. Pick how long it takes (200 ms by default) and how it eases (ease out, ease in and out, snappy or linear) in **Settings › General** (or `paneler animation set --enabled on --duration 250 --easing snappy`). It's off by default. Moving a window to another display and putting a layout back stay instant, and so does everything while macOS's Reduce Motion is on.
 - **Keyboard hints**: press a shortcut and every button, link, tab and field in the window you're using gets a short label of letters. Type a label, in lower or upper case, and Paneler clicks that control for you (the pointer goes back where it was). Set the shortcut in **Settings › Keyboard Hints** (or `paneler shortcuts set show-hints ctrl+opt+space`). Chrome, Brave, Arc, Dia, Edge and Electron apps show their pages to Accessibility only when asked, so Paneler asks while the hints show and turns it off again after.
+- **Folder jumping**: while an app shows an Open or Save window, click a Finder window and the Open or Save window goes to that folder. Give **Choose a Folder** a shortcut and it lists the folders open in Finder, your favorites and recent ones over the window; pick one and it goes there. It works in apps that use macOS's own Open and Save windows; a few that draw their own, like GIMP and some Java apps, are left alone. Off by default: turn it on in **Settings › Folders** (or `paneler folders set --enabled on`), or jump once with `paneler folders jump ~/Downloads`. Paneler uses macOS's own Go to Folder, so the folders also show up in its list of recent places.
 - **Other apps' controls, for agents**: `paneler ui list --app Mail` lists every control in a window as text (label, kind, value, frame), with no screenshot; `paneler ui press "Send" --app Mail` presses one by its label or id, and `paneler ui type "Hello" --into Subject --app Mail` types into a field. It uses the Accessibility permission Paneler already has.
 - **Fallback**: on a display a position has no frame for, Paneler can scale a frame from another display, or tell you.
 - **Doctor**: `paneler doctor` checks everything that can stop a shortcut from working (permission, paneler.json, shortcuts another app holds, displays and positions with no frame) and names the command that fixes each.
@@ -66,6 +67,7 @@ paneler shortcuts set previous-display ctrl+opt+cmd+left
 paneler positions capture chat          # where the focused window is now
 paneler ui list --app Mail --kind button    # every button in Mail's window, as text
 paneler ui press "Send" --app Mail      # press one by its label (or its id)
+paneler folders jump ~/Downloads        # send the Open or Save window showing now to a folder
 paneler layouts save desk --auto        # remember where every window is
 paneler layouts save desk --update --dry-run   # what saving again would change
 paneler layouts apply desk              # and put them all back
@@ -148,7 +150,7 @@ Paneler writes it; you can also edit it by hand, and Paneler picks up the change
 
 ## Security
 
-Paneler moves windows, and presses or types in other apps only when you pick a hint or a `paneler ui` command asks; it never does in System Settings or permission and password prompts. It is not sandboxed, because macOS doesn't allow Accessibility from the sandbox. The `paneler` command reaches the app through a socket only your user can open, and the app checks the caller's user id. `paneler.json` is written readable only by you, and Paneler refuses one another user could change. See [SECURITY.md](SECURITY.md).
+Paneler moves windows, and presses or types in other apps only when you pick a hint, a `paneler ui` command asks, or folder jumping (off by default) or `paneler folders jump` sends an Open or Save window to a folder; it never does in System Settings or permission and password prompts. It is not sandboxed, because macOS doesn't allow Accessibility from the sandbox. The `paneler` command reaches the app through a socket only your user can open, and the app checks the caller's user id. `paneler.json` is written readable only by you, and Paneler refuses one another user could change. See [SECURITY.md](SECURITY.md).
 
 ## Support Paneler
 

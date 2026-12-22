@@ -25,9 +25,9 @@
       "items": { "$ref": "#/$defs/layout" }
     },
     "shortcuts": {
-      "description": "Shortcuts for Paneler's own actions: next-display and previous-display move the front window to the next or previous display (left to right), keeping its place and share of the screen; save-layout opens the Save Layout window, to update a layout with the windows as they are now or save them as a new one; show-hints labels every control in the window in front, and typing a label presses it. `paneler shortcuts set` writes these.",
+      "description": "Shortcuts for Paneler's own actions: next-display and previous-display move the front window to the next or previous display (left to right), keeping its place and share of the screen; save-layout opens the Save Layout window, to update a layout with the windows as they are now or save them as a new one; show-hints labels every control in the window in front, and typing a label presses it; choose-folder lists your folders over an Open or Save window. `paneler shortcuts set` writes these.",
       "type": "object",
-      "propertyNames": { "enum": ["next-display", "previous-display", "save-layout", "show-hints"] },
+      "propertyNames": { "enum": ["next-display", "previous-display", "save-layout", "show-hints", "choose-folder"] },
       "additionalProperties": { "type": "string" }
     },
     "animation": {
@@ -49,6 +49,16 @@
           "enum": ["ease-out", "ease-in-out", "snappy", "linear"],
           "description": "How the glide speeds up and slows down (default ease-out)."
         }
+      }
+    },
+    "folders": {
+      "description": "Folder jumping: send an app's Open or Save window to a folder open in Finder, a favorite or a recent folder. `paneler folders` writes this.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "description": "Folder jumping is on (default false)." },
+        "finderClick": { "type": "boolean", "description": "Clicking a Finder window while an Open or Save window is in front sends it to that window's folder (default true)." },
+        "favorites": { "type": "array", "items": { "type": "string" }, "description": "Folders to offer, home written as ~." }
       }
     },
     "zones": {

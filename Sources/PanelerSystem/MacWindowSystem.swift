@@ -14,6 +14,8 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
     public let timeout: Float
     /// What reading other apps' controls left behind (MacUISystem.swift).
     let uiState = UIState()
+    /// Reads an app didn't answer in time (folder jumping reads again).
+    let slow = SlowAnswers()
 
     public init(timeout: Float = 0.3) {
         self.timeout = timeout
@@ -248,7 +250,11 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
 
     func copy(_ el: AXUIElement, _ attribute: String) -> CFTypeRef? {
         var v: CFTypeRef?
-        return AXUIElementCopyAttributeValue(el, attribute as CFString, &v) == .success ? v : nil
+        let began = ProcessInfo.processInfo.systemUptime
+        let error = AXUIElementCopyAttributeValue(el, attribute as CFString, &v)
+        // The same error at once means an app that never answers any of this.
+        if error == .cannotComplete, ProcessInfo.processInfo.systemUptime - began > Double(timeout) / 2 { slow.add() }
+        return error == .success ? v : nil
     }
 
     func set(_ el: AXUIElement, _ attribute: String, _ value: CGSize) -> AXError {
