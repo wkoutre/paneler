@@ -23,6 +23,8 @@ extension MacWindowSystem: DialogSystem {
         static let saveName = "saveAsNameTextField"
         /// The field in Go to Folder.
         static let path = "PathTextField"
+        static let columnView = "ColumnView"
+        static let finderViews: Set<String> = ["ListView", "IconView", "GalleryView", columnView]
     }
 
     // MARK: - Open and Save windows
@@ -190,39 +192,43 @@ extension MacWindowSystem: DialogSystem {
         }
     }
 
+    /// The parts used (macOS 27.2): window › split group › split group, which
+    /// holds the file view, by identifier, and the path bar, a list of static
+    /// texts with their folders' URLs. The sidebar is outside the inner group.
     private func read(finderWindow w: AXUIElement, number: UInt32) -> FinderWindow {
         var out = FinderWindow(id: number, title: text(w, kAXTitleAttribute) ?? "")
-        var queue = [(w, 0)], next = 0
-        let deadline = Date().addingTimeInterval(1)
-        while next < queue.count, next < 600, out.items.count < 60, Date() < deadline {
-            let (el, depth) = queue[next]
-            next += 1
-            let kids = children(el)
-            // The path bar: a row of static texts, each with its folder's URL.
-            // The items' names are fields or images, never a run of these.
-            let texts = kids.filter { text($0, kAXRoleAttribute) == kAXStaticTextRole }
-            let paths = texts.compactMap(path)
-            if !paths.isEmpty, paths.count == texts.count, Self.isTrail(paths) {
-                out.pathBar = paths
-                continue
-            }
-            for kid in kids {
-                if let p = path(kid) {
-                    out.items.append(p)
-                    if (copy(kid, kAXSelectedAttribute) as? Bool) == true { out.selected.append(p) }
-                } else if depth < 9 {
-                    queue.append((kid, depth + 1))
-                }
-            }
+        func split(_ el: AXUIElement) -> AXUIElement? { children(el).first { text($0, kAXRoleAttribute) == kAXSplitGroupRole } }
+        guard let content = split(w).flatMap(split) else { return out }
+        for list in children(content) where text(list, kAXRoleAttribute) == kAXListRole {
+            let places = children(list).compactMap { el in path(el).map { FinderWindow.Place(text(el, kAXValueAttribute) ?? "", $0) } }
+            // The scope bar in a search is a list too, without folders.
+            if out.pathBar?.isEmpty ?? true { out.pathBar = places }
         }
+        guard let view = first(in: content, depth: 3, most: 60, where: { ID.finderViews.contains(self.text($0, kAXIdentifierAttribute) ?? "") }) else { return out }
+        out.columns = text(view, kAXIdentifierAttribute) == ID.columnView
+        if out.needsItems { out.items = items(in: view, columns: out.columns) }
         return out
     }
 
-    /// Each path is inside the one before it.
-    static func isTrail(_ paths: [String]) -> Bool {
-        zip(paths, paths.dropFirst()).allSatisfy { outer, inner in
-            inner.hasPrefix(outer.hasSuffix("/") ? outer : outer + "/") || outer == "/"
+    /// Up to 60 of the files and folders a view lists. A folder of thousands
+    /// needs no more to tell where it is.
+    private func items(in view: AXUIElement, columns: Bool) -> [String] {
+        var roots = [view]
+        if columns {
+            // One scroll area a column, the disk first; the folder shown is at the end.
+            roots = children(view).flatMap(children).filter { text($0, kAXRoleAttribute) == kAXScrollAreaRole }.suffix(3)
         }
+        var found: [String] = []
+        for root in roots {
+            var queue = [root], next = 0, here = 0
+            while next < queue.count, next < 500, here < 60 {
+                for kid in children(queue[next]) {
+                    if let p = path(kid) { found.append(p); here += 1 } else { queue.append(kid) }
+                }
+                next += 1
+            }
+        }
+        return found
     }
 
     private func path(_ el: AXUIElement) -> String? {

@@ -7,35 +7,54 @@ import Testing
     /// Finder's names without the disk, so the cases read the same anywhere.
     func name(_ path: String) -> String { path == "/" ? "Macintosh HD" : (path as NSString).lastPathComponent }
 
-    func folder(_ title: String, bar: [String] = [], items: [String] = [], selected: [String] = []) -> String? {
-        FinderWindow(id: 1, title: title, pathBar: bar, items: items, selected: selected).folder(name: name)
+    func folder(_ title: String, bar: [String]? = nil, items: [String] = [], columns: Bool = false) -> String? {
+        FinderWindow(id: 1, title: title, pathBar: bar.map { $0.map { FinderWindow.Place(name($0), $0) } }, items: items, columns: columns).folder(name: name)
     }
 
-    // MARK: Finder windows
+    // MARK: Finder windows. The cases are what Finder showed on macOS 27.2.1.
 
     @Test func pathBarNamesTheFolder() {
-        #expect(folder("Docs", bar: ["/", "/Users", "/Users/n", "/Users/n/Docs"]) == "/Users/n/Docs")
-        #expect(folder("Docs", bar: ["/", "/Users/n/Docs/"]) == "/Users/n/Docs")
+        #expect(folder("Inner", bar: ["/", "/Outer", "/Outer/Inner"]) == "/Outer/Inner")
         #expect(folder("Macintosh HD", bar: ["/"]) == "/")
+        // The bar's own names count: iCloud Drive's folder is called something else.
+        let cloud = FinderWindow(id: 1, title: "iCloud Drive", pathBar: [.init("iCloud Drive", "/n/com~apple~CloudDocs/")])
+        #expect(cloud.folder(name: name) == "/n/com~apple~CloudDocs")
     }
 
-    @Test func aSelectedItemAtTheEndOfThePathBarIsLeftOut() {
-        #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/a.txt"], selected: ["/Docs/a.txt"]) == "/Docs")
-        // A selected folder of the same name inside it.
-        #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"], items: ["/Docs/Docs"], selected: ["/Docs/Docs"]) == "/Docs")
+    @Test func aSelectionDoesntChangeTheFolder() {
+        #expect(folder("Inner", bar: ["/", "/Inner", "/Inner/two.txt"]) == "/Inner")
+        #expect(folder("Inner", bar: ["/", "/Inner", "/Inner/Deep"]) == "/Inner")
+        // Selected inside an open triangle: two steps past the folder.
+        #expect(folder("Inner", bar: ["/", "/Inner", "/Inner/Deep", "/Inner/Deep/three.txt"]) == "/Inner")
+        // In columns, selecting a folder shows it, and the title says so.
+        #expect(folder("Deep", bar: ["/", "/Inner", "/Inner/Deep"], columns: true) == "/Inner/Deep")
+    }
+
+    @Test func aFolderInsideOneOfTheSameName() {
+        // Showing the outer one, with the inner one selected.
+        #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"], items: ["/Docs/Docs", "/Docs/a"]) == "/Docs")
+        // Showing the inner one: nothing is listed from the outer one.
+        #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"], items: ["/Docs/Docs/b"]) == "/Docs/Docs")
+        #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"]) == "/Docs/Docs")
+        #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"], items: ["/Docs", "/Docs/Docs"], columns: true) == "/Docs/Docs")
+        #expect(FinderWindow(id: 1, title: "Docs", pathBar: [.init("Docs", "/Docs"), .init("Docs", "/Docs/Docs")]).needsItems)
+        #expect(!FinderWindow(id: 1, title: "Docs", pathBar: [.init("Docs", "/Docs")]).needsItems)
     }
 
     @Test func withoutAPathBarTheItemsSayWhere() {
-        #expect(folder("Docs", items: ["/n/Docs/a", "/n/Docs/b"]) == "/n/Docs")
-        // Columns, and an open triangle: folders around and inside the one shown.
-        #expect(folder("Docs", items: ["/n/x", "/n/Docs/a", "/n/Docs/Deep/b"]) == "/n/Docs")
+        #expect(folder("Docs", items: ["/n/Docs/a", "/n/Docs/b/"]) == "/n/Docs")
+        #expect(folder("Docs", items: ["/n/Docs/Deep", "/n/Docs/Deep/b"]) == "/n/Docs")
+        #expect(folder("Docs", items: ["/n/x", "/n/Docs/a"], columns: true) == "/n/Docs")
         #expect(folder("Macintosh HD", items: ["/Users"]) == "/")
     }
 
     @Test func whatIsNotProvedIsRefused() {
-        // A search or Recents: files from many places under another title.
+        // A search and Recents have an empty path bar, or the selected item's path.
+        #expect(folder("Recents", bar: [], items: ["/n/Recents/a"]) == nil)
+        #expect(folder("Searching “This Mac”", bar: ["/", "/n", "/n/a"], items: ["/n/a"]) == nil)
         #expect(folder("Recents", items: ["/n/Docs/a", "/n/b"]) == nil)
-        #expect(folder("Searching “Docs”", bar: ["/", "/n", "/n/a"], items: ["/n/a"]) == nil)
+        // A tag named like one of the folders its files are in.
+        #expect(folder("Red", items: ["/n/Red/a", "/n/b"]) == nil)
         // An empty folder with the path bar off.
         #expect(folder("Empty") == nil)
         // Two folders called the same: a guess could save a file in the wrong one.
@@ -125,8 +144,8 @@ import Testing
         let system = FakeSystem()
         system.openDialogs = [Self.textEdit]
         let one = tempHome().path, two = tempHome().path
-        system.finder = [FinderWindow(id: 1, title: one, pathBar: ["/", one]), FinderWindow(id: 2, title: two, pathBar: [two]),
-                         FinderWindow(id: 3, title: "Recents")]
+        system.finder = [FinderWindow(id: 1, title: one, pathBar: [.init(one, one)]), FinderWindow(id: 2, title: two, pathBar: [.init(two, two)]),
+                         FinderWindow(id: 3, title: "Recents", pathBar: [])]
         let (a, _) = agent(system)
         _ = call(a, "folders.jump")
         _ = call(a, "folders.jump", ["finderWindow": .number(2)])

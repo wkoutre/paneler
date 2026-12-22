@@ -52,49 +52,71 @@ public struct FileDialog: Codable, Equatable, Sendable {
 /// What Accessibility shows of one Finder window. Finder doesn't say which
 /// folder a window shows, so `folder` works it out from these.
 public struct FinderWindow: Equatable, Sendable {
+    /// One step of the path bar.
+    public struct Place: Equatable, Sendable {
+        public var name: String
+        public var path: String
+        public init(_ name: String, _ path: String) {
+            self.name = name
+            self.path = path
+        }
+    }
+
     public var id: UInt32
     public var title: String
-    /// The path bar's folders, outermost first. Empty when it's turned off.
-    public var pathBar: [String]
-    /// Files and folders listed in the window.
+    /// The path bar, outermost first. Nil when it's turned off; empty when
+    /// the window shows no folder (a search, Recents, a tag).
+    public var pathBar: [Place]?
+    /// Some of the files and folders listed: enough to tell a folder by when
+    /// the path bar can't.
     public var items: [String]
-    /// The ones selected.
-    public var selected: [String]
+    /// Column view, which lists the folders around the one shown as well.
+    public var columns: Bool
 
-    public init(id: UInt32, title: String, pathBar: [String] = [], items: [String] = [], selected: [String] = []) {
+    public init(id: UInt32, title: String, pathBar: [Place]? = nil, items: [String] = [], columns: Bool = false) {
         self.id = id
         self.title = title
         self.pathBar = pathBar
         self.items = items
-        self.selected = selected
+        self.columns = columns
     }
+
+    /// Whether `folder` needs `items`: the path bar is off, or names two
+    /// places like the window.
+    public var needsItems: Bool { pathBar.map { bar in bar.filter { isTitle($0.name) }.count > 1 } ?? true }
 
     /// The folder the window shows, or nil when what's on screen doesn't prove
     /// it: a search, Recents, or an empty folder with the path bar turned off.
-    /// A candidate counts only when it carries the window's title, so a list
-    /// of files from many places never passes for one of their folders.
-    /// `name` is what Finder calls a path ("Macintosh HD" for "/").
+    /// Only a folder with the window's title counts, so files from many places
+    /// never pass for one of their folders. `name` is what Finder calls a path.
     public func folder(name: (String) -> String) -> String? {
-        func titled(_ path: String) -> Bool {
-            // Finder can show the whole path as the title.
-            title == path || name(path).precomposedStringWithCanonicalMapping == title.precomposedStringWithCanonicalMapping
-        }
-        // The path bar ends in the selected item when there is one.
-        var bar = pathBar.map(FolderPath.trimmed)
-        let chosen = Set(selected.map(FolderPath.trimmed))
-        if let last = bar.last, chosen.contains(last) { bar.removeLast() }
-        if let last = bar.last, titled(last) { return last }
-        // The folder the listed items are in. In column view the columns are
-        // different folders, and in list view an open triangle lists a folder
-        // inside; the title picks the one the window shows.
+        // The folders the listed items are in.
         var parents: [String] = []
-        for item in items.map(FolderPath.trimmed) {
-            let parent = (item as NSString).deletingLastPathComponent
+        for item in items {
+            let parent = (FolderPath.trimmed(item) as NSString).deletingLastPathComponent
             if !parent.isEmpty, !parents.contains(parent) { parents.append(parent) }
         }
-        let matches = parents.filter(titled)
-        // Two folders of the same name: nothing on screen says which.
-        return matches.count == 1 ? matches[0] : nil
+        if let pathBar {
+            // With an item selected the bar goes on to it, past the folder
+            // (and past an open triangle's folder), so the title finds it.
+            let matches = pathBar.filter { isTitle($0.name) }.map { FolderPath.trimmed($0.path) }
+            // Docs/Docs: a list, icons or gallery holds only what is in the
+            // window's folder or deeper, so the outer one is it when
+            // something is listed from there. In columns the title follows
+            // the selection, so it is the inner one.
+            if matches.count > 1, !columns, let outer = matches.first(where: parents.contains) { return outer }
+            return matches.last
+        }
+        let matches = parents.filter { isTitle(name($0)) || title == $0 }
+        guard matches.count == 1, let folder = matches.first else { return nil }
+        // Something listed from elsewhere: a tag or a search that happens to
+        // be named like one of the folders.
+        let inside = folder == "/" ? "/" : folder + "/"
+        return columns || parents.allSatisfy { $0 == folder || $0.hasPrefix(inside) } ? folder : nil
+    }
+
+    private func isTitle(_ name: String) -> Bool {
+        name.precomposedStringWithCanonicalMapping == title.precomposedStringWithCanonicalMapping
     }
 }
 
