@@ -39,7 +39,7 @@ struct FoldersPane: View {
         DSSection("Favorites") {
             ForEach(settings.favorites ?? [], id: \.self) { path in
                 FolderRow(path: path) {
-                    DSIconButton(symbol: "minus", label: "Remove \(FolderPath.name(FolderPath.full(path))) from favorites", destructive: true) {
+                    DSIconButton(symbol: "minus", label: "Remove \(FolderPath.short(path)) from favorites", destructive: true) {
                         model.run("folders.remove", ["path": .string(path)])
                     }
                 }
@@ -81,7 +81,8 @@ private struct FolderRow<Trailing: View>: View {
         HStack(spacing: DS.Space.space3) {
             Image(systemName: "folder").foregroundStyle(DS.Palette.textTertiary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(FolderPath.name(FolderPath.full(path))).font(DS.TextStyle.body).foregroundStyle(DS.Palette.text)
+                // Not asked of the disk: a drive that is away would hold up the page.
+                Text((FolderPath.full(path) as NSString).lastPathComponent).font(DS.TextStyle.body).foregroundStyle(DS.Palette.text)
                 Text(FolderPath.short(path)).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
             }
             .lineLimit(1).truncationMode(.middle)

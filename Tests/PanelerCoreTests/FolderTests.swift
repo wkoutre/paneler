@@ -22,12 +22,14 @@ import Testing
     }
 
     @Test func aSelectionDoesntChangeTheFolder() {
-        #expect(folder("Inner", bar: ["/", "/Inner", "/Inner/two.txt"]) == "/Inner")
-        #expect(folder("Inner", bar: ["/", "/Inner", "/Inner/Deep"]) == "/Inner")
+        let inner = ["/Inner/Deep", "/Inner/two.txt"]
+        #expect(folder("Inner", bar: ["/", "/Inner", "/Inner/two.txt"], items: inner) == "/Inner")
+        #expect(folder("Inner", bar: ["/", "/Inner", "/Inner/Deep"], items: inner) == "/Inner")
         // Selected inside an open triangle: two steps past the folder.
-        #expect(folder("Inner", bar: ["/", "/Inner", "/Inner/Deep", "/Inner/Deep/three.txt"]) == "/Inner")
+        #expect(folder("Inner", bar: ["/", "/Inner", "/Inner/Deep", "/Inner/Deep/three.txt"], items: inner + ["/Inner/Deep/three.txt"]) == "/Inner")
         // In columns, selecting a folder shows it, and the title says so.
         #expect(folder("Deep", bar: ["/", "/Inner", "/Inner/Deep"], columns: true) == "/Inner/Deep")
+        #expect(folder("Inner", bar: ["/", "/Inner", "/Inner/two.txt"], items: ["/x"] + inner, columns: true) == "/Inner")
     }
 
     @Test func aFolderInsideOneOfTheSameName() {
@@ -35,10 +37,19 @@ import Testing
         #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"], items: ["/Docs/Docs", "/Docs/a"]) == "/Docs")
         // Showing the inner one: nothing is listed from the outer one.
         #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"], items: ["/Docs/Docs/b"]) == "/Docs/Docs")
-        #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"]) == "/Docs/Docs")
-        #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"], items: ["/Docs", "/Docs/Docs"], columns: true) == "/Docs/Docs")
-        #expect(FinderWindow(id: 1, title: "Docs", pathBar: [.init("Docs", "/Docs"), .init("Docs", "/Docs/Docs")]).needsItems)
+        #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"], columns: true) == "/Docs/Docs")
+        // Nothing listed says which one.
+        #expect(folder("Docs", bar: ["/", "/Docs", "/Docs/Docs"]) == nil)
         #expect(!FinderWindow(id: 1, title: "Docs", pathBar: [.init("Docs", "/Docs")]).needsItems)
+    }
+
+    @Test func aTagNamedLikeAFolderIsRefused() {
+        // Nothing selected: the path bar is empty.
+        #expect(folder("Work", bar: []) == nil)
+        // A tagged file selected, inside a folder called the same.
+        #expect(folder("Work", bar: ["/", "/Work", "/Work/sub", "/Work/sub/a"], items: ["/Work/sub/a"]) == nil)
+        #expect(folder("Work", bar: ["/", "/Work", "/Work/a"], items: ["/Work/a", "/n/b"]) == nil)
+        #expect(folder("Work", items: ["/Work/sub/a"]) == nil)
     }
 
     @Test func withoutAPathBarTheItemsSayWhere() {
@@ -147,6 +158,10 @@ import Testing
         system.finder = [FinderWindow(id: 1, title: one, pathBar: [.init(one, one)]), FinderWindow(id: 2, title: two, pathBar: [.init(two, two)]),
                          FinderWindow(id: 3, title: "Recents", pathBar: [])]
         let (a, _) = agent(system)
+        // Finder's folders are listed whether or not a window waits for one.
+        system.openDialogs = []
+        #expect((data(call(a, "folders.status"))["finder"] as? [Any])?.count == 2)
+        system.openDialogs = [Self.textEdit]
         _ = call(a, "folders.jump")
         _ = call(a, "folders.jump", ["finderWindow": .number(2)])
         #expect(system.sent.map(\.1) == [one, two])
@@ -165,10 +180,16 @@ import Testing
         let (a, _) = agent(system)
         let dir = tempHome().path
         #expect(error(call(a, "folders.jump", ["path": .string(dir)])) == "NO_DIALOG")
+        // One app with two of them, not in front (Finder is, after a click): its front one.
+        var behind = Self.textEdit
+        behind.front = false
+        system.openDialogs = [behind, behind]
+        #expect((data(call(a, "folders.jump", ["path": .string(dir), "dryRun": .bool(true)]))["dialog"] as? [String: Any])?["pid"] as? Int == 7)
         // Two apps, neither in front.
         var other = Self.textEdit
         other.front = false
         system.openDialogs = [other, Self.preview]
+        #expect((data(call(a, "folders.status"))["notes"] as? [String])?.count == 1)
         #expect(error(call(a, "folders.jump", ["path": .string(dir)])) == "BAD_INPUT")
         _ = call(a, "folders.jump", ["path": .string(dir), "app": .string("Preview"), "dryRun": .bool(true)])
         #expect(system.sent.isEmpty)

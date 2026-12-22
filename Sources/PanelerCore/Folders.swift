@@ -81,14 +81,20 @@ public struct FinderWindow: Equatable, Sendable {
         self.columns = columns
     }
 
-    /// Whether `folder` needs `items`: the path bar is off, or names two
-    /// places like the window.
-    public var needsItems: Bool { pathBar.map { bar in bar.filter { isTitle($0.name) }.count > 1 } ?? true }
+    /// Whether `folder` needs `items`: the path bar is off, or it doesn't end
+    /// at the one place named like the window.
+    public var needsItems: Bool {
+        guard let pathBar else { return true }
+        let matches = pathBar.filter { isTitle($0.name) }
+        guard let last = matches.last else { return false }
+        return last != pathBar.last || (matches.count > 1 && !columns)
+    }
 
     /// The folder the window shows, or nil when what's on screen doesn't prove
-    /// it: a search, Recents, or an empty folder with the path bar turned off.
-    /// Only a folder with the window's title counts, so files from many places
-    /// never pass for one of their folders. `name` is what Finder calls a path.
+    /// it: a search, Recents, a tag, or an empty folder with the path bar
+    /// turned off. Only a folder with the window's title counts, so files from
+    /// many places never pass for one of their folders. `name` is what Finder
+    /// calls a path.
     public func folder(name: (String) -> String) -> String? {
         // The folders the listed items are in.
         var parents: [String] = []
@@ -96,23 +102,23 @@ public struct FinderWindow: Equatable, Sendable {
             let parent = (FolderPath.trimmed(item) as NSString).deletingLastPathComponent
             if !parent.isEmpty, !parents.contains(parent) { parents.append(parent) }
         }
+        // A window on a folder lists what is in it, and nothing from outside
+        // but in columns. A tag or a search named like a folder doesn't.
+        func shows(_ folder: String) -> Bool {
+            let inside = folder == "/" ? "/" : folder + "/"
+            return parents.contains(folder) && (columns || parents.allSatisfy { $0 == folder || $0.hasPrefix(inside) })
+        }
         if let pathBar {
             // With an item selected the bar goes on to it, past the folder
             // (and past an open triangle's folder), so the title finds it.
             let matches = pathBar.filter { isTitle($0.name) }.map { FolderPath.trimmed($0.path) }
-            // Docs/Docs: a list, icons or gallery holds only what is in the
-            // window's folder or deeper, so the outer one is it when
-            // something is listed from there. In columns the title follows
-            // the selection, so it is the inner one.
-            if matches.count > 1, !columns, let outer = matches.first(where: parents.contains) { return outer }
-            return matches.last
+            if !needsItems { return matches.last }
+            // Docs/Docs: the outer one is it when something is listed from
+            // there. In columns the title follows the selection: the inner one.
+            return columns ? matches.last(where: shows) : matches.first(where: shows)
         }
         let matches = parents.filter { isTitle(name($0)) || title == $0 }
-        guard matches.count == 1, let folder = matches.first else { return nil }
-        // Something listed from elsewhere: a tag or a search that happens to
-        // be named like one of the folders.
-        let inside = folder == "/" ? "/" : folder + "/"
-        return columns || parents.allSatisfy { $0 == folder || $0.hasPrefix(inside) } ? folder : nil
+        return matches.count == 1 && shows(matches[0]) ? matches[0] : nil
     }
 
     private func isTitle(_ name: String) -> Bool {

@@ -27,6 +27,9 @@ final class FolderJump {
         var window: CGWindowID
         /// The app that was in front.
         var app: pid_t
+        var finder: pid_t
+        var time: TimeInterval
+        var released = false
     }
 
     init(model: Model) {
@@ -62,6 +65,7 @@ final class FolderJump {
         guard pid != front.pid else { return }
         before = front.pid
         front = (pid, ProcessInfo.processInfo.systemUptime)
+        finish()
     }
 
     private func handle(_ event: NSEvent) {
@@ -75,14 +79,27 @@ final class FolderJump {
             guard app != 0, app != finder, app != ProcessInfo.processInfo.processIdentifier else { return }
             let p = DragSnap.location(event)
             guard let w = DragSnap.window(at: p), w.owner == finder else { return }
-            click = Click(at: p, window: w.id, app: app)
-        } else if let c = click {
+            click = Click(at: p, window: w.id, app: app, finder: finder, time: event.timestamp)
+        } else if var c = click {
             click = nil
             // Dragging a file into the dialog, or the window out of the way.
             let p = DragSnap.location(event)
             guard hypot(p.x - c.at.x, p.y - c.at.y) < 4 else { return }
-            model.jumpToFinderWindow(c.window, from: c.app)
+            c.released = true
+            click = c
+            finish()
         }
+    }
+
+    /// Jumps once the button is up and the click has brought Finder forward,
+    /// whichever comes last. That second part proves the click reached the
+    /// Finder window: one on a menu, or on an Open window lying over it,
+    /// leaves the app in front as it was.
+    private func finish() {
+        guard let c = click, c.released, front.pid == c.finder, front.since >= c.time else { return }
+        click = nil
+        guard front.since - c.time < 1 else { return }
+        model.jumpToFinderWindow(c.window, from: c.app)
     }
 }
 
@@ -91,6 +108,7 @@ final class FolderJump {
 @MainActor
 final class FolderMenu: NSObject {
     private var picked: ((String) -> Void)?
+    private var waiting: (NSMenu, NSPoint)?
 
     func show(_ status: Agent.FoldersStatus, over dialog: FileDialog, pick: @escaping (String) -> Void) {
         let menu = NSMenu()
@@ -122,9 +140,16 @@ final class FolderMenu: NSObject {
         let at = NSPoint(x: f.x + f.w / 2 - menu.size.width / 2, y: f.y + f.h - 48)
         // From the run loop, not a main queue block: the menu holds its caller
         // until it closes, and the main queue would stand still meanwhile.
-        RunLoop.main.perform {
-            MainActor.assumeIsolated { _ = menu.popUp(positioning: nil, at: at, in: nil) }
+        waiting = (menu, at)
+        RunLoop.main.perform { [weak self] in
+            MainActor.assumeIsolated { self?.popUp() }
         }
+    }
+
+    private func popUp() {
+        guard let (menu, at) = waiting else { return }
+        waiting = nil
+        menu.popUp(positioning: nil, at: at, in: nil)
     }
 
     @objc private func choose(_ sender: NSMenuItem) {

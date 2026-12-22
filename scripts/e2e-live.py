@@ -574,12 +574,16 @@ try:
         helper.stdin.write(line + "\n")
         helper.stdin.flush()
 
+    def same(a, b):
+        """One folder, however the path is written (/var or /private/var, é as one character or two)."""
+        return os.path.exists(a) and os.path.samefile(a, b)
+
     def where(want):
         """The folder the Open or Save window is in, once it is `want` or after 3 s."""
         for _ in range(30):
             tell("where")
             got = helper.stdout.readline().strip()
-            if got == want:
+            if same(got, want):
                 break
             time.sleep(0.1)
         return got
@@ -603,7 +607,7 @@ try:
             jumped = paneler("folders", "jump", str(t), "--app", "paneler-e2e-window")
             times.append(round((time.time() - began) * 1000))
             got = where(str(t))
-            check(f"folders jump sends the {kind} window to “{t.name}”", got == str(t) and jumped["confirmed"] is True, json.dumps([got, jumped]))
+            check(f"folders jump sends the {kind} window to “{t.name}”", same(got, t) and jumped["confirmed"] is True, json.dumps([got, jumped]))
         print(f"        ({kind}: {times} ms, the command included)")
         tell("cancel")
         time.sleep(0.6)
@@ -613,7 +617,7 @@ try:
         subprocess.run(["open", "-a", "Finder", str(targets[2])], check=True)
         for _ in range(30):
             time.sleep(0.2)
-            hits = [f for f in paneler("folders", "status")["finder"] if f["path"] == str(targets[2])]
+            hits = [f for f in paneler("folders", "status")["finder"] if same(f["path"], targets[2])]
             if hits:
                 finder_id = hits[0]["window"]
                 break
@@ -627,7 +631,7 @@ try:
             tell("sheet")
             time.sleep(1.2)
             paneler("folders", "jump", "--finder-window", str(finder_id), "--app", "paneler-e2e-window")
-            check("folders jump --finder-window goes to that window's folder", where(str(targets[2])) == str(targets[2]), where(str(targets[2])))
+            check("folders jump --finder-window goes to that window's folder", same(where(str(targets[2])), targets[2]))
             paneler("folders", "jump", str(targets[0]), "--app", "paneler-e2e-window")
             f = window_frame(finder_id)
             spot = [str(f["x"] + f["w"] - 60), str(f["y"] + f["h"] - 70)]
@@ -635,15 +639,15 @@ try:
             subprocess.run(click, check=True)
             time.sleep(1.5)
             tell("where")
-            check("with folder jumping off, clicking Finder does nothing", helper.stdout.readline().strip() == str(targets[0]))
+            check("with folder jumping off, clicking Finder does nothing", same(helper.stdout.readline().strip(), targets[0]))
             paneler("folders", "set", "--enabled", "on")
             subprocess.run([str(KEY_BIN), "--front", "--pid", str(wpid)], check=True)
             time.sleep(0.5)
             subprocess.run(click, check=True)
             got = where(str(targets[2]))
-            check("clicking a Finder window sends the Save window to its folder", got == str(targets[2]), got)
+            check("clicking a Finder window sends the Save window to its folder", same(got, targets[2]), got)
             recent = [r["path"] for r in paneler("folders", "status")["recent"]]
-            check("recent folders list the jumps, newest first", recent[0] == str(targets[2]) and len(recent) == len(set(recent)), json.dumps(recent))
+            check("recent folders list the jumps, newest first", same(recent[0], targets[2]) and len(recent) == len(set(recent)), json.dumps(recent))
             paneler("folders", "forget")
             check("folders forget clears them", paneler("folders", "status")["recent"] == [])
             tell("cancel")

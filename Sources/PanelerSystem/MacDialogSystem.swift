@@ -78,23 +78,31 @@ extension MacWindowSystem: DialogSystem {
     public func send(_ dialog: FileDialog, to folder: String) throws -> Bool {
         try requireTrust()
         let pid = dialog.pid, all = panels(pid)
-        guard let panel = all.first(where: { $0.kind == dialog.kind && readFrame($0.element) == dialog.frame }) ?? all.first else {
-            throw PanelerError(.noDialog, "\(dialog.app)'s Open or Save window is gone.")
+        // Exactly the window that was found: never another one of the app's.
+        guard let panel = all.first(where: { $0.kind == dialog.kind && readFrame($0.element) == dialog.frame }) else {
+            throw PanelerError(.noDialog, "\(dialog.app)'s Open or Save window closed or moved.", hint: "Try again.")
         }
         try bringToFront(pid, app: dialog.app, allWindows: false)
         try focus(panel, pid: pid, app: dialog.app)
 
         // Go to Folder opens over the window, or as a window of its own.
-        func pathField() -> AXUIElement? {
-            for root in [panel.element] + ((copy(element(app: pid), kAXWindowsAttribute) as? [AXUIElement]) ?? []) {
+        func pathField(in roots: [AXUIElement]) -> AXUIElement? {
+            for root in roots {
                 if let f = first(in: root, depth: 5, most: 400, where: { self.text($0, kAXIdentifierAttribute) == ID.path }) { return f }
             }
             return nil
         }
-        var field = pathField()
+        func anyPathField() -> AXUIElement? {
+            pathField(in: [panel.element] + ((copy(element(app: pid), kAXWindowsAttribute) as? [AXUIElement]) ?? []))
+        }
+        var field = pathField(in: [panel.element])
         if field == nil {
+            // One already open elsewhere in the app belongs to another window.
+            guard anyPathField() == nil else {
+                throw PanelerError(.dialogFailed, "\(dialog.app) already has Go to Folder open.", hint: "Close it, then try again.")
+            }
             try press(Self.keyCode(for: "g", fallback: CGKeyCode(kVK_ANSI_G)), [.maskCommand, .maskShift], in: pid, app: dialog.app)
-            _ = wait(2) { field = pathField(); return field != nil }
+            _ = wait(2) { field = anyPathField(); return field != nil }
         }
         guard let field else {
             throw PanelerError(.dialogFailed, "\(dialog.app)'s window didn't open Go to Folder.", hint: "Try again, or press ⌘⇧G in it yourself.")
@@ -104,8 +112,8 @@ extension MacWindowSystem: DialogSystem {
             closeGoTo(field, pid: pid, app: dialog.app)
             throw PanelerError(.dialogFailed, "\(dialog.app)'s window didn't take the folder.")
         }
-        try press(CGKeyCode(kVK_Return), [], in: pid, app: dialog.app)
-        guard wait(3, { self.text(field, kAXRoleAttribute) == nil }) else {
+        try press(CGKeyCode(kVK_Return), [], in: pid, app: dialog.app, field: field)
+        guard wait(3, { self.isGone(field) }) else {
             closeGoTo(field, pid: pid, app: dialog.app)
             throw PanelerError(.dialogFailed, "\(dialog.app)'s window didn't go to the folder.")
         }
@@ -119,11 +127,16 @@ extension MacWindowSystem: DialogSystem {
         }
     }
 
-    /// Escape, only while Go to Folder is still open: with it gone, Escape
+    /// Escape, only while Go to Folder has the keyboard: with it gone, Escape
     /// would cancel the person's Open or Save window.
     private func closeGoTo(_ field: AXUIElement, pid: pid_t, app: String) {
-        guard text(field, kAXRoleAttribute) != nil else { return }
-        try? press(CGKeyCode(kVK_Escape), [], in: pid, app: app)
+        try? press(CGKeyCode(kVK_Escape), [], in: pid, app: app, field: field)
+    }
+
+    /// Gone, and not just slow to answer.
+    private func isGone(_ el: AXUIElement) -> Bool {
+        var v: CFTypeRef?
+        return AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &v) == .invalidUIElement
     }
 
     /// Keys go to the app's focused window, so an app with several windows
@@ -131,8 +144,7 @@ extension MacWindowSystem: DialogSystem {
     private func focus(_ panel: Panel, pid: pid_t, app: String) throws {
         let appElement = element(app: pid)
         func focused() -> Bool {
-            // An app that doesn't say (nil) has the dialog as its only front window.
-            guard let v = copy(appElement, kAXFocusedWindowAttribute), CFGetTypeID(v) == AXUIElementGetTypeID() else { return true }
+            guard let v = copy(appElement, kAXFocusedWindowAttribute) else { return false }
             return CFEqual(v, panel.element) || CFEqual(v, panel.host)
         }
         if focused() { return }
@@ -143,10 +155,17 @@ extension MacWindowSystem: DialogSystem {
         }
     }
 
-    /// One key press, only while the app is in front: keys go to whichever is.
-    private func press(_ code: CGKeyCode, _ flags: CGEventFlags, in pid: pid_t, app: String) throws {
+    /// One key press, only while the app is in front, since keys go to
+    /// whichever is. With `field`, only while that field has the keyboard:
+    /// without it, Return would press Open or Save, and Escape Cancel.
+    private func press(_ code: CGKeyCode, _ flags: CGEventFlags, in pid: pid_t, app: String, field: AXUIElement? = nil) throws {
         guard Self.frontmost()?.processIdentifier == pid else {
             throw PanelerError(.dialogFailed, "Another app came to the front, so Paneler stopped before typing.", hint: "Try again with \(app) in front.")
+        }
+        if let field {
+            guard wait(0.3, { self.copy(self.element(app: pid), kAXFocusedUIElementAttribute).map { CFEqual($0, field) } ?? false }) else {
+                throw PanelerError(.dialogFailed, "Go to Folder in \(app) lost the keyboard, so Paneler stopped before typing.", hint: "Try again.")
+            }
         }
         let source = CGEventSource(stateID: .hidSystemState)
         for down in [true, false] {
@@ -187,8 +206,19 @@ extension MacWindowSystem: DialogSystem {
         guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else { return [] }
         return elements(of: element(app: finder.processIdentifier)).compactMap { w in
             // Without a number there's no telling which window was clicked.
-            guard let number = Self.number(of: w), id == nil || number == id else { return nil }
-            return read(finderWindow: w, number: number)
+            guard let number = Self.number(of: w), id == nil || number == id,
+                  (copy(w, kAXMinimizedAttribute) as? Bool) != true else { return nil }
+            var now = read(finderWindow: w, number: number)
+            guard id != nil else { return now }
+            // The click that named this window can also have changed its
+            // folder (the sidebar, a tab): read until two reads agree.
+            for _ in 0..<8 {
+                Thread.sleep(forTimeInterval: 0.1)
+                let again = read(finderWindow: w, number: number)
+                if again == now { break }
+                now = again
+            }
+            return (copy(w, kAXMinimizedAttribute) as? Bool) == true ? nil : now
         }
     }
 
@@ -220,12 +250,11 @@ extension MacWindowSystem: DialogSystem {
         }
         var found: [String] = []
         for root in roots {
-            var queue = [root], next = 0, here = 0
-            while next < queue.count, next < 500, here < 60 {
-                for kid in children(queue[next]) {
-                    if let p = path(kid) { found.append(p); here += 1 } else { queue.append(kid) }
-                }
-                next += 1
+            // Depth first: row by row, so a list of thousands is read from its top.
+            var stack = [root], visited = 0, here = 0
+            while let el = stack.popLast(), visited < 500, here < 60 {
+                visited += 1
+                if let p = path(el) { found.append(p); here += 1 } else { stack += children(el).reversed() }
             }
         }
         return found

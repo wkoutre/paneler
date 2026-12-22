@@ -146,7 +146,7 @@ Paneler writes it; you can also edit it by hand, and Paneler picks up the change
 
 ## Security
 
-Paneler moves windows, and presses or types in other apps only when you pick a hint, a `paneler ui` command asks, or folder jumping (off by default) sends an Open or Save window to a folder; it never does in System Settings or permission and password prompts. It is not sandboxed, because macOS doesn't allow Accessibility from the sandbox. The `paneler` command reaches the app through a socket only your user can open, and the app checks the caller's user id. `paneler.json` is written readable only by you, and Paneler refuses one another user could change. See [SECURITY.md](SECURITY.md).
+Paneler moves windows, and presses or types in other apps only when you pick a hint, a `paneler ui` command asks, or folder jumping (off by default) or `paneler folders jump` sends an Open or Save window to a folder; it never does in System Settings or permission and password prompts. It is not sandboxed, because macOS doesn't allow Accessibility from the sandbox. The `paneler` command reaches the app through a socket only your user can open, and the app checks the caller's user id. `paneler.json` is written readable only by you, and Paneler refuses one another user could change. See [SECURITY.md](SECURITY.md).
 
 ## Support Paneler
 

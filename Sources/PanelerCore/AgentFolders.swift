@@ -55,13 +55,13 @@ extension Agent {
         var dialog: FileDialog?
         var finder: [FolderView] = []
         do {
-            dialog = try targetDialog(input)
             let windows = try dialogs.finderWindows(id: nil)
-            finder = windows.compactMap { w in w.folder(name: FolderPath.name).map { FolderView($0, window: w.id) } }
+            finder = windows.compactMap { w in w.folder(name: FolderPath.name).map { FolderView(FolderPath.full($0), window: w.id) } }
             if finder.count < windows.count {
                 notes.append("\(windows.count - finder.count) Finder window(s) don't show which folder they are in: a search, Recents, or an empty folder with Finder's path bar off.")
             }
-        } catch let e as PanelerError where e.code == .noDialog {
+            dialog = try targetDialog(input)
+        } catch let e as PanelerError where e.code == .noDialog || e.code == .badInput {
             notes.append(e.message)
         } catch let e as PanelerError where e.code == .noAccessibility {
             notes.append(e.description)
@@ -141,7 +141,8 @@ extension Agent {
     func targetDialog(_ input: Input) throws -> FileDialog {
         let pid = try input.int("pid").map(Int32.init), app = try input.string("app")
         let found = try dialogs.fileDialogs(pid: pid, app: app)
-        if let d = found.first(where: \.front) ?? (found.count == 1 ? found[0] : nil) { return d }
+        // An app's own windows are listed front first.
+        if let d = found.first(where: \.front) ?? (Set(found.map(\.pid)).count == 1 ? found[0] : nil) { return d }
         if found.isEmpty {
             throw PanelerError(.noDialog, "No app shows an Open or Save window Paneler can use.",
                                hint: "Open one first. Some apps draw their own file window, which Paneler leaves alone.")
