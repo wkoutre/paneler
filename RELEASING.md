@@ -18,7 +18,7 @@ Run these on the Mac that holds the Developer ID certificate, from a Paneler che
 
 Merge a PR. The version is the newest tag's patch plus one (`scripts/release-version.sh`), or `Info.plist`'s version when a PR raised it above every tag with `scripts/set-version.sh minor`. Nothing is committed to `main`: `Info.plist` is only a floor, so a local `make build` shows the floor, not the latest release. The build runs beside the tests and uploads a **draft** release that no installed copy sees; once both pass, the draft is published and GitHub creates the `vX.Y.Z` tag on the tested commit.
 
-A failed run opens a `release-failure` issue with a link to it, and leaves no tag, only the draft. Fix the cause, then **Re-run failed jobs**; the rerun, or the next merge, ships the same version number and replaces the draft's files. The next release that ships closes the issue.
+A failed run opens a `release-failure` issue with a link to it, and leaves no tag, only the draft. Fix the cause, then **Re-run failed jobs**; the rerun, or the next merge, ships the same version number and replaces the draft's files. The next release that ships closes the issue. If publishing itself was refused because `main` moved while the release changed a workflow file, a rerun keeps failing: use **Actions › release › Run workflow** with publish checked, which ships from the new tip.
 
 ## Dry run
 
