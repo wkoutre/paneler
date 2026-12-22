@@ -106,6 +106,12 @@ func bringToFront(_ pid: pid_t) -> Bool {
     return front() == pid
 }
 
+/// Keys go to whatever is in front, so check again right before each one.
+func stillFront(_ pid: pid_t) {
+    RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail("another app came to the front; no key sent") }
+}
+
 func wait(_ seconds: Double, _ test: () -> Bool) -> Double? {
     let start = Date()
     repeat {
@@ -182,6 +188,7 @@ case "jump":
     let start = Date()
     guard bringToFront(pid) else { fail("the app didn't come to the front") }
     let frontMs = Date().timeIntervalSince(start) * 1000
+    stillFront(pid)
     key(5, [.maskCommand, .maskShift]) // ⌘⇧G
     // The "Go to Folder" field: a sheet on the dialog, or a window of its own.
     var field: AXUIElement?
@@ -196,7 +203,8 @@ case "jump":
     guard let field, let opened else { fail("Go to Folder didn't open within 2 s") }
     let set = AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, folder as CFString)
     let took = wait(1) { str(field, kAXValueAttribute) == folder }
-    guard set == .success, took != nil else { key(53); fail("the path didn't go in (AXError \(set.rawValue), shows \(str(field, kAXValueAttribute) ?? "nothing"))") }
+    guard set == .success, took != nil else { stillFront(pid); key(53); fail("the path didn't go in (AXError \(set.rawValue), shows \(str(field, kAXValueAttribute) ?? "nothing"))") }
+    stillFront(pid)
     key(36) // Return
     guard let closed = wait(3, { str(field, kAXRoleAttribute) == nil }) else { fail("Go to Folder stayed open after Return") }
     let total = Date().timeIntervalSince(start) * 1000
