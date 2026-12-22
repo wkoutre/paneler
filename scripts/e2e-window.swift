@@ -4,6 +4,10 @@
 // and keyboard hints checks: "Press Me" and "Reset" change the window's title
 // (which `paneler windows list` reads back), a "Notes" field and a
 // "Remember" checkbox.
+// For the folder jumping checks it takes commands on stdin, one a line: "open",
+// "save" and "sheet" show macOS's own Open window, Save window and Save sheet,
+// "where" prints the folder the shown one is in, "cancel" closes it. Nothing is
+// ever opened or saved.
 //   swiftc scripts/e2e-window.swift -o .build/paneler-e2e-window
 import AppKit
 
@@ -35,10 +39,27 @@ NSLayoutConstraint.activate([
     notes.widthAnchor.constraint(equalToConstant: 160),
 ])
 
+var panel: NSSavePanel?
+@MainActor func command(_ line: String) {
+    switch line {
+    case "open", "save", "sheet":
+        let p = line == "open" ? NSOpenPanel() : NSSavePanel()
+        p.directoryURL = URL(fileURLWithPath: "/Users/Shared")
+        p.nameFieldStringValue = "paneler e2e name"
+        panel = p
+        if line == "sheet" { p.beginSheetModal(for: window) { _ in panel = nil } } else { p.begin { _ in panel = nil } }
+    case "where":
+        print(panel?.directoryURL?.resolvingSymlinksInPath().path ?? "none")
+        fflush(stdout)
+    case "cancel": panel?.cancel(nil)
+    default: break
+    }
+}
+
 window.makeKeyAndOrderFront(nil)
 app.activate()
 DispatchQueue.global().async {
-    while let _ = readLine() {}
+    while let line = readLine() { DispatchQueue.main.async { command(line) } }
     exit(0)
 }
 DispatchQueue.main.asyncAfter(deadline: .now() + 600) { exit(0) }

@@ -49,6 +49,7 @@ struct PageContent: View {
         case .layouts: LayoutsPane(model: model)
         case .displays: DisplaysPane(model: model)
         case .hints: HintsPane(model: model)
+        case .folders: FoldersPane(model: model)
         case .health: HealthPane(model: model, actions: actions)
         case .general: GeneralPane(model: model, actions: actions)
         case .agents: AgentsPane(model: model)
@@ -88,6 +89,7 @@ extension Page {
         case .layouts: DS.Palette.tileTeal
         case .displays, .agents: DS.Palette.tileViolet
         case .hints: DS.Palette.tileNeutral
+        case .folders: DS.Palette.tileTeal
         case .health: DS.Palette.tileRose
         case .general, .changelog: DS.Palette.tileNeutral
         }
@@ -103,7 +105,7 @@ struct NavColumn: View {
         VStack(alignment: .leading, spacing: DS.Space.space4) {
             NavHeader(model: model)
             VStack(alignment: .leading, spacing: DS.Space.space1) {
-                ForEach([Page.positions, .zones, .layouts, .displays, .hints]) { NavRow(model: model, page: $0) }
+                ForEach([Page.positions, .zones, .layouts, .displays, .hints, .folders]) { NavRow(model: model, page: $0) }
             }
             VStack(alignment: .leading, spacing: DS.Space.space1) {
                 ForEach([Page.health, .general, .agents, .changelog]) { NavRow(model: model, page: $0) }

@@ -26,6 +26,7 @@ PANELER = APP / "Contents/Helpers/paneler"
 WINDOW_BIN = ROOT / ".build/paneler-e2e-window"
 DRAG_BIN = ROOT / ".build/paneler-e2e-drag"
 KEY_BIN = ROOT / ".build/paneler-e2e-key"
+CLICK_BIN = ROOT / ".build/paneler-e2e-click"
 TRACE_BIN = ROOT / ".build/paneler-e2e-trace"
 
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -75,7 +76,7 @@ try:
     # Each tool is one script plus the shared guard, compiled as one file
     # (swiftc allows top-level code only in a single-file program).
     guard = (ROOT / "scripts/e2e-guard.swift").read_text()
-    for name, out in (("e2e-drag", DRAG_BIN), ("e2e-key", KEY_BIN)):
+    for name, out in (("e2e-drag", DRAG_BIN), ("e2e-key", KEY_BIN), ("e2e-click", CLICK_BIN)):
         src = ROOT / f".build/paneler-{name}.swift"
         src.write_text(guard + "\n" + (ROOT / f"scripts/{name}.swift").read_text())
         subprocess.run(["swiftc", "-O", str(src), "-o", str(out)], check=True)
@@ -95,7 +96,7 @@ try:
               " Privacy & Security > Accessibility, then run again.")
         sys.exit(2)
 
-    procs.append(subprocess.Popen([str(WINDOW_BIN)], stdin=subprocess.PIPE))
+    procs.append(subprocess.Popen([str(WINDOW_BIN)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True))
     wid = None
     for _ in range(50):
         wins = paneler("windows", "list", "--app", "paneler-e2e-window")
@@ -564,6 +565,92 @@ try:
         time.sleep(0.5)
     check("keyboard hints: typing a label in lower case clicks its control", shown["shown"] is True and label is not None and title() == "paneler-e2e pressed",
           f"label {label}, title {title()}")
+
+    # Folder jumping: macOS's own Open and Save windows, shown by the test
+    # window, and a Finder window on a folder of the test's own.
+    helper = next(p for p in procs if p.args == [str(WINDOW_BIN)])
+
+    def tell(line):
+        helper.stdin.write(line + "\n")
+        helper.stdin.flush()
+
+    def where(want):
+        """The folder the Open or Save window is in, once it is `want` or after 3 s."""
+        for _ in range(30):
+            tell("where")
+            got = helper.stdout.readline().strip()
+            if got == want:
+                break
+            time.sleep(0.1)
+        return got
+
+    folders = Path(tempfile.mkdtemp(prefix="paneler-folders-")).resolve()
+    targets = [folders / n for n in ("Plain", "With space and é", "Finder one")]
+    for t in targets:
+        t.mkdir()
+        (t / "a file.txt").write_text("e2e")
+    fs = paneler("folders", "status")
+    check("folder jumping is off by default", fs["enabled"] is False and fs["finderClick"] is True, json.dumps(fs)[:300])
+    code, text = paneler("folders", "jump", str(targets[0]), "--app", "paneler-e2e-window", ok=False)
+    check("a jump with no Open or Save window is refused with NO_DIALOG", code != 0 and "NO_DIALOG" in text, text)
+    for kind in ("open", "save", "sheet"):
+        subprocess.run([str(KEY_BIN), "--front", "--pid", str(wpid)], check=True)
+        tell(kind)
+        time.sleep(1.2)
+        times = []
+        for t in targets[:2]:
+            began = time.time()
+            jumped = paneler("folders", "jump", str(t), "--app", "paneler-e2e-window")
+            times.append(round((time.time() - began) * 1000))
+            got = where(str(t))
+            check(f"folders jump sends the {kind} window to “{t.name}”", got == str(t) and jumped["confirmed"] is True, json.dumps([got, jumped]))
+        print(f"        ({kind}: {times} ms, the command included)")
+        tell("cancel")
+        time.sleep(0.6)
+
+    finder_id = None
+    try:
+        subprocess.run(["open", "-a", "Finder", str(targets[2])], check=True)
+        for _ in range(30):
+            time.sleep(0.2)
+            hits = [f for f in paneler("folders", "status")["finder"] if f["path"] == str(targets[2])]
+            if hits:
+                finder_id = hits[0]["window"]
+                break
+        check("folders status names the folder a Finder window shows", finder_id is not None, json.dumps(paneler("folders", "status"))[:600])
+        if finder_id is not None:
+            paneler("move", "--window", str(finder_id), "--x", "50", "--y", "0", "--w", "50", "--h", "60", "--unit", "percent",
+                    "--area", "visible", "--display", "e2e")
+            paneler("move", "--window", str(wid), "--x", "0", "--y", "60", "--w", "30", "--h", "35", "--unit", "percent",
+                    "--area", "visible", "--display", "e2e")
+            subprocess.run([str(KEY_BIN), "--front", "--pid", str(wpid)], check=True)
+            tell("sheet")
+            time.sleep(1.2)
+            paneler("folders", "jump", "--finder-window", str(finder_id), "--app", "paneler-e2e-window")
+            check("folders jump --finder-window goes to that window's folder", where(str(targets[2])) == str(targets[2]), where(str(targets[2])))
+            paneler("folders", "jump", str(targets[0]), "--app", "paneler-e2e-window")
+            f = window_frame(finder_id)
+            spot = [str(f["x"] + f["w"] - 60), str(f["y"] + f["h"] - 70)]
+            click = [str(CLICK_BIN), *spot, "--window", str(finder_id)]
+            subprocess.run(click, check=True)
+            time.sleep(1.5)
+            tell("where")
+            check("with folder jumping off, clicking Finder does nothing", helper.stdout.readline().strip() == str(targets[0]))
+            paneler("folders", "set", "--enabled", "on")
+            subprocess.run([str(KEY_BIN), "--front", "--pid", str(wpid)], check=True)
+            time.sleep(0.5)
+            subprocess.run(click, check=True)
+            got = where(str(targets[2]))
+            check("clicking a Finder window sends the Save window to its folder", got == str(targets[2]), got)
+            recent = [r["path"] for r in paneler("folders", "status")["recent"]]
+            check("recent folders list the jumps, newest first", recent[0] == str(targets[2]) and len(recent) == len(set(recent)), json.dumps(recent))
+            paneler("folders", "forget")
+            check("folders forget clears them", paneler("folders", "status")["recent"] == [])
+            tell("cancel")
+    finally:
+        if finder_id is not None:
+            subprocess.run([str(CLICK_BIN), "--close", "--window", str(finder_id)])
+        subprocess.run(["rm", "-rf", str(folders)])
 finally:
     for p in reversed(procs):
         p.terminate()

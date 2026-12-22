@@ -368,15 +368,16 @@ const layouts = Cli.create('layouts', {
   .command('remove', { description: 'Remove a layout', args: layoutArg, run: (c) => core('layouts.remove', c.args) })
   .command(layoutShortcut)
 
-const action = z.enum(['next-display', 'previous-display', 'save-layout', 'show-hints'])
+const action = z.enum(['next-display', 'previous-display', 'save-layout', 'show-hints', 'choose-folder'])
   .describe(
     'next-display or previous-display: move the front window to the next or previous display (left to right, wrapping), keeping its place and share of the screen. ' +
       'save-layout: open the Save Layout window, which updates a layout with the windows as they are now or saves them as a new one (`paneler layouts save` does the same from here). ' +
-      'show-hints: label every control in the window in front; typing a label presses it (`paneler ui hints` does the same from here)',
+      'show-hints: label every control in the window in front; typing a label presses it (`paneler ui hints` does the same from here). ' +
+      'choose-folder: over an Open or Save window, a menu of your folders to send it to (needs `paneler folders set --enabled on`)',
   )
 
 const shortcuts = Cli.create('shortcuts', {
-  description: 'Every shortcut, and the shortcuts for Paneler\'s own actions (next-display, previous-display, save-layout, show-hints). Positions and layouts set theirs with their own `shortcut set`',
+  description: 'Every shortcut, and the shortcuts for Paneler\'s own actions (next-display, previous-display, save-layout, show-hints, choose-folder). Positions and layouts set theirs with their own `shortcut set`',
 })
   .command('check', {
     description: 'Problems with shortcuts: invalid, used twice, a macOS shortcut, or held by another app. Covers positions, layouts and actions',
@@ -520,6 +521,51 @@ const zones = Cli.create('zones', {
       const { 'dry-run': dryRun, ...rest } = c.options
       return core('zones.drop', { ...rest, dryRun })
     },
+  })
+
+const folderArg = z.object({ path: z.string().describe('The folder, e.g. ~/Downloads') })
+
+const folders = Cli.create('folders', {
+  description:
+    'Folder jumping: send the Open or Save window an app shows to a folder open in Finder, a favorite or a recent one. Off by default. ' +
+    'While it is on, clicking a Finder window sends the Open or Save window in front to that folder. ' +
+    'It works in apps that use macOS\'s own Open and Save windows; apps that draw their own (GIMP, many Java apps) are left alone. It never presses Open, Save or Cancel',
+})
+  .command('status', {
+    description: 'Whether it is on, your favorites, recent folders, the folders open in Finder, and the Open or Save window showing now',
+    options: z.object({ app: z.string().optional().describe('Look only at this app, by name or bundle id') }),
+    run: (c) => core('folders.status', c.options),
+  })
+  .command('set', {
+    description: 'Turn folder jumping on or off, or whether clicking a Finder window jumps',
+    options: z.object({
+      enabled: onOff.optional().describe('Folder jumping (default off)'),
+      'finder-click': onOff.optional().describe('Clicking a Finder window sends the Open or Save window in front to its folder (default on)'),
+    }),
+    run: (c) => core('folders.set', {
+      enabled: c.options.enabled === undefined ? undefined : c.options.enabled === 'on',
+      finderClick: c.options['finder-click'] === undefined ? undefined : c.options['finder-click'] === 'on',
+    }),
+  })
+  .command('add', { description: 'Add a favorite folder', args: folderArg, run: (c) => core('folders.add', { path: absolute(c.args.path) }) })
+  .command('remove', { description: 'Remove a favorite folder (the folder itself is untouched)', args: folderArg, run: (c) => core('folders.remove', { path: absolute(c.args.path) }) })
+  .command('forget', { description: 'Clear the recent folders', run: () => core('folders.forget') })
+  .command('jump', {
+    description:
+      'Send the Open or Save window showing now to a folder. Without a path: the folder of the front Finder window. ' +
+      'Brings the window\'s app to the front, and works with folder jumping off too',
+    args: z.object({ path: z.string().optional().describe('The folder, e.g. ~/Downloads') }),
+    options: z.object({
+      app: z.string().optional().describe('The app showing the window, by name or bundle id (default: the app in front, else the only one showing)'),
+      'finder-window': z.number().int().optional().describe('Take the folder from this Finder window (ids from `paneler folders status`)'),
+      'dry-run': z.boolean().optional().describe('Say which window and folder, without changing anything'),
+    }),
+    run: (c) => core('folders.jump', {
+      path: c.args.path === undefined ? undefined : absolute(c.args.path),
+      app: c.options.app,
+      finderWindow: c.options['finder-window'],
+      dryRun: c.options['dry-run'],
+    }),
   })
 
 const animation = Cli.create('animation', {
@@ -757,10 +803,11 @@ export const cli = Cli.create('paneler', {
     'it holds a frame (x, y, w, h) for each display, and can hold several frames on one display, which pressing the shortcut again steps through. ' +
     'A display key is the name you give a display (like "studio"). ' +
     'A layout remembers where each app\'s windows go for a set of displays, and puts them all back with one shortcut. ' +
-    'Actions are Paneler\'s own shortcuts: next-display and previous-display move the front window to another display, save-layout opens the Save Layout window, and show-hints labels every control in the window in front (`paneler shortcuts set`). ' +
+    'Actions are Paneler\'s own shortcuts: next-display and previous-display move the front window to another display, save-layout opens the Save Layout window, show-hints labels every control in the window in front, and choose-folder lists your folders over an Open or Save window (`paneler shortcuts set`). ' +
     'Other apps\' controls: `paneler ui list --app Mail` lists every button, link and field as text, `paneler ui press "Send" --app Mail` presses one, and `paneler ui type` types into a field (`paneler ui`). ' +
     'Drag to snap: a window let go of at a screen edge, or over a drop zone (a position marked with `paneler zones add`), snaps there (`paneler zones`); drag a snapped window away and it gets back the size it had before (`paneler windows restore` does the same). ' +
     'Snapped windows can glide to their place instead of jumping (`paneler animation set --enabled on`). ' +
+    'Open and Save windows can jump to a folder open in Finder, a favorite or a recent one (`paneler folders`, off by default). ' +
     'To set Paneler up for someone: run `paneler doctor`, then `paneler displays list`, then add positions with `paneler positions add` and `paneler positions frame set`, ' +
     'or capture where a window is now with `paneler positions capture`. ' +
     'Everything the Paneler window can do: displays, positions, frames, shortcuts, snapping and moving windows, and syncing paneler.json between Macs. ' +
@@ -841,6 +888,7 @@ export const cli = Cli.create('paneler', {
   .command(shortcuts)
   .command(zones)
   .command(animation)
+  .command(folders)
   .command(config)
   .command(sync)
   .command(login)

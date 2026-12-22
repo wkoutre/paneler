@@ -60,6 +60,12 @@ final class FakeSystem: WindowSystem, @unchecked Sendable {
         focused = all.first!.id
     }
 
+    var openDialogs: [FileDialog] = []
+    var finder: [FinderWindow] = []
+    var sendError: PanelerError?
+    /// The app and folder of each jump.
+    var sent: [(Int32, String)] = []
+
     func displays() throws -> [DisplayInfo] { screens }
 
     func windows(app: String?) throws -> [WindowInfo] {
@@ -128,4 +134,24 @@ func agent(_ system: FakeSystem = FakeSystem(), config: PanelerConfig? = Fixture
 func call(_ a: Agent, _ command: String, _ input: [String: JSONValue] = [:]) -> [String: Any] {
     let data = a.handle(command, Input(input))
     return try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+}
+
+/// Open and Save windows and Finder windows in memory.
+extension FakeSystem: DialogSystem {
+    func fileDialogs(pid: Int32?, app: String?) throws -> [FileDialog] {
+        guard trusted else { throw PanelerError(.noAccessibility, "Paneler isn't allowed to move windows.") }
+        return openDialogs.filter { d in
+            (pid == nil || d.pid == pid) && (app == nil || d.app.localizedCaseInsensitiveContains(app!) || d.bundleID == app)
+        }
+    }
+
+    func send(_ dialog: FileDialog, to folder: String) throws -> Bool {
+        if let sendError { throw sendError }
+        sent.append((dialog.pid, folder))
+        return true
+    }
+
+    func finderWindows(id: UInt32?) throws -> [FinderWindow] {
+        id == nil ? finder : finder.filter { $0.id == id }
+    }
 }

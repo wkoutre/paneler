@@ -10,7 +10,10 @@ never touches real Paneler settings: every step uses a fresh `PANELER_HOME`
    layout checks move only the test window. The `paneler ui` and keyboard
    hints checks press, click and type only in the test window's own button,
    field and checkbox (the test window comes to the front for the typing and
-   the click, and the pointer moves for a moment).
+   the click, and the pointer moves for a moment). The folder jumping checks
+   show an Open window, a Save window and a Save sheet in the test window
+   (nothing is opened or saved), and open and close one Finder window on a
+   temporary folder.
 3. Screenshots for visual review. Paneler draws its own windows to PNGs (no
    Screen Recording permission needed) and quits:
    ```sh

@@ -346,7 +346,8 @@ extension MacWindowSystem: UISystem {
     /// front), and waits until macOS says it is. On macOS 27.2 neither
     /// setting AXFrontmost nor NSRunningApplication's activate does it alone
     /// (measured on a Mac mini); AXFrontmost followed by activate does.
-    func bringToFront(_ pid: pid_t, app name: String) throws {
+    /// `allWindows: false` raises only the app's main window, not all of them.
+    func bringToFront(_ pid: pid_t, app name: String, allWindows: Bool = true) throws {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, timeout)
         // Accessibility can name no app while a browser is in front, so the
@@ -362,7 +363,7 @@ extension MacWindowSystem: UISystem {
         // and the pair brings the app forward every time.
         AXUIElementSetAttributeValue(element(app: pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         let activate: @MainActor () -> Void = {
-            _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
+            _ = NSRunningApplication(processIdentifier: pid)?.activate(options: allWindows ? [.activateAllWindows] : [])
         }
         if Thread.isMainThread { MainActor.assumeIsolated(activate) } else { DispatchQueue.main.sync { MainActor.assumeIsolated(activate) } }
         let deadline = Date().addingTimeInterval(1.5)

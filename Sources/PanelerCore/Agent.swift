@@ -191,7 +191,7 @@ public final class Agent: @unchecked Sendable {
         "login.status", "login.set", "command.install",
         "updates.status", "updates.set", "updates.check", "updates.install",
         "import.btt", "support",
-    ] + tourCommands + uiCommands + changelogCommands + skillCommands
+    ] + tourCommands + uiCommands + changelogCommands + skillCommands + folderCommands
 
     /// Runs a command and returns the envelope as JSON bytes. Never throws.
     public func handle(_ command: String, _ input: Input) -> Data {
@@ -270,6 +270,7 @@ public final class Agent: @unchecked Sendable {
         case "import.btt": return try importBTT(input)
         case "tour.status", "tour.show", "tour.done", "tour.reset": return try tour(command, input)
         case "ui.list", "ui.press", "ui.type", "ui.hints": return try uiCommand(command, input)
+        case "folders.status", "folders.set", "folders.add", "folders.remove", "folders.forget", "folders.jump": return try folderCommand(command, input)
         case "changelog.list": return try changelogList(input)
         case "agent-skill.status", "agent-skill.install", "agent-skill.remove": return try agentSkill(command, input)
         case "command.install": return try host.installCommand(shellPath: try input.string("path"))

@@ -2,7 +2,7 @@ import Foundation
 
 /// Paneler's own actions that aren't a position or a layout, each with a
 /// shortcut you assign: moving the front window to the next or previous
-/// display, saving the windows as a layout, and keyboard hints. Stored in paneler.json under
+/// display, saving the windows as a layout, keyboard hints, and the folder menu. Stored in paneler.json under
 /// "shortcuts", keyed by the raw value.
 public enum Action: String, CaseIterable, Codable, Sendable {
     case nextDisplay = "next-display"
@@ -13,6 +13,9 @@ public enum Action: String, CaseIterable, Codable, Sendable {
     /// Labels every control in the window you're using; typing a label
     /// presses it (`paneler ui hints`).
     case showHints = "show-hints"
+    /// Shows your folders as a menu over an Open or Save window; picking one
+    /// sends the window there (`paneler folders jump`).
+    case chooseFolder = "choose-folder"
 
     public var name: String {
         switch self {
@@ -20,6 +23,7 @@ public enum Action: String, CaseIterable, Codable, Sendable {
         case .previousDisplay: return "Move to Previous Display"
         case .saveLayout: return "Save or Update a Layout"
         case .showHints: return "Show Keyboard Hints"
+        case .chooseFolder: return "Choose a Folder"
         }
     }
 
@@ -29,7 +33,7 @@ public enum Action: String, CaseIterable, Codable, Sendable {
         switch self {
         case .nextDisplay: return DisplayStep.next.rawValue
         case .previousDisplay: return DisplayStep.previous.rawValue
-        case .saveLayout, .showHints: return nil
+        case .saveLayout, .showHints, .chooseFolder: return nil
         }
     }
 

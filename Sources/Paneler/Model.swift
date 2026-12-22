@@ -54,7 +54,7 @@ struct Health {
 
 /// The Settings window's pages, in sidebar order.
 enum Page: String, CaseIterable, Identifiable {
-    case positions, zones, layouts, displays, hints, health, general
+    case positions, zones, layouts, displays, hints, folders, health, general
     /// How to hand Paneler to a coding agent (AgentsPane).
     case agents
     /// Every release and what it changed (ChangelogPane).
@@ -74,6 +74,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .layouts: return "rectangle.3.group"
         case .displays: return "display.2"
         case .hints: return "keyboard"
+        case .folders: return "folder"
         case .health: return "stethoscope"
         case .general: return "gearshape"
         case .agents: return "terminal.fill"
@@ -141,6 +142,7 @@ final class Model: ObservableObject {
                 switch action {
                 case .saveLayout: self?.beginSavingLayout()
                 case .showHints: self?.showHints()
+                case .chooseFolder: self?.chooseFolder()
                 case .nextDisplay, .previousDisplay: self?.moveToDisplay(action)
                 }
             } else {
@@ -280,6 +282,77 @@ final class Model: ObservableObject {
                     if f.code == "NO_ACCESSIBILITY" { self.promptForAccessibility() }
                     Overlays.showHUD(f.guiText, isError: true)
                 }
+            }
+        }
+    }
+
+    // MARK: - Folder jumping
+
+    /// Where Paneler sent an Open or Save window lately, for the Folders page.
+    @Published var recentFolders: [String] = []
+    private let folderMenu = FolderMenu()
+
+    func refreshRecentFolders() {
+        let agent = self.agent
+        queue.async {
+            let folders = RecentFolders.load(from: agent.locations.local).folders
+            DispatchQueue.main.async { self.recentFolders = folders }
+        }
+    }
+
+    func forgetRecentFolders() {
+        run("folders.forget", reload: false) { [weak self] _ in self?.refreshRecentFolders() }
+    }
+
+    func addFavoriteFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.prompt = "Add"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        run("folders.add", ["path": .string(url.path)])
+    }
+
+    /// The choose-folder shortcut and the menu: your folders as a menu over
+    /// the Open or Save window showing now.
+    func chooseFolder() {
+        guard config.folders.isEnabled else {
+            Overlays.showHUD("Folder jumping is off. Turn it on in Settings › Folders.", isError: true)
+            return
+        }
+        run("folders.status", reload: false, showsErrors: false) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .failure(let f): Overlays.showHUD(f.guiText, isError: true)
+            case .success(let any):
+                guard let any, let json = try? JSONSerialization.data(withJSONObject: any),
+                      let status = try? JSONDecoder().decode(Agent.FoldersStatus.self, from: json) else { return }
+                guard let dialog = status.dialog else {
+                    if !AXIsProcessTrusted() { self.promptForAccessibility() }
+                    Overlays.showHUD(status.notes.first ?? "No app shows an Open or Save window.", isError: true)
+                    return
+                }
+                self.folderMenu.show(status, over: dialog) { [weak self] path in
+                    self?.jump(["path": .string(path), "pid": .number(Double(dialog.pid))])
+                }
+            }
+        }
+    }
+
+    /// A click on a Finder window, coming from another app. That app usually
+    /// shows no Open or Save window, and the click may have closed the Finder
+    /// window: then there was nothing to do.
+    func jumpToFinderWindow(_ window: CGWindowID, from pid: pid_t) {
+        jump(["finderWindow": .number(Double(window)), "pid": .number(Double(pid))], quietly: ["NO_DIALOG", "NO_WINDOW", "NO_ACCESSIBILITY", "PROTECTED_APP"])
+    }
+
+    /// Only problems show.
+    private func jump(_ input: [String: JSONValue], quietly: Set<String> = []) {
+        run("folders.jump", input, reload: false, showsErrors: false) { [weak self] result in
+            switch result {
+            case .success: self?.refreshRecentFolders()
+            case .failure(let f) where quietly.contains(f.code): break
+            case .failure(let f): Overlays.showHUD(f.guiText, isError: true)
             }
         }
     }

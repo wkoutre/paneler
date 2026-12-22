@@ -69,9 +69,9 @@ final class DragSnap {
             // by the first drag event it may have moved off this point (a
             // title bar is only a few points tall).
             var d = Drag(down: DragSnap.location(event))
-            if let (id, frame) = DragSnap.window(at: d.down) {
-                d.window = id
-                d.start = frame
+            if let w = DragSnap.window(at: d.down) {
+                d.window = w.id
+                d.start = w.frame
             }
             drag = d
         case .leftMouseDragged:
@@ -164,8 +164,8 @@ final class DragSnap {
         CGEvent(source: nil)?.location ?? .zero
     }
 
-    /// The frontmost ordinary window under `point` and its frame, unless it's Paneler's own.
-    static func window(at point: CGPoint) -> (CGWindowID, CGRect)? {
+    /// The frontmost ordinary window under `point`, its frame and its app, unless it's Paneler's own.
+    static func window(at point: CGPoint) -> (id: CGWindowID, frame: CGRect, owner: pid_t)? {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
             return nil
         }
@@ -177,9 +177,9 @@ final class DragSnap {
                   frame.contains(point) else { continue }
             // The topmost window there is the one being dragged; if it's
             // Paneler's, nothing is.
-            guard (info[kCGWindowOwnerPID as String] as? Int32) != me,
+            guard let owner = info[kCGWindowOwnerPID as String] as? pid_t, owner != me,
                   let id = info[kCGWindowNumber as String] as? CGWindowID else { return nil }
-            return (id, frame)
+            return (id, frame, owner)
         }
         return nil
     }

@@ -183,6 +183,13 @@ struct TourControlView: View {
                     .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary).fixedSize(horizontal: false, vertical: true)
                 if let e = model.lastError { Note(text: e, isError: true) }
             }
+        case .folderJump:
+            Card {
+                FolderJumpToggle(model: model)
+                if model.config.folders.isEnabled { ActionShortcutRow(model: model, action: .chooseFolder) }
+                if let e = model.lastError { Note(text: e, isError: true) }
+                Button("Open Folders") { actions.showSettings(.folders) }
+            }
         case .agentControls:
             Card {
                 Text("Ask your agent to try it").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)

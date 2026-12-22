@@ -340,6 +340,30 @@
       ]
     },
     {
+      "id": "folders",
+      "title": "Folder jumping",
+      "summary": "Send Open and Save windows straight to your folders.",
+      "symbol": "folder",
+      "tile": "tileTeal",
+      "tier": "more",
+      "page": "folders",
+      "steps": [
+        {
+          "id": "folder-jump",
+          "revision": 1,
+          "title": "Jump to a folder when you open or save",
+          "body": "While an app shows an Open or Save window, click a Finder window and the Open or Save window goes to that folder. A shortcut lists your open, favorite and recent folders to pick from instead. It works in apps that use macOS's own Open and Save windows, and it is off until you turn it on.",
+          "control": "folderJump",
+          "cli": "paneler folders set --enabled on",
+          "covers": {
+            "pages": ["folders"],
+            "commands": ["folders"],
+            "settings": ["FoldersView.settings.jumpsOnFinderClick", "FoldersView.model.config.folders.isEnabled"]
+          }
+        }
+      ]
+    },
+    {
       "id": "updates",
       "title": "Updates",
       "summary": "Paneler keeps itself up to date.",
