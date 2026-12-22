@@ -42,6 +42,8 @@ guard args.count >= 2 else { refuse("no point") }
 let at = CGPoint(x: args[0], y: args[1])
 let top = windows([.optionOnScreenOnly, .excludeDesktopElements]).first { ($0[kCGWindowLayer as String] as? Int) == 0 && bounds($0).contains(at) }
 guard (top?[kCGWindowNumber as String] as? Int32) == number else { refuse("another window is under \(at)") }
+// Something above ordinary windows there (a permission prompt, a menu) isn't in that check.
+guard owner(at: at) == (top?[kCGWindowOwnerPID as String] as? pid_t) else { refuse("something else is on top at \(at)") }
 for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
     CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .left)!.post(tap: .cghidEventTap)
     usleep(80_000)

@@ -612,7 +612,11 @@ try:
         tell("cancel")
         time.sleep(0.6)
 
+    def finder_windows():
+        return {w["id"] for w in paneler("windows", "list", "--app", "com.apple.finder")}
+
     finder_id = None
+    finder_before = finder_windows()
     try:
         subprocess.run(["open", "-a", "Finder", str(targets[2])], check=True)
         for _ in range(30):
@@ -652,8 +656,8 @@ try:
             check("folders forget clears them", paneler("folders", "status")["recent"] == [])
             tell("cancel")
     finally:
-        if finder_id is not None:
-            subprocess.run([str(CLICK_BIN), "--close", "--window", str(finder_id)])
+        for opened in finder_windows() - finder_before:
+            subprocess.run([str(CLICK_BIN), "--close", "--window", str(opened)])
         subprocess.run(["rm", "-rf", str(folders)])
 finally:
     for p in reversed(procs):
