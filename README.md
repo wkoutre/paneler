@@ -1,5 +1,9 @@
 # Paneler
 
+![Paneler in 20 seconds: a window gets its own exact spot on each display, one shortcut puts four scattered windows back, a window snaps left, right and full size, a letter on the keyboard presses a button, and three paneler commands run in a terminal](docs/media/paneler.gif)
+
+The snapping glides here because the snap animation is on. It is off by default.
+
 Paneler puts windows exactly where you want them. You define **positions**: a named place for a window, with one exact frame per display (and, if you like, per resolution), and a keyboard shortcut. Press the shortcut and the focused window snaps into that position on whichever display it is on. A position can hold more than one place on a display: press the shortcut again and the window moves to the next one.
 
 Everything Paneler does can be done from the `paneler` command, so a coding agent can set up and use your positions as well as you can. Your positions live in one file, `paneler.json`, which you can keep in iCloud Drive or Dropbox to share them between Macs.
