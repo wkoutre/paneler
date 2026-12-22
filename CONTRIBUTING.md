@@ -39,6 +39,10 @@ It needs a logged-in session and Accessibility allowed for `dist/Paneler.app`. I
 
 ## Pull requests
 
+Only the maintainer's account can open pull requests in this repository. For a bug or an idea, [open an issue](https://github.com/wkoutre/paneler/issues/new/choose); it helps just as much. The code is MIT licensed, so you can also fork it.
+
+The rules each change follows:
+
 - Squash-merged; the title becomes the release note (AGENTS.md, "The changelog").
 - Every change goes through CI: `swift-test` (Linux core and CLI tests, plus the macOS build), `zizmor` (workflow security) and `tour`.
 - A PR that changes the app or the command either changes `Tour/tour.json` or says why not on a `Tour:` line (AGENTS.md, "The tour"; docs/tour.md).
