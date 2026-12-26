@@ -22,14 +22,14 @@ struct AnimationSection: View {
                                                 set: { model.run("animation.set", ["duration": .number(Double($0))]) }),
                              options: AnimationSection.durations(including: settings.effectiveDuration),
                              title: AnimationSection.durationName)
-                        .frame(width: 170)
+                        .frame(width: DS.scaled(170))
                 }
                 SettingRow(title: "Style", detail: AnimationSection.detail(settings.effectiveEasing)) {
                     DSPicker(accessibility: "Animation style",
                              selection: Binding(get: { settings.effectiveEasing },
                                                 set: { model.run("animation.set", ["easing": .string($0.rawValue)]) }),
                              options: Easing.allCases, title: \.name)
-                        .frame(width: 170)
+                        .frame(width: DS.scaled(170))
                 }
             }
         } footer: {

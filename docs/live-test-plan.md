@@ -29,6 +29,10 @@ never touches real Paneler settings: every step uses a fresh `PANELER_HOME`
    wait $app   # it quits by itself after the last picture (about 2 minutes)
    ls "$shots"; cat "$shots/fit.txt"
    ```
+   Then the same again in a new `$home` and `$shots`, at the largest text
+   size: `echo '{"textSize": "largest"}' > "$home/local.json"` before the
+   app starts. And again with `"small"`.
+
    The Settings shots are at the window's smallest width with every
    position's places open. `fit.txt` must say "fits" on every line (each
    page, `layout-card-wide`, and each `save-layout-*` step, measured with a

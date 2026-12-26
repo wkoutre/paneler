@@ -11,12 +11,37 @@ import SwiftUI
 extension DS {
     /// Durations and curves. Hover and focus fade in `fast`; a press in
     /// `press`; toasts slide and fade (Overlays). Nothing else animates.
+    /// Views use the curves through `.motion(_:value:)`, or `still(_:_:)`
+    /// inside `withAnimation`, so none of them runs under Reduce Motion
+    /// (DesignRulesTests checks).
     enum Motion {
         static let fast = Animation.easeOut(duration: 0.12)
         static let press = Animation.easeOut(duration: 0.08)
         static let toggle = Animation.spring(response: 0.25, dampingFraction: 0.85)
         static let toastIn: TimeInterval = 0.22
         static let toastOut: TimeInterval = 0.35
+
+        /// The curve, or nil (the change shows at once) under Reduce Motion.
+        static func still(_ reduceMotion: Bool, _ animation: Animation) -> Animation? {
+            reduceMotion ? nil : animation
+        }
+    }
+}
+
+extension View {
+    /// `.animation(_:value:)`, except under Reduce Motion, when the change
+    /// shows at once. Every state change a control animates goes through it.
+    func motion<Value: Equatable>(_ animation: Animation, value: Value) -> some View {
+        modifier(MotionModifier(animation: animation, value: value))
+    }
+}
+
+private struct MotionModifier<Value: Equatable>: ViewModifier {
+    let animation: Animation
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content.animation(DS.Motion.still(reduceMotion, animation), value: value)
     }
 }
 
@@ -34,7 +59,7 @@ struct PageForm<Content: View>: View {
                 // Below the title bar, level with the navigation header.
                 .padding(.top, DS.Space.space4)
                 .padding(.bottom, DS.Space.space8)
-                .frame(maxWidth: 760, alignment: .leading)
+                .frame(maxWidth: DS.scaled(760), alignment: .leading)
                 .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.automatic)
@@ -197,12 +222,12 @@ struct EmptyState<Actions: View>: View {
 
     var body: some View {
         VStack(spacing: DS.Space.space3) {
-            NavTile(symbol: symbol, color: tile, size: 40)
+            NavTile(symbol: symbol, color: tile, size: DS.scaled(40))
             Text(title).font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
             Text(text).font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 420)
+                .frame(maxWidth: DS.scaled(420))
             HStack(spacing: DS.Space.space2) { actions }
                 .padding(.top, DS.Space.space1)
         }
@@ -248,7 +273,7 @@ struct CommandHint: View {
                 copied = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
             } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 10, weight: .semibold))
+                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: DS.text(10), weight: .semibold))
             }
             .buttonStyle(.plain)
             .foregroundStyle(copied ? DS.Palette.success : DS.Palette.textTertiary)
@@ -393,7 +418,7 @@ struct KeyCaps: View {
             .font(sans ? DS.TextStyle.caption : DS.TextStyle.keycap)
             .foregroundStyle(dashed ? DS.Palette.textTertiary : DS.Palette.text)
             .padding(.horizontal, 6)
-            .frame(minWidth: 22, minHeight: 22)
+            .frame(minWidth: DS.scaled(22), minHeight: DS.scaled(22))
             .background(RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous)
                 .fill(dashed ? Color.clear : DS.Palette.panel))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous)
@@ -477,8 +502,8 @@ struct LayoutMap: View {
                         .fill(DS.Palette.accentTint)
                         .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(DS.Palette.accent, lineWidth: 1))
                         .overlay(alignment: .topLeading) {
-                            if r.width > 28, r.height > 14 {
-                                Text(item.app).font(.system(size: 9, weight: .medium)).foregroundStyle(DS.Palette.text)
+                            if r.width > DS.scaled(28), r.height > DS.scaled(14) {
+                                Text(item.app).font(.system(size: DS.text(9), weight: .medium)).foregroundStyle(DS.Palette.text)
                                     .lineLimit(1).padding(.horizontal, 3).padding(.top, 2)
                             }
                         }

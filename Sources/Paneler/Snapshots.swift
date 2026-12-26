@@ -74,6 +74,19 @@ enum Snapshots {
                                 target: Rect(x: 0, y: 25, w: 600, h: 725))
             return NSHostingView(rootView: DropOverlayView(state: state).background(DS.Palette.canvas))
         }, NSSize(width: 1200, height: 750), false))
+        shots.append(("hints", {
+            // Keyboard hints over a made-up window: F typed, so labels that
+            // start with F stay with it dimmed.
+            let view = HintsView(frame: NSRect(x: 0, y: 0, width: 520, height: 220))
+            view.mainHeight = 220
+            func control(_ x: Double, _ y: Double) -> UIControl {
+                UIControl(id: "\(x)/\(y)", kind: "button", role: "AXButton", label: "", frame: Rect(x: x, y: y, w: 120, h: 28), app: "Sample")
+            }
+            view.labels = ["FA": control(24, 24), "FS": control(200, 24), "FD": control(376, 24), "J": control(24, 90),
+                           "FG": control(200, 90), "FH": control(376, 150)]
+            view.typed = "F"
+            return view
+        }, NSSize(width: 520, height: 220), false))
         shots.append(("presets", { NSHostingView(rootView: PresetsSheet(model: model, close: {})) }, PresetsSheet.size, false))
 
         var queue = [(String, NSAppearance.Name)]()

@@ -19,7 +19,7 @@ final class CapturePanel {
 
     func show(model: Model, mode: Mode) {
         close()
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 420),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: CaptureView.width, height: DS.scaled(420)),
                             styleMask: [.titled, .closable, .nonactivatingPanel, .utilityWindow],
                             backing: .buffered, defer: false)
         panel.title = mode == .new ? "New Position" : "Set a Place"
@@ -31,12 +31,19 @@ final class CapturePanel {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.titlebarAppearsTransparent = true
         panel.backgroundColor = NSColor(DS.Palette.canvas)
-        let host = NSHostingView(rootView: CaptureView(model: model, mode: mode) { [weak self] in self?.close() })
+        // The panel follows its content, which grows with an error or a larger
+        // text size, keeping its top left corner.
+        let host = NSHostingView(rootView: CaptureView(model: model, mode: mode, close: { [weak self] in self?.close() },
+                                                       onSize: { [weak panel] size in
+            guard let panel, size.width > 0, size.height > 0 else { return }
+            WindowSize.resize(panel, to: panel.frameRect(forContentRect: NSRect(origin: .zero, size: size)).size)
+        }))
+        host.sizingOptions = []
         panel.contentView = host
         panel.setContentSize(host.fittingSize)
         if let screen = NSScreen.main {
             let v = screen.visibleFrame
-            panel.setFrameTopLeftPoint(NSPoint(x: v.maxX - 400, y: v.maxY - 20))
+            panel.setFrameTopLeftPoint(NSPoint(x: v.maxX - CaptureView.width - 20, y: v.maxY - 20))
         }
         panel.orderFrontRegardless()
         self.panel = panel
@@ -52,6 +59,10 @@ struct CaptureView: View {
     @ObservedObject var model: Model
     let mode: CapturePanel.Mode
     let close: () -> Void
+    /// Told the size its content needs, whenever that changes.
+    var onSize: ((CGSize) -> Void)? = nil
+
+    static var width: CGFloat { DS.scaled(380) }
 
     @State private var window: WindowInfo?
     @State private var name = ""
@@ -78,7 +89,7 @@ struct CaptureView: View {
                 if let w = window, let screen = displayOf(w) {
                     HStack(spacing: DS.Space.space2) {
                         if let icon = NSRunningApplication(processIdentifier: w.pid)?.icon {
-                            Image(nsImage: icon).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
+                            Image(nsImage: icon).resizable().frame(width: DS.scaled(24), height: DS.scaled(24)).accessibilityHidden(true)
                         }
                         VStack(alignment: .leading, spacing: 0) {
                             Text(w.app).font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
@@ -88,7 +99,7 @@ struct CaptureView: View {
                         Spacer(minLength: 0)
                         StatusBadge(.ok, "Following")
                     }
-                    FrameMap(display: screen.frame, frames: [w.frame], width: 324)
+                    FrameMap(display: screen.frame, frames: [w.frame], width: CaptureView.width - 2 * DS.Space.space4 - 2 * DS.Space.space3)
                     let r = w.frame.relative(to: screen.frame)
                     // The numbers never truncate; a long display name gives way.
                     HStack(spacing: DS.Space.space2) {
@@ -102,10 +113,10 @@ struct CaptureView: View {
                     }
                 } else {
                     VStack(spacing: DS.Space.space2) {
-                        Image(systemName: "cursorarrow.click.2").font(.system(size: 22)).foregroundStyle(DS.Palette.textTertiary)
+                        Image(systemName: "cursorarrow.click.2").font(.system(size: DS.text(22))).foregroundStyle(DS.Palette.textTertiary)
                         Text("Click any window to pick it.").foregroundStyle(DS.Palette.textSecondary)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 140)
+                    .frame(maxWidth: .infinity, minHeight: DS.scaled(140))
                 }
             }
             if mode == .new {
@@ -138,9 +149,12 @@ struct CaptureView: View {
             }
         }
         .padding(DS.Space.space4)
-        .frame(width: 380)
+        .frame(width: CaptureView.width)
         .background(DS.Palette.canvas)
         .dsDefaults()
+        // Its own height, whatever size the panel is at the moment.
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize?($0) }
         .onAppear(perform: track)
         .onDisappear { timer?.invalidate() }
     }
@@ -156,7 +170,7 @@ struct CaptureView: View {
     func step(_ n: Int, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Space.space2) {
             Text("\(n)").font(DS.TextStyle.caption.weight(.bold)).foregroundStyle(DS.Palette.accentText)
-                .frame(width: 18, height: 18).background(Circle().fill(DS.Palette.accentTint))
+                .frame(width: DS.scaled(18), height: DS.scaled(18)).background(Circle().fill(DS.Palette.accentTint))
             Text(text).font(DS.TextStyle.body).foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
         }
     }

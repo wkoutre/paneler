@@ -49,7 +49,7 @@ struct TourFigureView: View {
 
     func idea(_ title: String, _ text: String, _ frames: [Rect]) -> some View {
         VStack(alignment: .leading, spacing: DS.Space.space2) {
-            FrameMap(display: Rect(x: 0, y: 0, w: 160, h: 100), frames: frames, width: 146)
+            FrameMap(display: Rect(x: 0, y: 0, w: 160, h: 100), frames: frames, width: DS.scaled(146))
             Text(title).font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
             Text(text).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
         }
@@ -228,6 +228,15 @@ struct TourControlView: View {
                 Toggle("Give a snapped window its old size back when you drag it away", isOn: Binding(
                     get: { model.config.zones.restoresOnDrag },
                     set: { model.run("zones.set", ["restore": .bool($0)]) }))
+            }
+        case .textSize:
+            Card {
+                SettingRow(title: "Text size") {
+                    DSPicker(accessibility: "Text size",
+                             selection: Binding(get: { model.textSize }, set: { model.setTextSize($0) }),
+                             options: TextSize.allCases, title: \.title)
+                        .frame(width: DS.scaled(170))
+                }
             }
         case .snapAnimation:
             Card {

@@ -119,6 +119,9 @@ final class Model: ObservableObject {
     @Published var settingsFolder: URL
     @Published var conflicts: [String] = []
     @Published var openAtLogin = LoginAgent.isOn
+    /// This Mac's text size. Views draw at it through the design tokens
+    /// (TextScale), so a new one shows at once in every window.
+    @Published private(set) var textSize = TextSize.standard
     @Published var shortcutProblems: [String: String] = [:]
     @Published var lastError: String?
     /// macOS's Reduce Motion: snapped windows don't animate while it's on.
@@ -133,9 +136,20 @@ final class Model: ObservableObject {
 
     var onSettingsFolderChange: ((URL) -> Void)?
 
+    /// Chosen in the window: `paneler text-size set`, which answers through
+    /// `showTextSize` like a change from the CLI.
+    func setTextSize(_ size: TextSize) { run("text-size.set", ["size": .string(size.rawValue)], reload: false) }
+
+    /// Draws Paneler at a text size that is already saved.
+    func showTextSize(_ size: TextSize) {
+        TextScale.shared.set(size)
+        if size != textSize { textSize = size }
+    }
+
     init(agent: Agent) {
         self.agent = agent
         settingsFolder = agent.locations.settings
+        showTextSize(LocalState.load(from: agent.locations.local).size)
         hotKeys.onPress = { [weak self] id in
             if id.hasPrefix(Model.layoutPrefix) {
                 self?.applyLayout(String(id.dropFirst(Model.layoutPrefix.count)))

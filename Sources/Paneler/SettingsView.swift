@@ -8,11 +8,12 @@ struct SettingsView: View {
     @ObservedObject var model: Model
     let actions: AppActions
 
-    /// The window's smallest size, which is also the size it opens at.
-    static let minSize = CGSize(width: 780, height: 540)
+    /// The window's smallest size: larger for larger text, so a page holds as
+    /// many words to a line.
+    static var minSize: CGSize { WindowSize.fitted(780, 540) }
     /// The page's width at that size: everything on a page must fit in it,
     /// because a wider page would be laid out wider than the window.
-    static let pageMinWidth = minSize.width - DS.Size.sizeSidebar - 1
+    static var pageMinWidth: CGFloat { minSize.width - DS.Size.sizeSidebar - 1 }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -150,7 +151,7 @@ private struct NavRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .animation(DS.Motion.fast, value: hovering)
+        .motion(DS.Motion.fast, value: hovering)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }
@@ -162,12 +163,12 @@ private struct NavHeader: View {
     var body: some View {
         let state = headerState
         HStack(spacing: DS.Space.space3) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 36, height: 36)
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: DS.scaled(36), height: DS.scaled(36))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Paneler").font(DS.TextStyle.headline).foregroundStyle(DS.Palette.text)
                 HStack(spacing: DS.Space.space1) {
-                    Circle().fill(state.0.color).frame(width: 6, height: 6)
+                    Circle().fill(state.0.color).frame(width: DS.scaled(6), height: DS.scaled(6))
                     Text(state.1)
                 }
                 .font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary).lineLimit(1)
@@ -310,8 +311,8 @@ struct InlineName: View {
                 .strokeBorder(focused ? DS.Palette.focusRing : .clear, lineWidth: 1.5))
             .padding(.leading, -6)
             .onHover { hovering = $0 }
-            .animation(DS.Motion.fast, value: hovering)
-            .frame(maxWidth: 260, alignment: .leading)
+            .motion(DS.Motion.fast, value: hovering)
+            .frame(maxWidth: DS.scaled(260), alignment: .leading)
             .help("Click to rename")
     }
 }
@@ -322,6 +323,7 @@ struct PositionCard: View {
     let position: Position
     let actions: AppActions
     @Environment(\.placesExpanded) private var placesExpanded
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expanded = false
     @State private var name = ""
 
@@ -358,11 +360,11 @@ struct PositionCard: View {
                 Spacer()
             }
             Button {
-                withAnimation(DS.Motion.fast) { expanded.toggle() }
+                withAnimation(DS.Motion.still(reduceMotion, DS.Motion.fast)) { expanded.toggle() }
             } label: {
                 HStack(spacing: DS.Space.space1) {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: DS.text(9), weight: .bold))
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                     Text(expanded ? "Hide Places" : "Edit Places")
                 }
@@ -413,7 +415,7 @@ struct PositionDetails: View {
                 ), options: [""] + model.displays.compactMap(\.key)) { key in
                     key.isEmpty ? "The window's own display" : "Always \(model.displays.first { $0.key == key }?.label ?? key)"
                 }
-                .frame(width: 260)
+                .frame(width: DS.scaled(260))
                 Spacer(minLength: 0)
             }
             Toggle("On other displays, scale a place to fit", isOn: Binding(
@@ -469,7 +471,7 @@ struct FrameRow: View {
                 field("h", $h)
                 DSPicker(accessibility: "Measured from", selection: Binding(get: { frame.effectiveArea }, set: { save(area: $0) }),
                          options: [Area.full, Area.visible]) { $0 == .full ? "Whole display" : "Below the menu bar" }
-                    .frame(width: 158)
+                    .frame(width: DS.scaled(158))
                     .help("Whole display measures from the display's corner. Below the menu bar measures from under the menu bar and beside the Dock.")
                 Spacer(minLength: 0)
             }
@@ -482,7 +484,7 @@ struct FrameRow: View {
         DSTextField(label: label, text: value, prompt: label, monospaced: true, alignment: .trailing) {
             save(area: frame.effectiveArea)
         }
-        .frame(width: 60)
+        .frame(width: DS.scaled(60))
     }
 
     func fill() {
@@ -554,7 +556,7 @@ struct KeyRecorder: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .animation(DS.Motion.fast, value: hovering)
+        .motion(DS.Motion.fast, value: hovering)
         .onDisappear(perform: stop)
     }
 
@@ -597,7 +599,7 @@ struct PresetsSheet: View {
     @State private var message: String?
     /// Tall enough for all four sets without scrolling (macOS hides
     /// overlay scroll bars until you scroll, so a cut-off set looks missing).
-    static let size = CGSize(width: 660, height: 880)
+    static var size: CGSize { WindowSize.fitted(660, 880, margin: 100) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.space4) {
@@ -695,7 +697,7 @@ struct DisplayRowView: View {
                     FrameMap(display: screen.frame, frames: [], width: 56)
                 } else {
                     Image(systemName: row.builtin == true ? "laptopcomputer" : "display")
-                        .font(.system(size: 22)).foregroundStyle(DS.Palette.textTertiary)
+                        .font(.system(size: DS.text(22))).foregroundStyle(DS.Palette.textTertiary)
                 }
             }
             .frame(width: 56)
@@ -724,7 +726,7 @@ struct DisplayRowView: View {
                     DSTextField(label: "Short name", text: $key, prompt: "Short name, e.g. studio", monospaced: true) {
                         if !key.isEmpty, key != row.key { save() }
                     }
-                        .frame(maxWidth: 240)
+                        .frame(maxWidth: DS.scaled(240))
                         .disabled(!row.connected && row.key == nil)
                         .onAppear { key = row.key ?? "" }
                     if row.connected {
@@ -820,13 +822,26 @@ struct GeneralPane: View {
     let actions: AppActions
 
     var body: some View {
-        PageHeader(title: "General", subtitle: "Startup, animation, updates and sync between Macs.")
+        PageHeader(title: "General", subtitle: "Startup, text size, animation, updates and sync between Macs.")
         DSSection("Startup") {
             Toggle("Open Paneler at login", isOn: Binding(get: { model.openAtLogin }, set: { model.setOpenAtLogin($0) }))
         } footer: {
             VStack(alignment: .leading, spacing: DS.Space.space2) {
                 Text("Shortcuts only work while Paneler is open. While this is on, macOS also opens Paneler again by itself if it ever quits unexpectedly.")
                 CommandHint(command: "paneler login set \(model.openAtLogin ? "off" : "on")")
+            }
+        }
+        DSSection("Appearance") {
+            SettingRow(title: "Text size", detail: "How large Paneler's own words are, in its windows and over your screen.") {
+                DSPicker(accessibility: "Text size",
+                         selection: Binding(get: { model.textSize }, set: { model.setTextSize($0) }),
+                         options: TextSize.allCases, title: \.title)
+                    .frame(width: DS.scaled(170))
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: DS.Space.space2) {
+                Text("Buttons, rows and icons are drawn to match. For this Mac only, so a synced settings folder doesn't change it on your other Macs.")
+                CommandHint(command: "paneler text-size set --size \(model.textSize.rawValue)")
             }
         }
         AnimationSection(model: model)
