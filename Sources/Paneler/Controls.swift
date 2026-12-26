@@ -24,6 +24,7 @@ private struct DSButtonBody: View {
     let kind: DSButtonStyle.Kind
     let size: DSButtonStyle.Size
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
     var body: some View {
@@ -38,12 +39,12 @@ private struct DSButtonBody: View {
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.radiusSm + 1, style: .continuous)
                 .strokeBorder(kind == .secondary ? DS.Palette.border : .clear, lineWidth: 1))
             .shadow(color: kind == .primary && enabled ? DS.Palette.accent.opacity(0.25) : .clear, radius: 3, y: 1)
-            .scaleEffect(pressed ? 0.98 : 1)
+            .scaleEffect(pressed && !reduceMotion ? 0.98 : 1)
             .opacity(enabled || kind == .primary ? 1 : 0.45)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
-            .animation(DS.Motion.fast, value: hovering)
-            .animation(DS.Motion.press, value: pressed)
+            .motion(DS.Motion.fast, value: hovering)
+            .motion(DS.Motion.press, value: pressed)
     }
 
     private var foreground: Color {
@@ -90,15 +91,15 @@ struct DSIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: DS.text(11), weight: .semibold))
                 .foregroundStyle(hovering && enabled ? (destructive ? DS.Palette.danger : DS.Palette.accentText) : DS.Palette.textTertiary)
-                .frame(width: 24, height: 24)
+                .frame(width: DS.scaled(24), height: DS.scaled(24))
                 .background(Circle().fill(hovering && enabled ? (destructive ? DS.Palette.dangerTint : DS.Palette.accentTint) : DS.Palette.hover))
                 .opacity(enabled ? 1 : 0.45)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .animation(DS.Motion.fast, value: hovering)
+        .motion(DS.Motion.fast, value: hovering)
         .help(label)
         .accessibilityLabel(label)
     }
@@ -122,7 +123,7 @@ struct FieldChrome: ViewModifier {
             .background(RoundedRectangle(cornerRadius: DS.Radius.radiusSm + 3, style: .continuous)
                 .fill(DS.Palette.focusRing.opacity(focused ? 0.18 : 0)).padding(-3))
             .onHover { hovering = $0 }
-            .animation(DS.Motion.fast, value: focused)
+            .motion(DS.Motion.fast, value: focused)
     }
 }
 
@@ -237,7 +238,7 @@ struct DSSelect<Label: View, Content: View>: View {
                 label.lineLimit(1).foregroundStyle(DS.Palette.text)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: DS.text(9), weight: .bold))
                     .foregroundStyle(DS.Palette.textTertiary)
             }
             .modifier(FieldChrome(focused: false))
@@ -290,12 +291,12 @@ private struct DSToggleBody: View {
                 }
                 ZStack(alignment: configuration.isOn ? .trailing : .leading) {
                     Capsule().fill(configuration.isOn ? DS.Palette.accent : DS.Palette.border)
-                        .frame(width: 34, height: 20)
-                    Circle().fill(.white).frame(width: 16, height: 16).padding(2)
+                        .frame(width: DS.scaled(34), height: DS.scaled(20))
+                    Circle().fill(.white).frame(width: DS.scaled(20) - 4, height: DS.scaled(20) - 4).padding(2)
                         .shadow(color: .black.opacity(0.18), radius: 1.5, y: 1)
                 }
                 .opacity(enabled ? 1 : 0.45)
-                .animation(DS.Motion.toggle, value: configuration.isOn)
+                .motion(DS.Motion.toggle, value: configuration.isOn)
             }
             .contentShape(Rectangle())
         }
@@ -321,10 +322,10 @@ struct DSCheckboxStyle: ToggleStyle {
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .strokeBorder(configuration.isOn ? DS.Palette.accent : DS.Palette.borderStrong, lineWidth: 1)
                     if configuration.isOn {
-                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(DS.Palette.onAccent)
+                        Image(systemName: "checkmark").font(.system(size: DS.text(10), weight: .bold)).foregroundStyle(DS.Palette.onAccent)
                     }
                 }
-                .frame(width: 16, height: 16)
+                .frame(width: DS.scaled(16), height: DS.scaled(16))
                 configuration.label
             }
             .contentShape(Rectangle())

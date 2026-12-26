@@ -177,10 +177,11 @@ The app uses the system face, SF Pro, with SF Mono for coordinates, paths and co
 - `title-2` is the title of a page or sheet, `headline` a section's title or a position's name, `body` everything you read, `body-strong` a value and a button's label, `caption` the meta under or beside a value.
 - `title-1` is for a tour step's title, once per step. `keycap` is for the keys of a shortcut.
 - Weights are 400, 500 and 600. At 13 pt, weight and color carry the hierarchy, not size.
+- People choose a text size in General, from 12 to 18 pt (13 at first). It is kept on each Mac. Text styles and `size-*` tokens follow it by themselves, so the values above are the ones at the default size. Any other length that holds text goes through `DS.scaled`, and any other font size through `DS.text`. Spacing, radii, hairlines and pictures of displays stay fixed. Windows and panels grow with larger text, up to the size of the screen (`WindowSize`).
 
 ## Layout
 
-- The window goes down to 780 × 540 pt. The page list is `size-sidebar` wide, and a page's content is at most 760 pt.
+- The window goes down to 780 × 540 pt, and further up at larger text sizes. The page list is `size-sidebar` wide, and a page's content is at most 760 pt.
 - A page is a `PageHeader` (title and one line saying what the page is for), then `DSSection` cards `space-6` apart.
 - A section's title sits above its card, `space-2` away. Rows have `space-4` at the sides and `space-3` above and below, with a hairline between them. The label is on the left and the control on the right.
 - Spacing is a 4 pt grid: `space-1` inside a label, `space-2` between controls in a row, `space-3` inside a card, `space-6` between sections.
@@ -212,7 +213,7 @@ motion:
     duration: 120ms
     delay: 0ms
     timingFunction: ease-out
-  press: # with a scale of 0.98
+  press: # with a scale of 0.98; no scale under Reduce Motion
     duration: 80ms
     delay: 0ms
     timingFunction: ease-out
@@ -227,6 +228,8 @@ motion:
 ```
 
 Switches spring (response 0.25 s, damping 0.85). Tour steps slide 28 pt and fade in 220 ms. A window can glide to its place when the person turns that on: it is off at first, takes 200 ms unless they change it, and never goes past the place and back.
+
+Under Reduce Motion nothing slides, scales or glides, and hover, focus and press fills change at once. Toasts and overlays still fade in and out. In a view, animate with `.motion(_:value:)`, or `DS.Motion.still` inside `withAnimation`: both read the setting, and a test fails on a plain `.animation`.
 
 ## Voice & Content Strategy
 
@@ -265,6 +268,18 @@ components:
 - **Banner** (`Banner`): an icon, the message and its fix on a state's tint.
 - **Toast**: a glyph and a short message near the bottom of the display the pointer is on. Stays 1.4 s, or 3 s for an error.
 - **New Position panel, drop zones and previews**: they float over the person's windows and leave the keyboard with the app underneath. Keyboard hints and Save Layout need keys, so they take the keyboard, but Paneler still doesn't become the active app.
+- **Keyboard hints** (`HintsOverlay`): a small label on every control people can press in the window in front.
+  - **Look:** bold SF Mono at 11 pt, `on-accent` on `accent`, with 4 pt corners and a half-point dark edge that keeps the label visible on any app's colors. It is the only bold text over 600, because it has to be read at a glance on top of someone else's window.
+  - **Placement:** at the left edge of its control, centered on its height, and never past the edge of the display. Labels are short, and none is the start of another.
+  - **Typing:** the letters typed so far dim to 55%, and labels that no longer match disappear. Delete takes a letter back. A letter that matches nothing beeps and changes nothing. The last letter presses the control.
+  - **Closing:** Escape, a click, any shortcut or switching apps closes them. Clicks go through to the app underneath.
+  - **Motion:** none. Labels appear, narrow and go at once.
+- **Drop zones** (`DropOverlayView`): the places a dragged window can land, drawn at full size on the display under the pointer.
+  - **Resting zone:** a 6% `accent` fill with a dashed 1.5 pt `accent` edge at 55%. Zones show only during a drag, while the reveal key is held (Shift at first) or always if the person chose that.
+  - **Where the window will land:** a 20% `accent` fill with a solid 3 pt `accent` edge. A screen edge shows only this, and only while the pointer is on it. One place is lit at a time.
+  - **Shape and name:** `radius-lg`, 4 pt inside the real place so neighbors don't touch. The position's name sits in the middle in `body-strong`, on a `raised` capsule with `border-subtle` and `shadow-raised`. A place too small to hold it (120 × 60) leaves the name out.
+  - **Motion:** the overlay fades in over 220 ms, and the light moves between places with a 220 ms ease-out. Under Reduce Motion it moves at once.
+  - **Access:** the overlay never takes a click or the keyboard, and VoiceOver skips it. Every zone is also a position with its own shortcut.
 
 ## Do's and Don'ts
 
@@ -273,11 +288,11 @@ Do:
 - Do draw a place wherever you describe one in numbers. People check a position by its picture, and the numbers confirm it.
 - Do keep one primary button in a view. The blue is how people find the next step, and two of them make them choose.
 - Do say every state in a word beside its color. Some people can't tell the green from the red, and VoiceOver doesn't read color.
-- Do build from the shared controls. They carry hover, focus, disabled and dark mode, which a new one has to earn again.
+- Do build from the shared controls. They carry hover, focus, disabled, dark mode, text size and Reduce Motion, which a new one has to earn again.
 
 Don't:
 
-- Don't write a raw hex color, font size or radius in a view. A raw value has no dark version, and the contrast check can't see it.
+- Don't write a raw hex color, font size or radius in a view. A raw value has no dark version, doesn't follow the text size, and the contrast check can't see it.
 - Don't use the place motif as decoration, or draw it out of scale. It is a measurement. If one is wrong, people stop trusting the rest.
 - Don't fade a disabled primary button with opacity. In dark mode that left its label at about 2:1. Use the disabled style the button already has.
 - Don't name a command or a flag in a toast or a floating panel. Those speak to someone in the middle of moving a window, not at a terminal.
@@ -287,10 +302,10 @@ Don't:
 - Don't put words people need in `text-placeholder`. It is under 4.5:1.
 - Don't use a tile color for a state or a button. The tiles only tell pages apart, and `tile-rose` next to `danger` reads as an error.
 - Don't say "spot" or "cycle". The app says place and press again everywhere, and a second word for one thing makes people look for a second thing.
-- Don't set text heavier than 600, except for tiny glyphs. At 13 pt a bold line shouts over the title above it.
+- Don't set text heavier than 600, except for tiny glyphs and keyboard hints. At 13 pt a bold line shouts over the title above it.
 - Don't add gradients or glows. The icon, the page tiles and the primary button's shadow are the only ones, which keeps the place motif the brightest thing on a page.
 - Don't put a card inside a card. The page has one level of cards, and the hairline already separates what is inside.
-- Don't let a page's content set the window's width. One wide row once pushed the page list off the left edge. Split or wrap a row so it fits at the smallest window size, which is also the size the window opens at.
+- Don't let a page's content set the window's width. One wide row once pushed the page list off the left edge. Split or wrap a row so it fits at the smallest window size.
 - Don't use a plain `TextField`. Its text runs past the edge and the caret is lost. `DSTextField` fixes that, and a test checks that every field does.
 - Don't animate for decoration, and don't skip Reduce Motion. Paneler runs all day over someone's work, and movement they didn't cause pulls their eye from it.
 
@@ -306,12 +321,10 @@ ls "$shots"; cat "$shots/fit.txt"
 ```
 
 It quits by itself after about 2 minutes. With an empty settings folder the pages are mostly empty, so for real content add positions and a layout first, the way `docs/live-test-plan.md` does for its screenshots.
-Look at the pages you changed in both themes. Hover, focus and motion don't show in the images, so try those in the running app.
+Look at the pages you changed in both themes, and at the smallest and largest text size: run it again with `{"textSize": "largest"}` saved as `local.json` in the `PANELER_HOME` folder. Hover, focus and motion don't show in the images, so try those in the running app.
 
 ## Known gaps
 
 Where the app and this file don't match yet, or nothing is decided. Don't guess past these; say which one you hit.
 
-- The press scale and hover fade in `Controls.swift` don't check Reduce Motion yet. Toasts, tour steps and the window glide do.
-- Text doesn't follow a text size setting. betterlink has one and Paneler doesn't.
-- The keyboard hints and drop zone overlays have no component notes here beyond the rules about the keyboard. Read `HintsOverlay.swift` and `DragSnap.swift` first.
+None right now. When you find one, write it here.

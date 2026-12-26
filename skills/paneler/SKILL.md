@@ -52,6 +52,7 @@ Don't guess commands or options. The command describes itself, and is always cur
 | `zones` · `animation` | Drag to snap at screen edges and drop zones, and a snapped window getting its old size back when dragged away; windows gliding into place. |
 | `folders` | Folder jumping: sending the Open or Save window an app shows to a folder open in Finder, a favorite or a recent one. Off until turned on. |
 | `ui` | Other apps' controls read as text, pressed by label, typed into; keyboard hints on screen. |
+| `text-size` | How large Paneler's own words are, on this Mac, with buttons, rows and icons to match. |
 | `config` · `sync` | paneler.json: where it is, checking it, and keeping it in a folder a sync service shares between Macs. |
 | `login` · `updates` · `command` | Open at login (which also reopens Paneler if it crashes), automatic updates, and linking the paneler command into ~/.local/bin. |
 | `import` | Window positions brought over from BetterTouchTool. |

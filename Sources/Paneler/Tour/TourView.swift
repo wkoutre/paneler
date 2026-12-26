@@ -7,17 +7,18 @@ import SwiftUI
 // does the same. The first run, What's New and the replay all draw their
 // steps with TourStepPage, in the tour window.
 
+@MainActor
 enum TourLayout {
     /// The tour window. Every step fits it with its card: the snapshots'
     /// fit.txt measures each one ("too tall" is a bug); a taller one scrolls.
-    static let window = CGSize(width: 660, height: 680)
+    static var window: CGSize { WindowSize.fitted(660, 680) }
     /// The height a step has between the header and the footer.
     static var stepHeight: CGFloat { window.height - header - footer }
-    static let column: CGFloat = 500
-    static let wideColumn: CGFloat = 580
-    static let header: CGFloat = 52
-    static let footer: CGFloat = 72
-    static let tile: CGFloat = 44
+    static var column: CGFloat { DS.scaled(500) }
+    static var wideColumn: CGFloat { DS.scaled(580) }
+    static var header: CGFloat { DS.scaled(52) }
+    static var footer: CGFloat { DS.scaled(72) }
+    static var tile: CGFloat { DS.scaled(44) }
 }
 
 extension TourTile {
@@ -73,7 +74,7 @@ struct TourView: View {
         .frame(width: TourLayout.window.width, height: TourLayout.window.height)
         .background(DS.Palette.canvas)
         .dsDefaults()
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: session.place)
+        .animation(DS.Motion.still(reduceMotion, .easeOut(duration: 0.22)), value: session.place)
     }
 
     /// A step fades in, sliding a little from the side the person is heading to.
@@ -129,7 +130,7 @@ struct TourView: View {
                             .frame(width: i == p.index ? 16 : 6, height: 6)
                     }
                 }
-                .animation(DS.Motion.fast, value: p.index)
+                .motion(DS.Motion.fast, value: p.index)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Step \(p.index + 1) of \(p.count)")
             }
@@ -170,7 +171,7 @@ struct TourStepContent<Control: View>: View {
     var body: some View {
         VStack(spacing: DS.Space.space3) {
             if entry.topic.id == "welcome" {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64).accessibilityHidden(true)
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: DS.scaled(64), height: DS.scaled(64)).accessibilityHidden(true)
             } else {
                 NavTile(symbol: entry.step.symbol, color: entry.topic.tile.color, size: TourLayout.tile)
                     .padding(.bottom, DS.Space.space1)
@@ -288,7 +289,7 @@ private struct TourTopicCard: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: DS.Space.space3) {
-                NavTile(symbol: topic.symbol, color: topic.tile.color, size: 28)
+                NavTile(symbol: topic.symbol, color: topic.tile.color, size: DS.scaled(28))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(topic.title).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text).lineLimit(1)
                     Text(topic.summary).font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary)
@@ -297,14 +298,14 @@ private struct TourTopicCard: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: opened ? "checkmark" : "chevron.right")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: DS.text(10), weight: .bold))
                     .foregroundStyle(opened ? DS.Palette.success : DS.Palette.textTertiary)
-                    .frame(width: 10)
+                    .frame(width: DS.scaled(10))
                     .accessibilityLabel(opened ? "Seen" : "")
             }
             .padding(.horizontal, DS.Space.space3)
             .padding(.vertical, DS.Space.space2)
-            .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: DS.scaled(62), alignment: .leading)
             .background(RoundedRectangle(cornerRadius: DS.Radius.radiusMd, style: .continuous)
                 .fill(hovering ? DS.Palette.hover : DS.Palette.panel))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.radiusMd, style: .continuous)
@@ -313,7 +314,7 @@ private struct TourTopicCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .animation(DS.Motion.fast, value: hovering)
+        .motion(DS.Motion.fast, value: hovering)
     }
 }
 
@@ -324,6 +325,7 @@ private struct TourTopicCard: View {
 struct TourNewsBanner: View {
     @ObservedObject var tour: TourModel
     let actions: AppActions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let news = tour.news
@@ -336,8 +338,8 @@ struct TourNewsBanner: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: DS.Space.space2)
                 Button("Show Me") { actions.showTour(.whatsNew, nil) }.buttonStyle(.dsPrimary).fixedSize()
-                Button { withAnimation(DS.Motion.fast) { tour.catchUp() } } label: {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
+                Button { withAnimation(DS.Motion.still(reduceMotion, DS.Motion.fast)) { tour.catchUp() } } label: {
+                    Image(systemName: "xmark").font(.system(size: DS.text(10), weight: .semibold))
                 }
                 .buttonStyle(.plain).foregroundStyle(DS.Palette.textSecondary)
                 .help("Dismiss. Every step stays in General › Tour.")
@@ -377,7 +379,7 @@ struct TourSection: View {
                     } label: {
                         Text("Open a Topic")
                     }
-                    .frame(width: 160)
+                    .frame(width: DS.scaled(160))
                     Spacer(minLength: 0)
                 }
             }

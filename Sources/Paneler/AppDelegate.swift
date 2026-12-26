@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var newsNoticed = false
     private var tourWatch: AnyCancellable?
     private var replacingTour = false
+    private var textSizeWatch: AnyCancellable?
     private let capturePanel = CapturePanel()
     private let saveLayoutPanel = SaveLayoutPanel()
     private var dragSnap: DragSnap?
@@ -116,6 +117,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         host.model = model
         host.app = self
         tour = TourModel(model: model, welcomedBeforeTour: host.welcomedBeforeTour)
+        // The windows' sizes follow the text, from Settings, the tour or the CLI.
+        textSizeWatch = model.$textSize.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.fitWindowsToText() }
+        }
         tour.onEnd = { [weak self] mode in self?.tourEnded(mode) }
         model.onSettingsFolderChange = { [weak self] folder in self?.watch(folder) }
         model.onSaveLayout = { [weak self] id in
@@ -439,10 +444,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.center()
             window.setFrameAutosaveName("PerchSettings")  // stored before the rename
             settingsWindow = window
+            // A frame saved at a smaller text size may be under today's smallest.
+            fitWindowsToText()
         }
         model.reload()
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// After the text size changed: Settings grows to its smallest size when it
+    /// is under it, and the tour window, which can't be resized, takes the
+    /// tour's size.
+    private func fitWindowsToText() {
+        if let w = settingsWindow {
+            let least = SettingsView.minSize
+            WindowSize.resize(w, to: NSSize(width: max(w.frame.width, least.width), height: max(w.frame.height, least.height)))
+        }
+        if let w = tourWindow { WindowSize.resize(w, to: TourLayout.window) }
     }
 
     // MARK: - Tour
@@ -572,6 +590,10 @@ final class AppHost: AgentHost, @unchecked Sendable {
 
     func tourChanged() {
         DispatchQueue.main.async { MainActor.assumeIsolated { self.app?.tourReloaded() } }
+    }
+
+    func textSizeChanged(_ size: TextSize) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.model?.showTextSize(size) } }
     }
 
     /// Only for the Mac's own Paneler: a PANELER_HOME starts as a new Mac.

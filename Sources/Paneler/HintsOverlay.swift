@@ -132,16 +132,17 @@ final class HintsView: NSView {
 
     override var isFlipped: Bool { false }
 
-    static let font = NSFont.monospacedSystemFont(ofSize: 11, weight: .bold)
+    static var font: NSFont { .monospacedSystemFont(ofSize: DS.text(11), weight: .bold) }
 
     override func draw(_ dirtyRect: NSRect) {
         let fill = NSColor(DS.Palette.accent)
         let ink = NSColor(DS.Palette.onAccent)
         let dim = ink.withAlphaComponent(0.55)
+        let font = Self.font
         let edge = NSColor.black.withAlphaComponent(0.35)
         for (label, control) in labels where label.hasPrefix(typed) {
             let cocoa = Coordinates.cocoa(fromTopLeft: control.frame, mainHeight: mainHeight)
-            let text = NSMutableAttributedString(string: label, attributes: [.font: Self.font, .foregroundColor: ink])
+            let text = NSMutableAttributedString(string: label, attributes: [.font: font, .foregroundColor: ink])
             text.addAttribute(.foregroundColor, value: dim, range: NSRange(location: 0, length: typed.count))
             let size = text.size()
             let w: CGFloat = ceil(size.width) + 8, h: CGFloat = ceil(size.height) + 2
