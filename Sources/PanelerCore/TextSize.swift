@@ -72,6 +72,11 @@ extension Agent {
             guard let size = TextSize(rawValue: name) else {
                 throw PanelerError(.badInput, "There's no text size \"\(name)\". Sizes: \(names).", hint: "Run `paneler text-size get`.")
             }
+            // The folder in use, should local.json have become unreadable since
+            // Paneler started: saving a size must not lose it.
+            if local.settingsFolder == nil, locations.settings.path != locations.local.path {
+                local.settingsFolder = locations.settings.path
+            }
             local.textSize = size == .standard ? nil : size.rawValue
             try local.save(to: locations.local)
             host.textSizeChanged(size)

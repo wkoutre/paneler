@@ -599,7 +599,7 @@ struct PresetsSheet: View {
     @State private var message: String?
     /// Tall enough for all four sets without scrolling (macOS hides
     /// overlay scroll bars until you scroll, so a cut-off set looks missing).
-    static var size: CGSize { WindowSize.fitted(660, 880) }
+    static var size: CGSize { WindowSize.fitted(660, 880, margin: 100) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.space4) {

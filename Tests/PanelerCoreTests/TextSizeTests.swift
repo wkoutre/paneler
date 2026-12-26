@@ -67,6 +67,17 @@ import Testing
         #expect(LocalState.load(from: home) == LocalState(textSize: .small))
     }
 
+    /// local.json broken by hand while Paneler runs: the folder in use is
+    /// written back rather than lost.
+    @Test func anUnreadableFileKeepsTheSyncFolder() throws {
+        let (a, home) = agent()
+        let synced = tempHome()
+        _ = call(a, "sync.folder.set", ["path": .string(synced.path)])
+        try Data("{,".utf8).write(to: home.appendingPathComponent("local.json"))
+        _ = call(a, "text-size.set", ["size": .string("large")])
+        #expect(LocalState.load(from: home) == LocalState(settingsFolder: synced.path, textSize: .large))
+    }
+
     /// A size from a newer Paneler, or a value that isn't a word, draws at the
     /// default and never costs this Mac its settings folder.
     @Test func aStoredValueItCannotReadIsTheDefault() throws {

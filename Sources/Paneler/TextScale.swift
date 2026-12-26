@@ -41,14 +41,17 @@ extension DS {
 @MainActor
 enum WindowSize {
     /// Drawn `width` by `height` for standard text: larger with larger text,
-    /// up to what the screen has room for.
-    static func fitted(_ width: CGFloat, _ height: CGFloat) -> CGSize {
-        let room = NSScreen.main.map { (w: Double($0.visibleFrame.width), h: Double($0.visibleFrame.height)) }
+    /// up to what the smallest screen has room for, so a window fits whichever
+    /// screen it is on. A sheet leaves `margin` for its window's place on it.
+    static func fitted(_ width: CGFloat, _ height: CGFloat, margin: CGFloat = 0) -> CGSize {
+        let areas = NSScreen.screens.map(\.visibleFrame.size)
+        let room = areas.isEmpty ? nil : (w: Double(areas.map(\.width).min()! - margin), h: Double(areas.map(\.height).min()! - margin))
         let size = TextScale.shared.size.window(Double(width), Double(height), room: room)
         return CGSize(width: size.w, height: size.h)
     }
 
-    /// Resizes a window from its top left corner, kept on its screen.
+    /// Resizes a window from its top left corner, kept on its screen. `size` is
+    /// the frame's, which a full-size content view fills.
     static func resize(_ window: NSWindow, to size: NSSize) {
         guard abs(window.frame.width - size.width) > 0.5 || abs(window.frame.height - size.height) > 0.5 else { return }
         var frame = NSRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height)

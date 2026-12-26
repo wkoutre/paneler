@@ -385,7 +385,9 @@ struct SaveLayoutSheet: View {
                     Text(model.accessibility ? "No windows to save. Open the apps you want and put them in place." : "Paneler needs permission to see windows.")
                         .foregroundStyle(DS.Palette.textSecondary)
                 }
-                ForEach(windows.prefix(6), id: \.id) { w in
+                // Fewer at the largest sizes, so the buttons stay on a laptop's screen.
+                let shown = TextScale.shared.size.scale > 1.2 ? 3 : 6
+                ForEach(windows.prefix(shown), id: \.id) { w in
                     HStack(spacing: DS.Space.space2) {
                         Text(w.app).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text).frame(width: DS.scaled(130), alignment: .leading)
                         Text(w.title.isEmpty ? "Untitled" : w.title).foregroundStyle(DS.Palette.textSecondary).lineLimit(1)
@@ -393,7 +395,7 @@ struct SaveLayoutSheet: View {
                         if let d = w.desktop { Text("Desktop \(d)").font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary) }
                     }
                 }
-                if windows.count > 6 { Text("and \(windows.count - 6) more").foregroundStyle(DS.Palette.textTertiary) }
+                if windows.count > shown { Text("and \(windows.count - shown) more").foregroundStyle(DS.Palette.textTertiary) }
             }
             if let message { Note(text: message, isError: true) }
             CommandHint(command: "paneler layouts save \"\(name)\" --new")

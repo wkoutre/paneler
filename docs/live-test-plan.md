@@ -31,7 +31,7 @@ never touches real Paneler settings: every step uses a fresh `PANELER_HOME`
    ```
    Then the same again in a new `$home` and `$shots`, at the largest text
    size: `echo '{"textSize": "largest"}' > "$home/local.json"` before the
-   app starts.
+   app starts. And again with `"small"`.
 
    The Settings shots are at the window's smallest width with every
    position's places open. `fit.txt` must say "fits" on every line (each

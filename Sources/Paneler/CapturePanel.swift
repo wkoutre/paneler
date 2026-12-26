@@ -31,7 +31,14 @@ final class CapturePanel {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.titlebarAppearsTransparent = true
         panel.backgroundColor = NSColor(DS.Palette.canvas)
-        let host = NSHostingView(rootView: CaptureView(model: model, mode: mode) { [weak self] in self?.close() })
+        // The panel follows its content, which grows with an error or a larger
+        // text size, keeping its top left corner.
+        let host = NSHostingView(rootView: CaptureView(model: model, mode: mode, close: { [weak self] in self?.close() },
+                                                       onSize: { [weak panel] size in
+            guard let panel, size.width > 0, size.height > 0 else { return }
+            WindowSize.resize(panel, to: panel.frameRect(forContentRect: NSRect(origin: .zero, size: size)).size)
+        }))
+        host.sizingOptions = []
         panel.contentView = host
         panel.setContentSize(host.fittingSize)
         if let screen = NSScreen.main {
@@ -52,6 +59,8 @@ struct CaptureView: View {
     @ObservedObject var model: Model
     let mode: CapturePanel.Mode
     let close: () -> Void
+    /// Told the size its content needs, whenever that changes.
+    var onSize: ((CGSize) -> Void)? = nil
 
     static var width: CGFloat { DS.scaled(380) }
 
@@ -143,6 +152,9 @@ struct CaptureView: View {
         .frame(width: CaptureView.width)
         .background(DS.Palette.canvas)
         .dsDefaults()
+        // Its own height, whatever size the panel is at the moment.
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize?($0) }
         .onAppear(perform: track)
         .onDisappear { timer?.invalidate() }
     }
