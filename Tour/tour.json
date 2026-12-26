@@ -307,6 +307,29 @@
       ]
     },
     {
+      "id": "text-size",
+      "title": "Text size",
+      "summary": "Larger or smaller words everywhere Paneler shows them.",
+      "symbol": "textformat.size",
+      "tile": "tileNeutral",
+      "tier": "more",
+      "page": "general",
+      "steps": [
+        {
+          "id": "text-size",
+          "revision": 1,
+          "title": "Choose how large the words are",
+          "body": "Pick a text size, and this window changes at once, along with Settings, messages and keyboard hints. Buttons, rows and icons are drawn to match the words. The choice is kept on this Mac only.",
+          "control": "textSize",
+          "cli": "paneler text-size set --size large",
+          "covers": {
+            "commands": ["text-size"],
+            "settings": ["SettingsView.model.textSize"]
+          }
+        }
+      ]
+    },
+    {
       "id": "hints",
       "title": "Keyboard hints",
       "summary": "Press any button in any app from the keyboard.",

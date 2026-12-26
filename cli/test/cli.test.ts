@@ -118,6 +118,8 @@ describe('paneler CLI', () => {
     [['animation', 'set', '--enabled', 'on'], 'animation.set', { enabled: true }],
     [['animation', 'set', '--duration', '300', '--easing', 'snappy'], 'animation.set', { duration: 300, easing: 'snappy' }],
     [['animation', 'set', '--enabled', 'off'], 'animation.set', { enabled: false }],
+    [['text-size', 'get'], 'text-size.get', {}],
+    [['text-size', 'set', '--size', 'large'], 'text-size.set', { size: 'large' }],
     [['shortcuts', 'set', 'show-hints', 'ctrl+opt+space'], 'shortcuts.set', { action: 'show-hints', shortcut: 'ctrl+opt+space' }],
     [['ui', 'list', '--app', 'Mail', '--kind', 'button', '--query', 'send'], 'ui.list', { app: 'Mail', kind: 'button', query: 'send' }],
     [['ui', 'list', '--window', '42', '--all-windows'], 'ui.list', { window: 42, allWindows: true }],
@@ -219,7 +221,7 @@ describe('paneler CLI', () => {
   test('lists every command for agents, with no update command', () => {
     const r = spawnSync('bun', [bin, '--llms'], { encoding: 'utf8' })
     for (const c of ['status', 'doctor', 'snap', 'move', 'preview', 'positions capture', 'positions frame set', 'positions frame remove', 'positions shortcut set',
-      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'shortcuts list', 'shortcuts set', 'shortcuts clear', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install', 'zones status', 'zones set', 'zones edge set', 'zones add', 'zones remove', 'zones hit', 'zones drop', 'folders status', 'folders set', 'folders add', 'folders remove', 'folders forget', 'folders jump', 'animation status', 'animation set', 'changelog list', 'agent-skill status', 'agent-skill install', 'agent-skill remove']) {
+      'positions shortcut clear', 'login set', 'command install', 'displays name', 'displays forget', 'windows focused', 'shortcuts check', 'shortcuts list', 'shortcuts set', 'shortcuts clear', 'config show', 'sync folder', 'sync reset', 'import btt', 'positions presets add', 'positions presets list', 'layouts save', 'layouts apply', 'layouts auto', 'layouts shortcut set', 'updates status', 'updates set', 'updates check', 'updates install', 'zones status', 'zones set', 'zones edge set', 'zones add', 'zones remove', 'zones hit', 'zones drop', 'folders status', 'folders set', 'folders add', 'folders remove', 'folders forget', 'folders jump', 'animation status', 'animation set', 'text-size get', 'text-size set', 'changelog list', 'agent-skill status', 'agent-skill install', 'agent-skill remove']) {
       expect(r.stdout).toContain(`paneler ${c}`)
     }
     expect(spawnSync('bun', [bin, '--help'], { encoding: 'utf8' }).stdout).not.toContain('--update')

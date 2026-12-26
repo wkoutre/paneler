@@ -592,6 +592,19 @@ const animation = Cli.create('animation', {
     }),
   })
 
+const textSize = Cli.create('text-size', {
+  description: "How large Paneler's own words are: Settings, the tour, its panels, messages and keyboard hints. Buttons, rows and icons follow (this Mac only)",
+})
+  .command('get', { description: 'The text size, its points, and the sizes to pick from', run: () => core('text-size.get') })
+  .command('set', {
+    description: 'Choose the text size. Everything Paneler shows changes at once',
+    options: z.object({
+      size: z.enum(['small', 'default', 'large', 'larger', 'largest'])
+        .describe('Body text is 12 pt at small, 13 at default (the macOS standard), 14 at large, 16 at larger and 18 at largest'),
+    }),
+    run: (c) => core('text-size.set', { size: c.options.size }),
+  })
+
 const config = Cli.create('config', { description: 'paneler.json, the one file that holds your displays and positions' })
   .command('path', { description: 'Where paneler.json and this Mac\'s own files are', run: () => core('config.path') })
   .command('check', {
@@ -888,6 +901,7 @@ export const cli = Cli.create('paneler', {
   .command(shortcuts)
   .command(zones)
   .command(animation)
+  .command(textSize)
   .command(folders)
   .command(config)
   .command(sync)

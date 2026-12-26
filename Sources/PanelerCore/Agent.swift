@@ -44,6 +44,8 @@ public protocol AgentHost: Sendable {
     /// The skill bundled in the app, for the person's home folder (or the test
     /// home); nil when the app was built without it.
     var agentSkill: AgentSkill.Installer? { get }
+    /// `paneler text-size set` saved another size: the app draws at it at once.
+    func textSizeChanged(_ size: TextSize)
     /// `paneler agent-skill install|remove` changed agents' skill folders.
     func agentSkillChanged()
 }
@@ -62,6 +64,7 @@ extension AgentHost {
     public func reduceMotion() -> Bool? { nil }
     public var changelog: Changelog? { nil }
     public var agentSkill: AgentSkill.Installer? { nil }
+    public func textSizeChanged(_ size: TextSize) {}
     public func agentSkillChanged() {}
     public func commandLink(shellPath: String?) -> CommandLink? { nil }
     public func updateSettings(_ change: UpdateChange?) throws -> UpdateState {
@@ -191,7 +194,7 @@ public final class Agent: @unchecked Sendable {
         "login.status", "login.set", "command.install",
         "updates.status", "updates.set", "updates.check", "updates.install",
         "import.btt", "support",
-    ] + tourCommands + uiCommands + changelogCommands + skillCommands + folderCommands
+    ] + tourCommands + uiCommands + changelogCommands + skillCommands + folderCommands + textSizeCommands
 
     /// Runs a command and returns the envelope as JSON bytes. Never throws.
     public func handle(_ command: String, _ input: Input) -> Data {
@@ -271,6 +274,7 @@ public final class Agent: @unchecked Sendable {
         case "tour.status", "tour.show", "tour.done", "tour.reset": return try tour(command, input)
         case "ui.list", "ui.press", "ui.type", "ui.hints": return try uiCommand(command, input)
         case "folders.status", "folders.set", "folders.add", "folders.remove", "folders.forget", "folders.jump": return try folderCommand(command, input)
+        case "text-size.get", "text-size.set": return try textSize(command, input)
         case "changelog.list": return try changelogList(input)
         case "agent-skill.status", "agent-skill.install", "agent-skill.remove": return try agentSkill(command, input)
         case "command.install": return try host.installCommand(shellPath: try input.string("path"))
@@ -899,7 +903,9 @@ public final class Agent: @unchecked Sendable {
             try target.save(try store.load())
             copied = true
         }
-        let local = LocalState(settingsFolder: folder.path)
+        // The rest of this Mac's choices (its text size) stay.
+        var local = LocalState.load(from: locations.local)
+        local.settingsFolder = folder.path
         try local.save(to: locations.local)
         locations = Locations(local: locations.local, settings: folder)
         host.configChanged()
@@ -913,7 +919,9 @@ public final class Agent: @unchecked Sendable {
         let target = store
         let copied = !FileManager.default.fileExists(atPath: target.file.path)
         if copied { try target.save(config) }
-        try LocalState().save(to: locations.local)
+        var local = LocalState.load(from: locations.local)
+        local.settingsFolder = nil
+        try local.save(to: locations.local)
         host.configChanged()
         return FolderChanged(settingsFolder: locations.local.path, copied: copied, adopted: !copied)
     }

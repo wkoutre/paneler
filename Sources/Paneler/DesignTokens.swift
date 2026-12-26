@@ -5,6 +5,8 @@ import AppKit
 import SwiftUI
 
 /// Paneler's design tokens. See Design/tokens.json for what each is for.
+/// Text styles and sizes are at the chosen text size (TextScale.swift); the
+/// numbers here are theirs at the default one.
 enum DS {
     enum Palette {
         /// The window background. Pages, sheets and the capture panel sit on it.
@@ -96,38 +98,38 @@ enum DS {
     }
     enum Size {
         /// Height of every button.
-        static let sizeControl: CGFloat = 26
+        static var sizeControl: CGFloat { DS.scaled(26) }
         /// Height of the buttons that finish a sheet or step (Back, Continue, Save).
-        static let sizeControlLg: CGFloat = 30
+        static var sizeControlLg: CGFloat { DS.scaled(30) }
         /// Height of text fields and selects.
-        static let sizeField: CGFloat = 28
+        static var sizeField: CGFloat { DS.scaled(28) }
         /// Height of a navigation row.
-        static let sizeRow: CGFloat = 30
+        static var sizeRow: CGFloat { DS.scaled(30) }
         /// Navigation tile: a white symbol on a coloured rounded square.
-        static let sizeTile: CGFloat = 20
+        static var sizeTile: CGFloat { DS.scaled(20) }
         /// Width of the navigation column.
-        static let sizeSidebar: CGFloat = 216
+        static var sizeSidebar: CGFloat { DS.scaled(216) }
     }
     enum TextStyle {
         /// A welcome step's title. Once per window.
-        static let title1 = Font.system(size: 28, weight: .semibold, design: .default)
+        static var title1: Font { Font.system(size: DS.text(28), weight: .semibold, design: .default) }
         static let title1Tracking: CGFloat = -0.4
         /// Page and sheet titles.
-        static let title2 = Font.system(size: 20, weight: .semibold, design: .default)
+        static var title2: Font { Font.system(size: DS.text(20), weight: .semibold, design: .default) }
         static let title2Tracking: CGFloat = -0.2
         /// Section titles above cards; a position's or layout's name.
-        static let headline = Font.system(size: 13, weight: .semibold, design: .default)
+        static var headline: Font { Font.system(size: DS.text(13), weight: .semibold, design: .default) }
         /// Everything you read: rows, descriptions, menus. The macOS standard size.
-        static let body = Font.system(size: 13, weight: .regular, design: .default)
+        static var body: Font { Font.system(size: DS.text(13), weight: .regular, design: .default) }
         /// The value in a sentence; button titles.
-        static let bodyStrong = Font.system(size: 13, weight: .medium, design: .default)
+        static var bodyStrong: Font { Font.system(size: DS.text(13), weight: .medium, design: .default) }
         /// Meta under or beside a value. The smallest readable size.
-        static let caption = Font.system(size: 11, weight: .medium, design: .default)
+        static var caption: Font { Font.system(size: DS.text(11), weight: .medium, design: .default) }
         static let captionTracking: CGFloat = 0.1
         /// Coordinates, resolutions, paths and paneler commands, so columns of numbers line up.
-        static let code = Font.system(size: 12, weight: .regular, design: .monospaced)
+        static var code: Font { Font.system(size: DS.text(12), weight: .regular, design: .monospaced) }
         /// One key of a shortcut, in KeyCaps.
-        static let keycap = Font.system(size: 12, weight: .medium, design: .monospaced)
+        static var keycap: Font { Font.system(size: DS.text(12), weight: .medium, design: .monospaced) }
     }
     enum Shadow {
         /// Section cards: barely there, so the page stays airy.

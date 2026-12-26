@@ -275,7 +275,6 @@ final class DropOverlay {
 /// on an accent wash.
 struct DropOverlayView: View {
     @ObservedObject var state: DropOverlayState
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -289,7 +288,7 @@ struct DropOverlayView: View {
             }
         }
         .frame(width: state.display.w, height: state.display.h, alignment: .topLeading)
-        .animation(reduceMotion ? nil : .easeOut(duration: DS.Motion.toastIn), value: state.hit)
+        .motion(.easeOut(duration: DS.Motion.toastIn), value: state.hit)
     }
 
     /// A global rect relative to the display's top-left corner.
@@ -319,7 +318,7 @@ struct ZoneShape: View {
                     .background(Capsule().fill(DS.Palette.raised))
                     .overlay(Capsule().strokeBorder(DS.Palette.borderSubtle, lineWidth: 1))
                     .shadowToken(DS.Shadow.shadowRaised)
-                    .opacity(rect.width > 120 && rect.height > 60 ? 1 : 0)
+                    .opacity(rect.width > DS.scaled(120) && rect.height > DS.scaled(60) ? 1 : 0)
             }
             .frame(width: max(rect.width, 0), height: max(rect.height, 0))
             .offset(x: rect.minX, y: rect.minY)

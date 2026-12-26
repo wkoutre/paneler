@@ -20,6 +20,7 @@ public enum TourControl: String, CaseIterable, Sendable {
     case dropZones
     case restoreOnDrag
     case snapAnimation
+    case textSize
     case hintsShortcut
     case agentControls
     case folderJump
@@ -189,6 +190,16 @@ public enum TourRegistry {
                      changed: nil, symbol: "wind", figure: nil,
                      status: nil, control: .snapAnimation, requires: nil,
                      cli: "paneler animation set --enabled on", cliWhy: nil),
+        ]),
+        TourTopic(id: "text-size", title: "Text size",
+                  summary: "Larger or smaller words everywhere Paneler shows them.",
+                  symbol: "textformat.size", tile: .tileNeutral, tier: .more, page: "general", steps: [
+            TourStep(id: "text-size", revision: 1,
+                     title: "Choose how large the words are",
+                     body: "Pick a text size, and this window changes at once, along with Settings, messages and keyboard hints. Buttons, rows and icons are drawn to match the words. The choice is kept on this Mac only.",
+                     changed: nil, symbol: "textformat.size", figure: nil,
+                     status: nil, control: .textSize, requires: nil,
+                     cli: "paneler text-size set --size large", cliWhy: nil),
         ]),
         TourTopic(id: "hints", title: "Keyboard hints",
                   summary: "Press any button in any app from the keyboard.",

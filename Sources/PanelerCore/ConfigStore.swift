@@ -50,9 +50,23 @@ public struct Locations: Equatable, Sendable {
 public struct LocalState: Codable, Equatable, Sendable {
     /// Folder holding paneler.json, when it isn't the local folder.
     public var settingsFolder: String?
+    /// How large Paneler's own text is (TextSize); none for the default.
+    public var textSize: String?
 
-    public init(settingsFolder: String? = nil) {
+    /// The size to draw at. One this Paneler doesn't know, saved by a newer
+    /// one, counts as the default.
+    public var size: TextSize { textSize.flatMap(TextSize.init(rawValue:)) ?? .standard }
+
+    public init(settingsFolder: String? = nil, textSize: TextSize = .standard) {
         self.settingsFolder = settingsFolder
+        self.textSize = textSize == .standard ? nil : textSize.rawValue
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        settingsFolder = try c.decodeIfPresent(String.self, forKey: .settingsFolder)
+        // A text size that isn't even a word must not cost this Mac its settings folder.
+        textSize = try? c.decodeIfPresent(String.self, forKey: .textSize)
     }
 
     public static func load(from localFolder: URL) -> LocalState {

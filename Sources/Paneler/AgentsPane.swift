@@ -206,7 +206,7 @@ private struct AgentTaskRow: View {
                 copied = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
             } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 11, weight: .semibold))
+                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: DS.text(11), weight: .semibold))
             }
             .buttonStyle(.plain)
             .foregroundStyle(copied ? DS.Palette.success : DS.Palette.textTertiary)

@@ -101,11 +101,11 @@ struct ToastView: View {
     let text: String
     let status: Status
 
-    /// One line up to 420 pt, then it wraps.
+    /// One line up to 420 pt (at the default text size), then it wraps.
     var textWidth: CGFloat {
-        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let font = NSFont.systemFont(ofSize: DS.text(13), weight: .medium)
         let one = (text as NSString).size(withAttributes: [.font: font]).width
-        return min(ceil(one) + 2, 420)
+        return min(ceil(one) + 2, DS.scaled(420))
     }
 
     var body: some View {

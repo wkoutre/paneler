@@ -107,7 +107,7 @@ struct SaveLayoutSheet: View {
     @State private var saving = false
     @FocusState private var listFocused: Bool
 
-    static let width: CGFloat = 600
+    static var width: CGFloat { WindowSize.fitted(600, 400).width }
 
     var layouts: [PanelerCore.Layout] {
         let all = sample?.layouts ?? model.config.layouts
@@ -176,16 +176,16 @@ struct SaveLayoutSheet: View {
     }
 
     var divider: some View {
-        Rectangle().fill(DS.Palette.borderSubtle).frame(height: 1).padding(.leading, 52)
+        Rectangle().fill(DS.Palette.borderSubtle).frame(height: 1).padding(.leading, DS.scaled(26) + 26)
     }
 
     func row(id: String?, symbol: String, title: String, detail: String, shortcut: String?) -> some View {
         let selected = choice == id
         return HStack(spacing: DS.Space.space3) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: DS.text(13), weight: .semibold))
                 .foregroundStyle(selected ? DS.Palette.onAccent : DS.Palette.accentText)
-                .frame(width: 26, height: 26)
+                .frame(width: DS.scaled(26), height: DS.scaled(26))
                 .background(RoundedRectangle(cornerRadius: DS.Radius.radiusSm, style: .continuous)
                     .fill(selected ? DS.Palette.accent : DS.Palette.accentTint))
                 .accessibilityHidden(true)
@@ -195,7 +195,7 @@ struct SaveLayoutSheet: View {
             }
             Spacer(minLength: DS.Space.space2)
             if let shortcut { KeyCaps(shortcut: shortcut) }
-            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(DS.Palette.accentText)
+            Image(systemName: "checkmark").font(.system(size: DS.text(12), weight: .bold)).foregroundStyle(DS.Palette.accentText)
                 .opacity(selected ? 1 : 0).accessibilityHidden(true)
         }
         .padding(.horizontal, DS.Space.space3)
@@ -288,7 +288,7 @@ struct SaveLayoutSheet: View {
     func changeRow(_ symbol: String, _ color: Color, _ verb: String, _ ch: Agent.Change, _ where_: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Space.space2) {
             Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
-            Text(verb).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text).frame(width: 64, alignment: .leading)
+            Text(verb).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text).frame(width: DS.scaled(64), alignment: .leading)
             Text(ch.app).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text).lineLimit(1).fixedSize()
             if let title = ch.title, title != ch.app {
                 Text(title).foregroundStyle(DS.Palette.textSecondary).lineLimit(1).truncationMode(.tail)
@@ -367,7 +367,7 @@ struct SaveLayoutSheet: View {
                        subtitle: "Paneler remembers where each of these windows is, on the displays you have now. Minimized and full-screen windows are left out.")
             DSSection("Layout") {
                 SettingRow(title: "Name") {
-                    DSTextField(label: "Layout name", text: $name, prompt: "Layout name, e.g. Desk", autofocus: true, onReturn: saveNew).frame(width: 260)
+                    DSTextField(label: "Layout name", text: $name, prompt: "Layout name, e.g. Desk", autofocus: true, onReturn: saveNew).frame(width: DS.scaled(260))
                 }
                 SettingRow(title: "Shortcut", detail: "Puts these windows back. You can add one later.") {
                     KeyRecorder(shortcut: shortcut, recording: $recording) { result in
@@ -385,15 +385,17 @@ struct SaveLayoutSheet: View {
                     Text(model.accessibility ? "No windows to save. Open the apps you want and put them in place." : "Paneler needs permission to see windows.")
                         .foregroundStyle(DS.Palette.textSecondary)
                 }
-                ForEach(windows.prefix(6), id: \.id) { w in
+                // Fewer at the largest sizes, so the buttons stay on a laptop's screen.
+                let shown = TextScale.shared.size.scale > 1.2 ? 3 : 6
+                ForEach(windows.prefix(shown), id: \.id) { w in
                     HStack(spacing: DS.Space.space2) {
-                        Text(w.app).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text).frame(width: 130, alignment: .leading)
+                        Text(w.app).font(DS.TextStyle.bodyStrong).foregroundStyle(DS.Palette.text).frame(width: DS.scaled(130), alignment: .leading)
                         Text(w.title.isEmpty ? "Untitled" : w.title).foregroundStyle(DS.Palette.textSecondary).lineLimit(1)
                         Spacer()
                         if let d = w.desktop { Text("Desktop \(d)").font(DS.TextStyle.caption).foregroundStyle(DS.Palette.textTertiary) }
                     }
                 }
-                if windows.count > 6 { Text("and \(windows.count - 6) more").foregroundStyle(DS.Palette.textTertiary) }
+                if windows.count > shown { Text("and \(windows.count - shown) more").foregroundStyle(DS.Palette.textTertiary) }
             }
             if let message { Note(text: message, isError: true) }
             CommandHint(command: "paneler layouts save \"\(name)\" --new")

@@ -43,6 +43,12 @@ public struct Rect: Codable, Equatable, Hashable, Sendable, CustomStringConverti
         Rect(x: x - origin.x, y: y - origin.y, w: w, h: h)
     }
 
+    /// Moved, at the same size, to lie inside `area`. One larger than `area`
+    /// starts at its top left corner, so a window keeps its title bar in reach.
+    public func moved(inside area: Rect) -> Rect {
+        Rect(x: max(area.minX, min(x, area.maxX - w)), y: max(area.minY, min(y, area.maxY - h)), w: w, h: h)
+    }
+
     /// Rounded to whole points, which is what windows land on.
     public var rounded: Rect {
         Rect(x: x.rounded(), y: y.rounded(), w: w.rounded(), h: h.rounded())

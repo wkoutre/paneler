@@ -57,7 +57,7 @@ struct ZonesPane: View {
                     GridRow { cell(.topLeft); cell(.top); cell(.topRight) }
                     GridRow {
                         cell(.left)
-                        Image(systemName: "display").font(.system(size: 28, weight: .light))
+                        Image(systemName: "display").font(.system(size: DS.text(28), weight: .light))
                             .foregroundStyle(DS.Palette.textTertiary).frame(maxWidth: .infinity).accessibilityHidden(true)
                         cell(.right)
                     }
@@ -143,7 +143,7 @@ struct ZonesPane: View {
                          selection: Binding(get: { settings.effectiveReveal },
                                             set: { model.run("zones.set", ["reveal": .string($0.rawValue)]) }),
                          options: ZoneReveal.allCases, title: \.name)
-                    .frame(width: 170)
+                    .frame(width: DS.scaled(170))
             }
             if model.config.positions.isEmpty {
                 Text("Your positions can be drop zones. Add one on the Positions page, then turn it on here.")

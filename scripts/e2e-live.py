@@ -171,6 +171,14 @@ try:
     check("a captured position puts the window back", close(window_frame(wid),
           {"x": origin["x"] + 123, "y": origin["y"] + 77, "w": 640, "h": 420}), json.dumps(window_frame(wid)))
 
+    # Text size: saved for this Mac beside the settings, and the running app
+    # keeps answering after it redraws at the largest and back.
+    check("text size starts at the default", paneler("text-size", "get")["size"] == "default")
+    for size, points in (("largest", 18), ("default", 13)):
+        now = paneler("text-size", "set", "--size", size)
+        check(f"text-size set --size {size}", now["size"] == size and now["points"] == points and paneler("text-size", "get")["size"] == size,
+              json.dumps(now))
+
     # Snap animation: off by default (the window jumps); on, it glides there
     # in one motion at the display's rate and lands exactly.
     def traced_move(frame):
