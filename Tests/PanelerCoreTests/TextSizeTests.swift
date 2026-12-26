@@ -54,6 +54,19 @@ import Testing
         #expect(LocalState.load(from: home).size == .large)
     }
 
+    /// A window that grew stays on its screen (top left coordinates).
+    @Test func aWindowThatGrewMovesBackOnScreen() {
+        let screen = Rect(x: 0, y: 30, w: 1920, h: 1050)
+        // Settings near the bottom right corner, already grown by its content.
+        #expect(Rect(x: 1030, y: 435, w: 1080, h: 780).moved(inside: screen) == Rect(x: 840, y: 300, w: 1080, h: 780))
+        // The tour, a little too low.
+        #expect(Rect(x: 630, y: 123, w: 914, h: 974).moved(inside: screen) == Rect(x: 630, y: 106, w: 914, h: 974))
+        // On screen already: left where it is.
+        #expect(Rect(x: 520, y: 133, w: 1080, h: 780).moved(inside: screen) == Rect(x: 520, y: 133, w: 1080, h: 780))
+        // Taller than the screen: the title bar stays in reach.
+        #expect(Rect(x: 10, y: 200, w: 500, h: 1200).moved(inside: screen).y == 30)
+    }
+
     /// Choosing and leaving a sync folder rewrites the same file.
     @Test func theSyncFolderLeavesItAlone() {
         let (a, home) = agent()

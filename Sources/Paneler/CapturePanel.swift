@@ -36,7 +36,7 @@ final class CapturePanel {
         let host = NSHostingView(rootView: CaptureView(model: model, mode: mode, close: { [weak self] in self?.close() },
                                                        onSize: { [weak panel] size in
             guard let panel, size.width > 0, size.height > 0 else { return }
-            WindowSize.resize(panel, to: panel.frameRect(forContentRect: NSRect(origin: .zero, size: size)).size)
+            WindowSize.resize(panel, content: size)
         }))
         host.sizingOptions = []
         panel.contentView = host

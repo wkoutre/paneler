@@ -504,7 +504,8 @@ struct LayoutMap: View {
                         .overlay(alignment: .topLeading) {
                             if r.width > DS.scaled(28), r.height > DS.scaled(14) {
                                 Text(item.app).font(.system(size: DS.text(9), weight: .medium)).foregroundStyle(DS.Palette.text)
-                                    .lineLimit(1).padding(.horizontal, 3).padding(.top, 2)
+                                    // The map stays its size, so a long name shrinks to fit first.
+                                    .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 3).padding(.top, 2)
                             }
                         }
                         .frame(width: r.width, height: r.height)

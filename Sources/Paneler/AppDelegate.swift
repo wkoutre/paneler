@@ -452,15 +452,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
-    /// After the text size changed: Settings grows to its smallest size when it
+    /// After the text size changed, keeping both on their screen: Settings grows to its smallest size when it
     /// is under it, and the tour window, which can't be resized, takes the
     /// tour's size.
     private func fitWindowsToText() {
         if let w = settingsWindow {
             let least = SettingsView.minSize
-            WindowSize.resize(w, to: NSSize(width: max(w.frame.width, least.width), height: max(w.frame.height, least.height)))
+            let now = w.contentLayoutRect.size
+            WindowSize.resize(w, content: CGSize(width: max(now.width, least.width), height: max(now.height, least.height)))
         }
-        if let w = tourWindow { WindowSize.resize(w, to: TourLayout.window) }
+        if let w = tourWindow { WindowSize.resize(w, content: TourLayout.window) }
     }
 
     // MARK: - Tour

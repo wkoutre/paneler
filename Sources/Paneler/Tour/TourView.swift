@@ -15,7 +15,8 @@ enum TourLayout {
     /// The height a step has between the header and the footer.
     static var stepHeight: CGFloat { window.height - header - footer }
     static var column: CGFloat { DS.scaled(500) }
-    static var wideColumn: CGFloat { DS.scaled(580) }
+    /// Not narrower for small text: the topic cards' text wouldn't fit in it.
+    static var wideColumn: CGFloat { max(580, DS.scaled(580)) }
     static var header: CGFloat { DS.scaled(52) }
     static var footer: CGFloat { DS.scaled(72) }
     static var tile: CGFloat { DS.scaled(44) }

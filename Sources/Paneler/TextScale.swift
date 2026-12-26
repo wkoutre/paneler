@@ -45,20 +45,27 @@ enum WindowSize {
     /// screen it is on. A sheet leaves `margin` for its window's place on it.
     static func fitted(_ width: CGFloat, _ height: CGFloat, margin: CGFloat = 0) -> CGSize {
         let areas = NSScreen.screens.map(\.visibleFrame.size)
-        let room = areas.isEmpty ? nil : (w: Double(areas.map(\.width).min()! - margin), h: Double(areas.map(\.height).min()! - margin))
+        let titleBar = NSWindow.frameRect(forContentRect: .zero, styleMask: .titled).height
+        let room = areas.isEmpty ? nil : (w: Double(areas.map(\.width).min()! - margin), h: Double(areas.map(\.height).min()! - margin - titleBar))
         let size = TextScale.shared.size.window(Double(width), Double(height), room: room)
         return CGSize(width: size.w, height: size.h)
     }
 
-    /// Resizes a window from its top left corner, kept on its screen. `size` is
-    /// the frame's, which a full-size content view fills.
-    static func resize(_ window: NSWindow, to size: NSSize) {
-        guard abs(window.frame.width - size.width) > 0.5 || abs(window.frame.height - size.height) > 0.5 else { return }
-        var frame = NSRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height)
-        if let area = (window.screen ?? NSScreen.main)?.visibleFrame {
-            frame.origin.x = max(area.minX, min(frame.minX, area.maxX - frame.width))
-            frame.origin.y = max(area.minY, min(frame.minY, area.maxY - frame.height))
+    /// Gives a window's content, below its title bar, `size`: from its top left
+    /// corner, then moved to lie wholly on its screen. SwiftUI may have grown
+    /// the window to its content already, so it is moved even at the right size.
+    static func resize(_ window: NSWindow, content size: CGSize) {
+        let old = window.frame
+        let titleBar = old.height - window.contentLayoutRect.height
+        // Top left coordinates, as in PanelerCore; any main height converts back.
+        var frame = Coordinates.topLeft(fromCocoa: Rect(x: old.minX, y: old.minY, w: old.width, h: old.height), mainHeight: 0)
+        frame.w = ceil(size.width)
+        frame.h = ceil(size.height + titleBar)
+        if let v = (window.screen ?? NSScreen.main)?.visibleFrame {
+            frame = frame.moved(inside: Coordinates.topLeft(fromCocoa: Rect(x: v.minX, y: v.minY, w: v.width, h: v.height), mainHeight: 0))
         }
-        window.setFrame(frame, display: true)
+        let c = Coordinates.cocoa(fromTopLeft: frame, mainHeight: 0)
+        let new = NSRect(x: c.x, y: c.y, width: c.w, height: c.h)
+        if new != old { window.setFrame(new, display: true) }
     }
 }
