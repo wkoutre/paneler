@@ -22,6 +22,10 @@ For coding agents and reviewers working in this repository. [CONTRIBUTING.md](CO
 - **Never touch real settings in tests.** Set `PANELER_HOME` to a temporary folder (`make test-live` does).
 - **No network** beyond Sparkle's update check. No telemetry.
 
+## Design
+
+Read [DESIGN.md](DESIGN.md) before changing anything a person sees, and follow it: token names only, the shared controls, and its Do's and Don'ts. If you have the `design-loop` skill, run it for any new or restyled screen. The token block at the top of DESIGN.md is generated: change `Design/tokens.json`, then run `make tokens`. The rest is written by hand, so when a change makes a line there untrue, fix the line in the same pull request.
+
 ## Building
 
 One Swift build at a time per Mac, always through make: `make test`, `make build`. The Makefile takes the same lock file as betterlink's, caps the compiler, and adds the Command Line Tools flags. Parallel builds ran a 24 GB Mac out of memory.

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Generates Sources/Paneler/DesignTokens.swift from Design/tokens.json.
+"""Generates Sources/Paneler/DesignTokens.swift, and the token block at the top
+of DESIGN.md, from Design/tokens.json.
 
 Design/tokens.json is Paneler's design system, the same file as the "Paneler
 design system" artifact's project/tokens.json. Edit the tokens there, then
-run `make tokens`. `make test` runs this with --check: it fails when the Swift
-file is out of date, or when a pair of colours the design system promises to
+run `make tokens`. `make test` runs this with --check: it fails when either is
+out of date, or when a pair of colours the design system promises to
 be readable (CONTRAST below) falls under its WCAG ratio in either theme.
 """
 import json, re, sys, pathlib
@@ -12,6 +13,7 @@ import json, re, sys, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "Design/tokens.json"
 OUT = ROOT / "Sources/Paneler/DesignTokens.swift"
+DOC = ROOT / "DESIGN.md"
 
 # (foreground, background, minimum ratio): every pairing the usage notes
 # promise. 4.5 for text, 3 for glyphs, control edges and large text.
@@ -135,11 +137,59 @@ tokens = json.loads(SRC.read_text())
 problems = contrast_problems(tokens)
 if problems:
     sys.exit("gen-tokens: colours below their contrast promise:\n  " + "\n  ".join(problems))
-text = generate(tokens)
+def front_matter(t):
+    """The token block at the top of DESIGN.md (https://github.com/google-labs-code/design.md).
+    Token names stay as they are in Design/tokens.json, so `space-4` there is
+    `space-4` here and DS.Space.space4 in Swift."""
+    q = lambda v: json.dumps(v, ensure_ascii=False)
+    def themed_value(tok, theme):
+        v = tok["value"]
+        return v.get(theme, v["light"]) if isinstance(v, dict) else v
+    out = ["# Generated from Design/tokens.json by scripts/gen-tokens.py. Do not edit",
+           "# this block: change the tokens there and run `make tokens`.",
+           "version: alpha", f"name: {q(t['name'])}", "colors:",
+           "  # The format's name for the accent. In code it is always `accent`.",
+           '  primary: "{colors.light.accent}"']
+    for theme in ("light", "dark"):
+        out.append(f"  {theme}:")
+        for tok in t["color"]["tokens"]:
+            note = f" # {tok['usage']}" if theme == "light" else ""
+            out.append(f"    {tok['name']}: {q(themed_value(tok, theme))}{note}")
+    out.append("typography:")
+    for g in t["type"]["groups"]:
+        for s in g["styles"]:
+            out.append(f"  {s['name']}: # {s.get('usage', '')}")
+            out.append(f"    fontFamily: {q(t['type']['families'][g['family']])}")
+            for key in ("fontSize", "fontWeight", "lineHeight", "letterSpacing"):
+                if key in s: out.append(f"    {key}: {q(s[key])}")
+    # The format has no family for control sizes, so they sit with spacing.
+    for key, families in (("rounded", ("radius",)), ("spacing", ("spacing", "size"))):
+        out.append(f"{key}:")
+        for tok in (tok for fam in families for tok in t.get(fam, {"tokens": []})["tokens"]):
+            out.append(f"  {tok['name']}: {q(tok['value'])} # {tok['usage']}")
+    out.append("shadow:")
+    for theme in ("light", "dark"):
+        out.append(f"  {theme}:")
+        for tok in t.get("shadow", {"tokens": []})["tokens"]:
+            note = f" # {tok['usage']}" if theme == "light" else ""
+            out.append(f"    {tok['name']}: {q(themed_value(tok, theme))}{note}")
+    return "\n".join(out) + "\n"
+
+def with_front_matter(doc, block):
+    """`doc` with its front matter replaced. The prose below it is written by hand."""
+    m = re.match(r"---\n.*?^---\n", doc, re.S | re.M)
+    if not m:
+        sys.exit("gen-tokens: DESIGN.md must start with its token block, between two --- lines")
+    return f"---\n{block}---\n" + doc[m.end():]
+
+doc = DOC.read_text()
+files = {OUT: generate(tokens), DOC: with_front_matter(doc, front_matter(tokens))}
 if "--check" in sys.argv:
-    if not OUT.exists() or OUT.read_text() != text:
-        sys.exit("gen-tokens: Sources/Paneler/DesignTokens.swift is out of date; run `make tokens`")
-    print("gen-tokens: DesignTokens.swift is current and every contrast pair holds")
+    for path, text in files.items():
+        if not path.exists() or path.read_text() != text:
+            sys.exit(f"gen-tokens: {path.relative_to(ROOT)} is out of date; run `make tokens`")
+    print("gen-tokens: DesignTokens.swift and DESIGN.md are current and every contrast pair holds")
 else:
-    OUT.write_text(text)
-    print(f"wrote {OUT.relative_to(ROOT)}")
+    for path, text in files.items():
+        path.write_text(text)
+        print(f"wrote {path.relative_to(ROOT)}")

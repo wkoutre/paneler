@@ -49,8 +49,9 @@ LINK_SDK = -Xswiftc -Xclang-linker -Xswiftc -isysroot -Xswiftc -Xclang-linker -X
 
 .PHONY: tokens tour skill icon cli build test test-cli test-live install clean
 
-# Regenerates the Swift design tokens from Design/tokens.json (the design
-# system). `make test` checks they are current and readable.
+# Regenerates the Swift design tokens and DESIGN.md's token block from
+# Design/tokens.json (the design system). `make test` checks they are current
+# and readable.
 tokens:
 	python3 scripts/gen-tokens.py
 
