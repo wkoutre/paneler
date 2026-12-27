@@ -37,7 +37,7 @@ let package = Package(
     // platform so Package.resolved is the same wherever it is resolved
     // (Linux CI, Dependabot, a Mac).
     dependencies: [
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0"),
     ],
     targets: targets
 )
