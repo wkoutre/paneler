@@ -261,7 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.sectionHeader(title: "Positions"))
         if model.config.positions.isEmpty {
-            let none = NSMenuItem(title: "No positions yet", action: nil, keyEquivalent: "")
+            let none = NSMenuItem(title: model.settingsMissing ? "Not loaded" : "No positions yet", action: nil, keyEquivalent: "")
             none.isEnabled = false
             menu.addItem(none)
         }

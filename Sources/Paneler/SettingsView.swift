@@ -181,7 +181,7 @@ private struct NavHeader: View {
 
     var headerState: (Status, String) {
         if !model.accessibility { return (.fail, "Can't move windows yet") }
-        if model.configError != nil { return (.fail, model.settingsMissing ? "Can't find your settings" : "paneler.json has a problem") }
+        if model.configError != nil { return (.fail, model.settingsMissing ? "Settings missing" : "paneler.json has a problem") }
         let n = model.config.positions.count
         return (.ok, n == 0 ? "Ready" : "\(n) position\(n == 1 ? "" : "s")")
     }
@@ -215,8 +215,8 @@ struct Banners: View {
                 }
                 if model.settingsMissing, let e = model.configError {
                     Banner(status: .fail,
-                           text: "\(e) No shortcut works until it's back. Connect its drive or let your sync service finish, and Paneler carries on by itself. In General you can choose another folder, or This Mac Only.",
-                           button: "Open General") { model.page = .general }
+                           text: "\(e) No shortcut works until it's back. Connect its drive or let your sync service finish, and Paneler carries on by itself. You can also choose another folder, or This Mac Only in General.",
+                           button: "Choose Folder…") { model.chooseSyncFolder() }
                 } else if let e = model.configError {
                     Banner(status: .fail, text: "paneler.json has a problem, and no shortcut works until it's fixed: \(e)", button: "Show File") {
                         NSWorkspace.shared.activateFileViewerSelecting([model.settingsFolder.appendingPathComponent("paneler.json")])
@@ -260,7 +260,8 @@ struct PositionsPane: View {
             if let m = importMessage { Note(text: m) }
             if let e = model.lastError { Note(text: e, isError: true) }
         }
-        if model.config.positions.isEmpty {
+        // None loaded isn't none made: the banner says the settings are missing.
+        if model.config.positions.isEmpty, !model.settingsMissing {
             EmptyState(symbol: Page.positions.symbol, tile: Page.positions.tile, title: "No positions yet",
                        text: "Start with ready-made halves, thirds and quarters, or put a window where you want it and save that place as a position.") {
                 Button("New Position…", action: actions.newPosition).buttonStyle(.dsPrimary)
