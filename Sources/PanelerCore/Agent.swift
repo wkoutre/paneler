@@ -943,7 +943,7 @@ public final class Agent: @unchecked Sendable {
         var previous: URL?
         if store.shared {
             if store.missing == nil {
-                previous = try own.replace(with: try store.load())
+                previous = try own.replace(from: store)
                 copied = true
             } else {
                 _ = try own.load()

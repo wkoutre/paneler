@@ -199,19 +199,31 @@ public final class ConfigStore: @unchecked Sendable {
         }
     }
 
-    /// Puts `config` here in place of the file that's here now. One with other
-    /// contents is kept beside it first; returns where.
-    func replace(with config: PanelerConfig) throws -> URL? {
-        var kept: URL?
-        if FileManager.default.fileExists(atPath: file.path), (try? load()) != config {
-            let old = folder.appendingPathComponent("paneler-before-reset.json")
-            do { try Files.writeAtomically(try Data(contentsOf: file), to: old) } catch let e as PanelerError { throw e } catch {
-                throw PanelerError(.ioFailed, "Couldn't read \(file.path): \(error.localizedDescription)")
+    /// Puts `other`'s file here, as it is, in place of the one here now. One
+    /// with other contents is kept beside it first; returns where.
+    func replace(from other: ConfigStore) throws -> URL? {
+        let config = try other.load()
+        do {
+            let data = try Data(contentsOf: other.file)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var kept: URL?
+            if FileManager.default.fileExists(atPath: file.path), (try? load()) != config {
+                var n = 1
+                var old = folder.appendingPathComponent("paneler-before-reset.json")
+                while FileManager.default.fileExists(atPath: old.path) {
+                    n += 1
+                    old = folder.appendingPathComponent("paneler-before-reset-\(n).json")
+                }
+                try Files.writeAtomically(try Data(contentsOf: file), to: old)
+                kept = old
             }
-            kept = old
+            try Files.writeAtomically(data, to: file)
+            return kept
+        } catch let e as PanelerError {
+            throw e
+        } catch {
+            throw PanelerError(.ioFailed, "Couldn't copy \(other.file.path) to \(file.path): \(error.localizedDescription)")
         }
-        try save(config)
-        return kept
     }
 
     /// Copies a sync service left beside paneler.json after two Macs saved it at

@@ -54,6 +54,36 @@ import Testing
         #expect(ids(a) == ["code", "chat"])
     }
 
+    /// Leaving sync twice keeps both older files.
+    @Test func aSecondResetKeepsTheFirstOldCopy() throws {
+        let (a, home, _, folder) = try syncing()
+        _ = call(a, "positions.add", ["name": .string("One")])
+        _ = call(a, "sync.folder.reset")
+        _ = call(a, "sync.folder.set", ["path": .string(folder.path)])
+        _ = call(a, "positions.add", ["name": .string("Two")])
+        _ = call(a, "sync.folder.reset")
+        #expect(ids(a) == ["code", "chat", "one", "two"])
+        func kept(_ name: String) throws -> [String] {
+            try ConfigStore.decode(Data(contentsOf: home.appendingPathComponent(name))).positions.map(\.id)
+        }
+        #expect(try kept("paneler-before-reset.json") == ["code", "chat"])
+        #expect(try kept("paneler-before-reset-2.json") == ["code", "chat", "one"])
+        #expect(a.store.conflictCopies().isEmpty)
+    }
+
+    /// A synced file with a mistake in it doesn't keep this Mac from leaving.
+    @Test func resetFromAFileWithAMistake() throws {
+        let (a, _, _, folder) = try syncing()
+        var config = Fixture.config()
+        config.positions[1].shortcut = config.positions[0].shortcut
+        #expect(throws: PanelerError.self) { try Validation.require(config) }
+        let data = try Files.encoder.encode(config)
+        try Files.writeAtomically(data, to: folder.appendingPathComponent("paneler.json"))
+        #expect(call(a, "sync.folder.reset")["ok"] as? Bool == true)
+        #expect(a.locations.settings == a.locations.local)
+        #expect(try a.store.load() == config)
+    }
+
     @Test func resetOnAMacThatDoesNotSyncChangesNothing() throws {
         let (a, _) = agent()
         #expect(call(a, "sync.folder.reset")["ok"] as? Bool == true)

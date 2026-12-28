@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import PanelerCore
 
 /// Calls back when paneler.json changes on disk: saved by Paneler, edited by you
@@ -6,7 +6,8 @@ import PanelerCore
 /// save renames a new file into place) and the file itself (an editor that
 /// writes in place), and waits a moment so a burst of writes is one change.
 /// While the folder isn't there (its drive isn't connected), watches the
-/// closest folder above it, to notice it coming back.
+/// closest folder above it, to notice it coming back. A drive mounts over its
+/// folder without a file event, so mounting is listened for too.
 final class ConfigWatcher {
     private let folder: URL
     private let fileName: String
@@ -14,6 +15,7 @@ final class ConfigWatcher {
     private var sources: [DispatchSourceFileSystemObject] = []
     private var pending: DispatchWorkItem?
     private var wasThere = true
+    private var mounted: NSObjectProtocol?
     private let queue = DispatchQueue(label: "paneler.config-watcher")
 
     init(folder: URL, fileName: String = "paneler.json", onChange: @escaping () -> Void) {
@@ -23,6 +25,9 @@ final class ConfigWatcher {
     }
 
     func start() {
+        mounted = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: nil) { [weak self] _ in
+            self?.queue.async { [weak self] in self?.changed() }
+        }
         queue.async {
             self.wasThere = FileManager.default.fileExists(atPath: self.folder.path)
             self.watch()
@@ -30,6 +35,8 @@ final class ConfigWatcher {
     }
 
     func stop() {
+        if let mounted { NSWorkspace.shared.notificationCenter.removeObserver(mounted) }
+        mounted = nil
         queue.sync {
             sources.forEach { $0.cancel() }
             sources = []
