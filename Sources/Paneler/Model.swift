@@ -97,6 +97,8 @@ final class Model: ObservableObject {
 
     @Published var config = PanelerConfig()
     @Published var configError: String?
+    /// `configError` is that the chosen settings folder isn't there.
+    @Published var settingsMissing = false
     @Published var displays: [DisplayRow] = []
     /// Connected displays with their frames, for drawing positions to scale.
     @Published var screens: [DisplayInfo] = []
@@ -235,6 +237,7 @@ final class Model: ObservableObject {
                 case .success(let c):
                     self.config = c
                     self.configError = nil
+                    self.settingsMissing = false
                     self.hotKeys.apply(c.positions + c.layouts.map {
                         Position(id: Model.layoutPrefix + $0.id, name: $0.name, shortcut: $0.shortcut)
                     } + Action.allCases.compactMap { a in
@@ -242,7 +245,10 @@ final class Model: ObservableObject {
                     })
                     self.shortcutProblems = self.hotKeys.problems
                 case .failure(let e):
-                    self.configError = (e as? PanelerError)?.description ?? "\(e)"
+                    let e = e as? PanelerError
+                    self.settingsMissing = e?.code == .settingsMissing
+                    // The missing folder's hint is for the command; the banner says it in the app's words.
+                    self.configError = self.settingsMissing ? e?.message : e?.description ?? "Paneler couldn't read it."
                 }
                 if case .success(let any) = Model.decode(displays), let arr = any as? [Any],
                    let json = try? JSONSerialization.data(withJSONObject: arr),

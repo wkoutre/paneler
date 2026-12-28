@@ -84,6 +84,11 @@ final class AgentServer: @unchecked Sendable {
         defer { close(client) }
         var uid: uid_t = 0, gid: gid_t = 0
         guard getpeereid(client, &uid, &gid) == 0, uid == getuid() else { return }
+        // A command that was interrupted or gave up has closed its end. Writing
+        // the answer must then fail with EPIPE, not end Paneler with SIGPIPE.
+        // macOS refuses the option once the other end is gone: nobody to answer.
+        var on: Int32 = 1
+        guard setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size)) == 0 else { return }
         var timeout = timeval(tv_sec: 5, tv_usec: 0)
         setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
 

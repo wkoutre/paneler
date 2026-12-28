@@ -78,7 +78,7 @@ extension Agent {
                 // The display holding most of the frame, as BTT placed it.
                 let overlap = { (d: DisplayInfo) in d.frame.intersection(r)?.area ?? 0 }
                 guard let d = displays.max(by: { overlap($0) < overlap($1) }), overlap(d) > 0 else {
-                    result.skipped.append(.init(name: label, reason: "Its frame (\(Int(r.x)), \(Int(r.y)), \(Int(r.w))×\(Int(r.h))) is on a display that isn't connected now. Connect it and import again."))
+                    result.skipped.append(.init(name: label, reason: "Its frame (\(fmt(r.x.rounded(.towardZero))), \(fmt(r.y.rounded(.towardZero))), \(fmt(r.w.rounded(.towardZero)))×\(fmt(r.h.rounded(.towardZero)))) is on a display that isn't connected now. Connect it and import again."))
                     continue
                 }
                 let rel = r.relative(to: d.frame).rounded

@@ -35,6 +35,8 @@ public struct PanelerError: Error, Equatable, Sendable, CustomStringConvertible 
         case badInput = "BAD_INPUT"
         case badConfig = "BAD_CONFIG"
         case unsafeConfig = "UNSAFE_CONFIG"
+        /// The folder chosen for sync, or the paneler.json in it, isn't there.
+        case settingsMissing = "SETTINGS_MISSING"
         case ioFailed = "IO_FAILED"
         case moveFailed = "MOVE_FAILED"
         /// `windows.restore`: Paneler didn't snap that window, or it was resized since.

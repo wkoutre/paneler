@@ -14,6 +14,7 @@ each time. Without it the test stops early and says so (exit code 2).
 """
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -125,6 +126,37 @@ try:
     check("doctor names a position with no frame on a connected display",
           any(c.get("command") == "paneler positions capture doctor-gap" for c in gaps), gaps)
     paneler("positions", "remove", "doctor-gap")
+
+    # A command that goes away before its answer, and a number no screen has:
+    # neither may end the app.
+    app = procs[0]
+    for pause in [0, 0.001, 0.005, 0.02] * 5:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.connect(str(home / "paneler.sock"))
+            s.sendall(b'{"command":"doctor","input":{}}\n')
+            time.sleep(pause)
+        time.sleep(0.1)
+    check("an interrupted command leaves Paneler running", app.poll() is None, app.poll())
+    far = paneler("zones", "hit", "--x", "1e19", "--y", "0")
+    check("a point past every screen is answered", app.poll() is None and "No display" in (far.get("why") or ""), far)
+
+    # A sync folder that goes away is said, is never written to, and is picked
+    # up by itself when it's back. This Mac Only keeps what changed meanwhile.
+    drive, away = home / "drive", home / "away"
+    (drive / "Paneler").mkdir(parents=True)
+    paneler("sync", "folder", str(drive / "Paneler"))
+    paneler("positions", "add", "--name", "While Syncing", "--id", "while-syncing", "--shortcut", "ctrl+opt+cmd+f17")
+    drive.rename(away)
+    code, out = paneler("positions", "list", ok=False)
+    check("a missing sync folder is an error", code != 0 and "SETTINGS_MISSING" in out, out)
+    code, out = paneler("zones", "set", "--enabled", "on", ok=False)
+    check("a change is refused while it's missing, and writes nothing", code != 0 and not drive.exists(), out)
+    away.rename(drive)
+    check("it works again when the folder is back", any(p["id"] == "while-syncing" for p in paneler("positions", "list")))
+    paneler("sync", "reset")
+    check("This Mac Only keeps what changed while syncing",
+          any(p["id"] == "while-syncing" for p in paneler("positions", "list")) and (home / "paneler.json").exists())
+    paneler("positions", "remove", "while-syncing")
 
     # A position with one frame, measured from the visible area's top-left.
     paneler("positions", "add", "--name", "E2E Left", "--id", "left", "--shortcut", "ctrl+opt+cmd+f18")

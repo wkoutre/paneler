@@ -139,7 +139,11 @@ extension Agent {
     /// The Open or Save window meant: the named app's, else the front app's,
     /// else the only one showing.
     func targetDialog(_ input: Input) throws -> FileDialog {
-        let pid = try input.int("pid").map(Int32.init), app = try input.string("app")
+        let app = try input.string("app")
+        let pid = try input.int("pid").map { n in
+            guard let pid = Int32(exactly: n) else { throw PanelerError(.badInput, "pid must be a process id.") }
+            return pid
+        }
         let found = try dialogs.fileDialogs(pid: pid, app: app)
         // An app's own windows are listed front first.
         if let d = found.first(where: \.front) ?? (Set(found.map(\.pid)).count == 1 ? found[0] : nil) { return d }
