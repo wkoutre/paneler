@@ -88,9 +88,9 @@ public struct Input: Sendable {
     public func double(_ key: String) throws -> Double? {
         switch values[key] {
         case nil, .null?: return nil
-        case .number(let n)?: return n
+        case .number(let n)? where n.isFinite: return n
         case .string(let s)?:
-            guard let n = Double(s) else { throw PanelerError(.badInput, "\(key) must be a number, not \"\(s)\".") }
+            guard let n = Double(s), n.isFinite else { throw PanelerError(.badInput, "\(key) must be a number, not \"\(s)\".") }
             return n
         default: throw PanelerError(.badInput, "\(key) must be a number.")
         }

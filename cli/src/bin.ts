@@ -617,13 +617,13 @@ const config = Cli.create('config', { description: 'paneler.json, the one file t
 const sync = Cli.create('sync', {
   description: 'Share positions between Macs: put paneler.json in a folder your sync service keeps (iCloud Drive, Dropbox, Google Drive, Box)',
 })
-  .command('status', { description: 'The settings folder, and any conflicting copies a sync service left', run: () => core('sync.status') })
+  .command('status', { description: 'The settings folder, whether it is there, and any conflicting copies a sync service left', run: () => core('sync.status') })
   .command('folder', {
     description: 'Use this folder for paneler.json. If it already has one (from another Mac), this Mac uses it; else this Mac\'s file is copied there',
     args: z.object({ path: z.string().describe('A folder, e.g. "~/Library/Mobile Documents/com~apple~CloudDocs/Paneler"') }),
     run: (c) => core('sync.folder.set', { path: absolute(c.args.path) }),
   })
-  .command('reset', { description: 'Keep paneler.json on this Mac only again', run: () => core('sync.folder.reset') })
+  .command('reset', { description: 'Keep paneler.json on this Mac only again, with the settings it uses now. The synced file stays for your other Macs', run: () => core('sync.folder.reset') })
 
 const login = Cli.create('login', {
   description:

@@ -58,7 +58,13 @@ public struct Rect: Codable, Equatable, Hashable, Sendable, CustomStringConverti
 }
 
 func fmt(_ v: Double) -> String {
-    v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
+    wholeNumber(v) ?? String(format: abs(v) < 1e15 ? "%.1f" : "%g", v)
+}
+
+/// `v` without a decimal point; nil when it has a fraction, or is too large to
+/// be a place on any screen (`Int(v)` stops the app past Int's range).
+public func wholeNumber(_ v: Double) -> String? {
+    abs(v) < 1e15 ? Int(exactly: v).map(String.init) : nil
 }
 
 public enum Coordinates {

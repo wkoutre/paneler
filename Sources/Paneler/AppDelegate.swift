@@ -252,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.separator())
         }
         if let error = model.configError {
-            let bad = NSMenuItem(title: "paneler.json has a problem", action: #selector(showSettingsAction), keyEquivalent: "")
+            let bad = NSMenuItem(title: model.settingsMissing ? "Can't find your settings folder" : "paneler.json has a problem", action: #selector(showSettingsAction), keyEquivalent: "")
             bad.target = self
             bad.toolTip = error
             bad.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)

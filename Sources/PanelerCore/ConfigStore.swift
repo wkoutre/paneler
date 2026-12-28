@@ -87,16 +87,42 @@ public struct LocalState: Codable, Equatable, Sendable {
 /// of truth for the app, the CLI and anyone editing it by hand.
 public final class ConfigStore: @unchecked Sendable {
     public let folder: URL
+    /// A folder chosen for sync. Choosing one puts a paneler.json in it, so one
+    /// without the file is a drive that isn't connected or a cloud folder that
+    /// hasn't arrived: an error, never an empty config to start again from.
+    public let shared: Bool
     private let lock = NSLock()
 
-    public init(folder: URL) {
+    public init(folder: URL, shared: Bool = false) {
         self.folder = folder
+        self.shared = shared
     }
 
     public var file: URL { folder.appendingPathComponent("paneler.json") }
 
-    /// The config on disk; an empty one when there's no file yet.
+    /// `url`, or the closest folder above it that exists: what to watch for a
+    /// settings folder that isn't there to come back.
+    public static func nearestExisting(_ url: URL) -> URL {
+        var at = url.standardizedFileURL
+        while at.path != "/", !FileManager.default.fileExists(atPath: at.path) { at.deleteLastPathComponent() }
+        return at
+    }
+
+    /// Why the chosen settings folder can't be used now; nil when it can.
+    public var missing: PanelerError? {
+        guard shared, !FileManager.default.fileExists(atPath: file.path) else { return nil }
+        let gone = !FileManager.default.fileExists(atPath: folder.path)
+        return PanelerError(.settingsMissing,
+                            gone ? "Paneler can't find your settings folder, \(folder.path)."
+                                : "Your settings folder, \(folder.path), has no paneler.json in it.",
+                            hint: "Connect its drive or let your sync service finish, and Paneler carries on by itself. "
+                                + "Or choose another folder with `paneler sync folder <path>`, or go back to the settings kept on this Mac with `paneler sync reset`.")
+    }
+
+    /// The config on disk. With no file yet, an empty one on this Mac's own
+    /// folder, and an error on a shared one.
     public func load() throws -> PanelerConfig {
+        if let missing { throw missing }
         guard FileManager.default.fileExists(atPath: file.path) else { return PanelerConfig() }
         try checkSafety()
         let data: Data
@@ -171,6 +197,21 @@ public final class ConfigStore: @unchecked Sendable {
             throw PanelerError(.unsafeConfig, "Other users can change \(file.path), so Paneler won't use it.",
                              hint: "Run: chmod 600 '\(file.path)'")
         }
+    }
+
+    /// Puts `config` here in place of the file that's here now. One with other
+    /// contents is kept beside it first; returns where.
+    func replace(with config: PanelerConfig) throws -> URL? {
+        var kept: URL?
+        if FileManager.default.fileExists(atPath: file.path), (try? load()) != config {
+            let old = folder.appendingPathComponent("paneler-before-reset.json")
+            do { try Files.writeAtomically(try Data(contentsOf: file), to: old) } catch let e as PanelerError { throw e } catch {
+                throw PanelerError(.ioFailed, "Couldn't read \(file.path): \(error.localizedDescription)")
+            }
+            kept = old
+        }
+        try save(config)
+        return kept
     }
 
     /// Copies a sync service left beside paneler.json after two Macs saved it at

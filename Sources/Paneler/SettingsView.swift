@@ -181,7 +181,7 @@ private struct NavHeader: View {
 
     var headerState: (Status, String) {
         if !model.accessibility { return (.fail, "Can't move windows yet") }
-        if model.configError != nil { return (.fail, "paneler.json has a problem") }
+        if model.configError != nil { return (.fail, model.settingsMissing ? "Can't find your settings" : "paneler.json has a problem") }
         let n = model.config.positions.count
         return (.ok, n == 0 ? "Ready" : "\(n) position\(n == 1 ? "" : "s")")
     }
@@ -213,8 +213,12 @@ struct Banners: View {
                         model.openAccessibilitySettings()
                     }
                 }
-                if let e = model.configError {
-                    Banner(status: .fail, text: "paneler.json has a problem, so Paneler is using the last version that worked: \(e)", button: "Show File") {
+                if model.settingsMissing, let e = model.configError {
+                    Banner(status: .fail,
+                           text: "\(e) No shortcut works until it's back. Connect its drive or let your sync service finish, and Paneler carries on by itself. In General you can choose another folder, or This Mac Only.",
+                           button: "Open General") { model.page = .general }
+                } else if let e = model.configError {
+                    Banner(status: .fail, text: "paneler.json has a problem, and no shortcut works until it's fixed: \(e)", button: "Show File") {
                         NSWorkspace.shared.activateFileViewerSelecting([model.settingsFolder.appendingPathComponent("paneler.json")])
                     }
                 }
@@ -512,7 +516,8 @@ struct FrameRow: View {
 }
 
 func fmtNumber(_ v: Double) -> String {
-    v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
+    if abs(v) >= 1e15 { return String(format: "%g", v) }
+    return wholeNumber(v) ?? String(format: "%.2f", v).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
 }
 
 /// Click, then press the keys. Escape cancels, Delete clears.

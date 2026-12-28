@@ -32,7 +32,7 @@ Paneler was called Perch until December 2026. Updating from Perch keeps your pos
 - **Doctor**: `paneler doctor` checks everything that can stop a shortcut from working (permission, paneler.json, shortcuts another app holds, displays and positions with no frame) and names the command that fixes each.
 - **Coming from BetterTouchTool**: `paneler import btt` (or **Import from BetterTouchTool…** in Settings › Positions) turns your BetterTouchTool window actions into positions, keyboard shortcuts included. See [Moving from BetterTouchTool](#moving-from-bettertouchtool).
 - **A tour**: the first time Paneler starts it walks through what it does, one step at a time, each with the real control and the `paneler` command that does the same. After an update, **What's New in Paneler…** in the menu (and a line at the top of Settings) shows only what changed. It never opens by itself after an update. `paneler tour status` lists every step for an agent setting Paneler up.
-- **Sync**: point Paneler at a folder your sync service keeps. Conflicting copies the service leaves behind are detected and shown.
+- **Sync**: point Paneler at a folder your sync service keeps. Conflicting copies the service leaves behind are detected and shown. If the folder isn't there (a drive that isn't connected), Paneler says so, changes nothing, and carries on when it's back. **This Mac Only** (`paneler sync reset`) keeps the settings you have now on this Mac.
 
 ## Install
 

@@ -337,7 +337,7 @@ public enum BTTImport {
 
         func keyCode(_ d: [String: Any]) -> Int? {
             guard d["BTTTriggerClass"] as? String == "BTTTriggerTypeKeyboardShortcut",
-                  let code = (d["BTTShortcutKeyCode"] as? NSNumber)?.intValue, code >= 0 else { return nil }
+                  let code = (d["BTTShortcutKeyCode"] as? NSNumber)?.intValue, (0...0xFFFF).contains(code) else { return nil }
             return code
         }
 

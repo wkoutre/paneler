@@ -156,7 +156,9 @@ public final class Agent: @unchecked Sendable {
     public var store: ConfigStore {
         storeLock.lock()
         defer { storeLock.unlock() }
-        if cachedStore?.folder != locations.settings { cachedStore = ConfigStore(folder: locations.settings) }
+        if cachedStore?.folder != locations.settings { 
+            cachedStore = ConfigStore(folder: locations.settings, shared: locations.settings != locations.local)
+        }
         return cachedStore!
     }
     private var cachedStore: ConfigStore?
@@ -849,6 +851,9 @@ public final class Agent: @unchecked Sendable {
         let data: Data
         do { data = try Data(contentsOf: url) } catch {
             if url == locations.configFile, !FileManager.default.fileExists(atPath: url.path) {
+                if let missing = store.missing {
+                    return Checked(file: url.path, ok: false, problems: [ValidationIssue(.error, "", missing.message)])
+                }
                 return Checked(file: url.path, ok: true, problems: [])
             }
             throw PanelerError(.ioFailed, "Couldn't read \(url.path).")
@@ -876,14 +881,27 @@ public final class Agent: @unchecked Sendable {
         return Login(openAtLogin: open, reopensIfItQuits: k?.reopensIfItQuits, watched: k?.watched)
     }
 
-    public struct SyncStatus: Encodable { var settingsFolder: String; var local: Bool; var conflicts: [String] }
+    public struct SyncStatus: Encodable {
+        var settingsFolder: String
+        var local: Bool
+        /// Why the settings folder can't be used now, when it can't.
+        var problem: String?
+        var conflicts: [String]
+    }
 
     func syncStatus() -> SyncStatus {
         SyncStatus(settingsFolder: locations.settings.path, local: locations.settings == locations.local,
-                   conflicts: store.conflictCopies())
+                   problem: store.missing?.message, conflicts: store.conflictCopies())
     }
 
-    public struct FolderChanged: Encodable { var settingsFolder: String; var copied: Bool; var adopted: Bool }
+    public struct FolderChanged: Encodable {
+        var settingsFolder: String
+        var copied: Bool
+        var adopted: Bool
+        /// `sync.folder.reset`: where the paneler.json this Mac had before
+        /// syncing went, when it differed.
+        var previous: String?
+    }
 
     /// Moves paneler.json to `path`. If that folder already has one (another Mac
     /// put it there), this Mac adopts it; otherwise this Mac's file is copied in.
@@ -900,6 +918,10 @@ public final class Agent: @unchecked Sendable {
         if adopted {
             _ = try target.load()
         } else {
+            if let missing = store.missing {
+                throw PanelerError(.settingsMissing, "\(folder.path) has no paneler.json, and there's nothing to copy there: \(missing.message)",
+                                   hint: "Choose the folder that has your settings now, or run `paneler sync reset` first.")
+            }
             try target.save(try store.load())
             copied = true
         }
@@ -912,17 +934,26 @@ public final class Agent: @unchecked Sendable {
         return FolderChanged(settingsFolder: folder.path, copied: copied, adopted: adopted)
     }
 
+    /// Back to a paneler.json on this Mac only, with the settings it uses now.
+    /// The synced file stays for the other Macs. When the synced folder isn't
+    /// there, this Mac goes back to the file it had before syncing.
     func syncFolderReset() throws -> FolderChanged {
-        let old = store
-        let config = try old.load()
-        locations = Locations(local: locations.local, settings: locations.local)
-        let target = store
-        let copied = !FileManager.default.fileExists(atPath: target.file.path)
-        if copied { try target.save(config) }
+        let own = ConfigStore(folder: locations.local)
+        var copied = false
+        var previous: URL?
+        if store.shared {
+            if store.missing == nil {
+                previous = try own.replace(with: try store.load())
+                copied = true
+            } else {
+                _ = try own.load()
+            }
+        }
         var local = LocalState.load(from: locations.local)
         local.settingsFolder = nil
         try local.save(to: locations.local)
+        locations = Locations(local: locations.local, settings: locations.local)
         host.configChanged()
-        return FolderChanged(settingsFolder: locations.local.path, copied: copied, adopted: !copied)
+        return FolderChanged(settingsFolder: locations.local.path, copied: copied, adopted: !copied, previous: previous?.path)
     }
 }
