@@ -8,6 +8,8 @@
 // "save" and "sheet" show macOS's own Open window, Save window and Save sheet,
 // "where" prints the folder the shown one is in, "stall" keeps the app from answering
 // for 0.9 s, "cancel" closes it. Nothing is ever opened or saved.
+// "panel" and "borderless" put a tool panel or a window with no title bar in
+// front, "hide" closes it: windows Accessibility doesn't call standard ones.
 //   swiftc scripts/e2e-window.swift -o .build/paneler-e2e-window
 import AppKit
 
@@ -39,6 +41,20 @@ NSLayoutConstraint.activate([
     notes.widthAnchor.constraint(equalToConstant: 160),
 ])
 
+final class Borderless: NSWindow { override var canBecomeKey: Bool { true } }
+var extra: NSWindow?
+@MainActor func showExtra(_ kind: String) {
+    let rect = NSRect(x: 260, y: 260, width: 320, height: 240)
+    let w: NSWindow = kind == "panel"
+        ? NSPanel(contentRect: rect, styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
+        : Borderless(contentRect: rect, styleMask: [.borderless, .resizable], backing: .buffered, defer: false)
+    w.isReleasedWhenClosed = false
+    w.title = "paneler-e2e \(kind)"
+    extra = w
+    app.activate()
+    w.makeKeyAndOrderFront(nil)
+}
+
 var panel: NSSavePanel?
 @MainActor func command(_ line: String) {
     switch line {
@@ -52,6 +68,11 @@ var panel: NSSavePanel?
         print(panel?.directoryURL?.resolvingSymlinksInPath().path ?? "none")
         fflush(stdout)
     case "stall": Thread.sleep(forTimeInterval: 0.9)
+    case "panel", "borderless": showExtra(line)
+    case "hide":
+        extra?.close()
+        extra = nil
+        window.makeKeyAndOrderFront(nil)
     case "cancel": panel?.cancel(nil)
     default: break
     }

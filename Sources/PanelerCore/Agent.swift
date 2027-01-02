@@ -484,7 +484,10 @@ public final class Agent: @unchecked Sendable {
         var fallback: String?
         var dropZone: Bool?
         var frames: [FrameSpec]
+        /// Its shortcut is one of macOS's own.
+        var warning: String?
         init(_ s: Position) {
+            warning = Shortcut.systemUse(s.shortcut)
             dropZone = s.dropZone
             id = s.id
             name = s.name
@@ -522,8 +525,13 @@ public final class Agent: @unchecked Sendable {
         guard config.position(id) == nil else {
             throw PanelerError(.positionExists, "There's already a position \"\(id)\".", hint: "Pick another --id.")
         }
+        try Agent.requireFreeName(name, id: id, in: config)
         var position = Position(id: id, name: name)
-        if let s = try input.string("shortcut") { position.shortcut = try Shortcut(s).description }
+        if let text = try input.string("shortcut") {
+            let s = try Shortcut(text)
+            try Agent.requireFree(s, in: config)
+            position.shortcut = s.description
+        }
         if let d = try input.string("display"), !d.isEmpty { position.display = d }
         position.fallback = try input.enumValue("fallback", Fallback.self)
         config.positions.append(position)
@@ -532,7 +540,9 @@ public final class Agent: @unchecked Sendable {
 
     func positionsRename(_ input: Input, _ config: inout PanelerConfig) throws -> PositionView {
         let i = try positionIndex(try input.requireString("position"), in: config)
-        config.positions[i].name = try input.requireString("name")
+        let name = try input.requireString("name")
+        try Agent.requireFreeName(name, in: config, except: config.positions[i].id)
+        config.positions[i].name = name
         return PositionView(config.positions[i])
     }
 
@@ -563,10 +573,7 @@ public final class Agent: @unchecked Sendable {
     func shortcutSet(_ input: Input, _ config: inout PanelerConfig) throws -> PositionView {
         let i = try positionIndex(try input.requireString("position"), in: config)
         let s = try Shortcut(try input.requireString("shortcut"))
-        if let other = Agent.shortcutOwner(s, in: config, except: config.positions[i].id) {
-            throw PanelerError(.shortcutTaken, "\(s) is already the shortcut for \(other.name).",
-                             hint: "Clear it there first with `\(other.clear)`.")
-        }
+        try Agent.requireFree(s, in: config, except: config.positions[i].id)
         config.positions[i].shortcut = s.description
         return PositionView(config.positions[i])
     }
@@ -580,13 +587,17 @@ public final class Agent: @unchecked Sendable {
     func frameSpec(_ input: Input, display: String) throws -> FrameSpec {
         let size = try input.string("size")
         if let size, DisplaySize(size) == nil { throw PanelerError(.badInput, "\"\(size)\" isn't a size like 2560x1440.") }
-        return FrameSpec(
+        let spec = FrameSpec(
             display: display, size: size.flatMap(DisplaySize.init)?.description,
             x: try input.requireDouble("x"), y: try input.requireDouble("y"),
             w: try input.requireDouble("w"), h: try input.requireDouble("h"),
             area: try input.enumValue("area", Area.self), anchor: try input.enumValue("anchor", Anchor.self),
             unit: try input.enumValue("unit", FrameUnit.self)
         )
+        if let bad = FrameCheck.problems(x: spec.x, y: spec.y, w: spec.w, h: spec.h, unit: spec.unit).first {
+            throw PanelerError(.badInput, "\(bad.field): \(bad.message)")
+        }
+        return spec
     }
 
     /// Puts `spec` in the position: replaces the frame for the same display and
@@ -681,6 +692,7 @@ public final class Agent: @unchecked Sendable {
                 let name = try input.string("name") ?? ref
                 let id = Validation.isSlug(ref) ? ref : Validation.slug(from: ref)
                 guard config.position(id) == nil else { throw PanelerError(.positionExists, "There's already a position \"\(id)\".") }
+                try Agent.requireFreeName(name, id: id, in: config)
                 config.positions.append(Position(id: id, name: name))
                 i = config.positions.count - 1
                 created = true

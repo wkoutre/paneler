@@ -101,10 +101,10 @@
         "appName": { "type": "string" },
         "title": { "type": "string", "description": "The window's title when saved, matched first." },
         "display": { "type": "string", "description": "A key from displays." },
-        "x": { "type": "number" },
-        "y": { "type": "number" },
-        "w": { "type": "number", "exclusiveMinimum": 0 },
-        "h": { "type": "number", "exclusiveMinimum": 0 },
+        "x": { "type": "number", "minimum": -100000, "maximum": 100000 },
+        "y": { "type": "number", "minimum": -100000, "maximum": 100000 },
+        "w": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+        "h": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
         "size": { "$ref": "#/$defs/size" },
         "desktop": { "type": "integer", "minimum": 1, "description": "The Desktop the window was on, counted from 1." }
       }
@@ -151,12 +151,12 @@
       "required": ["display", "x", "y", "w", "h"],
       "additionalProperties": false,
       "properties": {
-        "display": { "type": "string", "description": "A display key, or \"*\" for every display the position has no frame of its own for." },
+        "display": { "type": "string", "description": "A display key, or \"*\" for every display the position has no frame of its own for at the resolution it runs at." },
         "size": { "$ref": "#/$defs/size", "description": "Only at this resolution; omit for any resolution." },
-        "x": { "type": "number" },
-        "y": { "type": "number" },
-        "w": { "type": "number", "exclusiveMinimum": 0 },
-        "h": { "type": "number", "exclusiveMinimum": 0 },
+        "x": { "type": "number", "minimum": -100000, "maximum": 100000 },
+        "y": { "type": "number", "minimum": -100000, "maximum": 100000 },
+        "w": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+        "h": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
         "area": { "enum": ["full", "visible"], "description": "full (default): from the display's top-left. visible: from below the menu bar and beside the Dock." },
         "anchor": { "enum": ["top-left", "top-right", "bottom-left", "bottom-right", "center"], "description": "Which corner x and y are measured from (default top-left)." },
         "unit": { "enum": ["points", "percent"], "description": "points (default), or percent of the area's width (x, w) and height (y, h)." }

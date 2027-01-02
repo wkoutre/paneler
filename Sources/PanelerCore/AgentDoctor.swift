@@ -72,11 +72,18 @@ extension Agent {
         }
 
         let problems = host.shortcutProblems()
-        if problems.isEmpty {
+        let assigned = config.positions.map { ($0.name, $0.shortcut) } + config.layouts.map { ($0.name, $0.shortcut) }
+            + Action.allCases.map { ($0.name, config.shortcuts[$0.rawValue]) }
+        let taken = assigned.compactMap { name, s in Shortcut.systemUse(s).map { "\(name): \($0)" } }
+        if !taken.isEmpty {
+            add("shortcuts", .warn, "\(count(taken.count, "shortcut")) also used by macOS or other apps, which no longer get it: \(taken.joined(separator: " "))",
+                fix: "Pick another key for each, unless you meant to take it.", command: "paneler shortcuts check")
+        }
+        if problems.isEmpty, taken.isEmpty {
             let n = config.positions.filter { $0.shortcut != nil }.count + config.layouts.filter { $0.shortcut != nil }.count
                 + config.shortcuts.count
             add("shortcuts", .ok, n == 0 ? "No position or layout has a shortcut yet." : "All \(count(n, "shortcut")) work.")
-        } else {
+        } else if !problems.isEmpty {
             let lines = problems.sorted { $0.key < $1.key }.map { "\($0.key.replacingOccurrences(of: "layout:", with: "layout ").replacingOccurrences(of: Action.hotKeyPrefix, with: "")): \($0.value)" }.joined(separator: "; ")
             add("shortcuts", .warn, "\(count(problems.count, "shortcut")) didn't register: \(lines)",
                 fix: "Pick another key for each.", command: "paneler positions shortcut set <position> <keys>")

@@ -142,6 +142,13 @@ public struct Shortcut: Equatable, Hashable, Sendable, CustomStringConvertible {
         systemShortcutList.compactMap { text, what in (try? Shortcut(text)).map { ($0.description, what) } },
         uniquingKeysWith: { first, _ in first })
 
+    /// What a shortcut takes from macOS or from every app; nil when it takes
+    /// nothing. It still works, so Paneler warns and doesn't refuse.
+    public static func systemUse(_ text: String?) -> String? {
+        guard let text, let s = try? Shortcut(text), let what = systemShortcuts[s.description] else { return nil }
+        return "\(s) is macOS's shortcut for \(what)."
+    }
+
     static let systemShortcutList: [String: String] = [
         "ctrl+left": "Mission Control: move left a space",
         "ctrl+right": "Mission Control: move right a space",
@@ -157,6 +164,26 @@ public struct Shortcut: Equatable, Hashable, Sendable, CustomStringConvertible {
         "ctrl+cmd+space": "Emoji & Symbols",
         "cmd+q": "Quit (every app)",
         "cmd+w": "Close window (every app)",
+        "cmd+c": "Copy (every app)",
+        "cmd+x": "Cut (every app)",
+        "cmd+v": "Paste (every app)",
+        "cmd+z": "Undo (every app)",
+        "cmd+shift+z": "Redo (every app)",
+        "cmd+a": "Select All (every app)",
+        "cmd+s": "Save (every app)",
+        "cmd+n": "New (every app)",
+        "cmd+o": "Open (every app)",
+        "cmd+p": "Print (every app)",
+        "cmd+f": "Find (every app)",
+        "cmd+t": "New Tab (every app)",
+        "cmd+h": "Hide (every app)",
+        "cmd+m": "Minimize (every app)",
+        "cmd+comma": "Settings (every app)",
+        "cmd+grave": "Next window of the app",
+        "cmd+shift+tab": "App Switcher",
+        "opt+cmd+escape": "Force Quit",
+        "shift+cmd+q": "Log Out",
+        "opt+cmd+space": "Search in Finder",
     ]
 }
 

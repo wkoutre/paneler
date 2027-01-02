@@ -180,7 +180,13 @@ public final class ConfigStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         var config = try load()
+        let wasFine = !Validation.check(config).contains { $0.severity == .error }
         let result = try edit(&config)
+        // With a file that was fine, what's wrong is this change, not paneler.json.
+        let errors = wasFine ? Validation.check(config).filter { $0.severity == .error } : []
+        if !errors.isEmpty {
+            throw PanelerError(.badInput, errors.map(\.message).joined(separator: "\n"), hint: "Nothing was changed.")
+        }
         try save(config)
         return result
     }

@@ -16,6 +16,30 @@ public struct ValidationIssue: Codable, Equatable, Sendable, CustomStringConvert
     public var description: String { "\(severity.rawValue): \(path): \(message)" }
 }
 
+/// The numbers of a frame, checked the same way in a command and in paneler.json.
+enum FrameCheck {
+    /// Far past any arrangement of displays, in points. Commands refuse more;
+    /// a file that already has it keeps working, with a warning.
+    static let limit = 100_000.0
+
+    static func problems(x: Double, y: Double, w: Double, h: Double, unit: FrameUnit? = nil) -> [(field: String, message: String, severity: ValidationIssue.Severity)] {
+        var out: [(field: String, message: String, severity: ValidationIssue.Severity)] = []
+        for (name, v) in [("x", x), ("y", y), ("w", w), ("h", h)] {
+            if !v.isFinite {
+                out.append((name, "Must be a number.", .error))
+            } else if unit == .percent, !((name == "x" || name == "y" ? -100 : 0)...100).contains(v) {
+                // An offset can go left or up, from the middle with the center anchor.
+                out.append((name, name == "x" || name == "y" ? "A percent here is from -100 to 100." : "A percent is from 0 to 100.", .error))
+            } else if abs(v) > limit {
+                out.append((name, "\(fmt(v)) is farther than any display reaches.", .warning))
+            }
+        }
+        if !(w > 0) { out.append(("w", "Width must be more than 0.", .error)) }
+        if !(h > 0) { out.append(("h", "Height must be more than 0.", .error)) }
+        return out
+    }
+}
+
 public enum Validation {
     /// Keys and ids: lowercase letters, digits and dashes, starting with a letter or digit.
     public static func isSlug(_ s: String) -> Bool {
@@ -73,6 +97,9 @@ public enum Validation {
             if !isSlug(position.id) { error("\(p).id", "Position ids use lowercase letters, digits and dashes.") }
             if !ids.insert(position.id).inserted { error("\(p).id", "Two positions have the id \"\(position.id)\".") }
             if position.name.trimmingCharacters(in: .whitespaces).isEmpty { error("\(p).name", "A position needs a name.") }
+            if let other = Agent.position(called: position.name, in: config, except: position.id) {
+                warn("\(p).name", "\"\(other.name)\" (\(other.id)) has the same name, so commands need their ids.")
+            }
             if let text = position.shortcut {
                 do {
                     let s = try Shortcut(text)
@@ -81,8 +108,8 @@ public enum Validation {
                     } else {
                         shortcuts[s] = position.id
                     }
-                    if let what = Shortcut.systemShortcuts[s.description] {
-                        warn("\(p).shortcut", "\(s) is macOS's shortcut for \(what).")
+                    if let taken = Shortcut.systemUse(s.description) {
+                        warn("\(p).shortcut", taken)
                     }
                 } catch let e as PanelerError {
                     error("\(p).shortcut", e.message)
@@ -97,17 +124,8 @@ public enum Validation {
                 if f.display != FrameSpec.anyDisplay, config.displays[f.display] == nil {
                     error("\(fp).display", "No display is named \"\(f.display)\".")
                 }
-                if f.unit == .percent {
-                    for (name, v) in [("x", f.x), ("y", f.y), ("w", f.w), ("h", f.h)] where !(0...100).contains(v) {
-                        error("\(fp).\(name)", "A percent is from 0 to 100.")
-                    }
-                }
                 if let s = f.size, DisplaySize(s) == nil { error("\(fp).size", "\"\(s)\" isn't a size like 2560x1440.") }
-                for (name, v) in [("x", f.x), ("y", f.y), ("w", f.w), ("h", f.h)] where !v.isFinite {
-                    error("\(fp).\(name)", "Must be a number.")
-                }
-                if !(f.w > 0) { error("\(fp).w", "Width must be more than 0.") }
-                if !(f.h > 0) { error("\(fp).h", "Height must be more than 0.") }
+                for bad in FrameCheck.problems(x: f.x, y: f.y, w: f.w, h: f.h, unit: f.unit) { issues.append(.init(bad.severity, "\(fp).\(bad.field)", bad.message)) }
             }
         }
 
@@ -117,6 +135,9 @@ public enum Validation {
             if !isSlug(layout.id) { error("\(p).id", "Layout ids use lowercase letters, digits and dashes.") }
             if !layoutIDs.insert(layout.id).inserted { error("\(p).id", "Two layouts have the id \"\(layout.id)\".") }
             if layout.name.trimmingCharacters(in: .whitespaces).isEmpty { error("\(p).name", "A layout needs a name.") }
+            if let other = Agent.layout(called: layout.name, in: config, except: layout.id) {
+                warn("\(p).name", "\"\(other.name)\" (\(other.id)) has the same name, so commands need their ids.")
+            }
             if let text = layout.shortcut {
                 do {
                     let s = try Shortcut(text)
@@ -125,8 +146,8 @@ public enum Validation {
                     } else {
                         shortcuts[s] = layout.id
                     }
-                    if let what = Shortcut.systemShortcuts[s.description] {
-                        warn("\(p).shortcut", "\(s) is macOS's shortcut for \(what).")
+                    if let taken = Shortcut.systemUse(s.description) {
+                        warn("\(p).shortcut", taken)
                     }
                 } catch let e as PanelerError {
                     error("\(p).shortcut", e.message)
@@ -141,11 +162,7 @@ public enum Validation {
                 if w.app.isEmpty { error("\(wp).app", "Needs the app's bundle id.") }
                 if config.displays[w.display] == nil { error("\(wp).display", "No display is named \"\(w.display)\".") }
                 if let s = w.size, DisplaySize(s) == nil { error("\(wp).size", "\"\(s)\" isn't a size like 2560x1440.") }
-                for (name, v) in [("x", w.x), ("y", w.y), ("w", w.w), ("h", w.h)] where !v.isFinite {
-                    error("\(wp).\(name)", "Must be a number.")
-                }
-                if !(w.w > 0) { error("\(wp).w", "Width must be more than 0.") }
-                if !(w.h > 0) { error("\(wp).h", "Height must be more than 0.") }
+                for bad in FrameCheck.problems(x: w.x, y: w.y, w: w.w, h: w.h) { issues.append(.init(bad.severity, "\(wp).\(bad.field)", bad.message)) }
                 if let d = w.desktop, d < 1 { error("\(wp).desktop", "Desktops count from 1.") }
             }
         }
@@ -162,8 +179,8 @@ public enum Validation {
                 } else {
                     shortcuts[s] = key
                 }
-                if let what = Shortcut.systemShortcuts[s.description] {
-                    warn(p, "\(s) is macOS's shortcut for \(what).")
+                if let taken = Shortcut.systemUse(s.description) {
+                    warn(p, taken)
                 }
             } catch let e as PanelerError {
                 error(p, e.message)

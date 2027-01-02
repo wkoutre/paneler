@@ -120,11 +120,14 @@ extension Agent {
         var name: String
         var shortcut: String?
         var keys: String?
+        /// Its shortcut is one of macOS's own.
+        var warning: String?
         init(_ action: Action, _ config: PanelerConfig) {
             self.action = action.rawValue
             name = action.name
             shortcut = config.shortcuts[action.rawValue]
             keys = shortcut.flatMap { try? Shortcut($0) }?.symbols
+            warning = Shortcut.systemUse(shortcut)
         }
     }
 
@@ -145,10 +148,7 @@ extension Agent {
     func actionShortcutSet(_ input: Input, _ config: inout PanelerConfig) throws -> ActionView {
         let action = try actionArg(input)
         let s = try Shortcut(try input.requireString("shortcut"))
-        if let other = Agent.shortcutOwner(s, in: config, except: action.hotKeyID) {
-            throw PanelerError(.shortcutTaken, "\(s) is already the shortcut for \(other.name).",
-                             hint: "Clear it there first with `\(other.clear)`.")
-        }
+        try Agent.requireFree(s, in: config, except: action.hotKeyID)
         config.shortcuts[action.rawValue] = s.description
         return ActionView(action, config)
     }

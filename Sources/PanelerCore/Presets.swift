@@ -67,7 +67,7 @@ extension Agent {
         var added: [PositionView]
         /// Positions left out (already there), each with why.
         var skipped: [Skipped]
-        /// Added without its shortcut, because another position has it.
+        /// Added without its shortcut, because a position, layout or action has it.
         var notes: [String]
         struct Skipped: Encodable { var id: String; var reason: String }
     }
@@ -89,9 +89,13 @@ extension Agent {
                     result.skipped.append(.init(id: p.id, reason: "There's already a position \"\(p.id)\"."))
                     continue
                 }
-                if let text = p.shortcut, let s = try? Shortcut(text),
-                   let other = config.positions.first(where: { $0.shortcut.flatMap { try? Shortcut($0) } == s }) {
-                    result.notes.append("\(p.name) has no shortcut: \(s) already opens \(other.name).")
+                if let other = Agent.position(called: p.id, in: config) {
+                    result.skipped.append(.init(id: p.id, reason: "The position \(other.id) is already named \"\(other.name)\"."))
+                    continue
+                }
+                p.name = Agent.freeName(p.name, in: config)
+                if let text = p.shortcut, let s = try? Shortcut(text), let other = Agent.shortcutOwner(s, in: config) {
+                    result.notes.append("\(p.name) has no shortcut: \(s) is already the shortcut for \(other.name).")
                     p.shortcut = nil
                 }
                 config.positions.append(p)

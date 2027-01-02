@@ -111,12 +111,18 @@ extension Agent {
                 position.fallback = .scale
             }
 
+            if let bad = position.frames.lazy.flatMap({ FrameCheck.problems(x: $0.x, y: $0.y, w: $0.w, h: $0.h, unit: $0.unit) }).first {
+                result.skipped.append(.init(name: label, reason: "Its frame can't be used: \(bad.field): \(bad.message)"))
+                continue
+            }
+
             // An id from the name, unique in the file and in this import.
             var id = Validation.slug(from: position.name)
             if id.isEmpty || !Validation.isSlug(id) { id = "btt-\(n + 1)" }
-            if usedIds.contains(id) {
+            let isAName = config.position(id) == nil && Agent.position(called: id, in: config) != nil
+            if usedIds.contains(id) || isAName {
                 var k = 2
-                while usedIds.contains("\(id)-\(k)") || (config.position("\(id)-\(k)") != nil) { k += 1 }
+                while usedIds.contains("\(id)-\(k)") || Agent.position(called: "\(id)-\(k)", in: config) != nil { k += 1 }
                 id = "\(id)-\(k)"
             }
             usedIds.insert(id)
@@ -127,13 +133,10 @@ extension Agent {
                 continue
             }
 
+            position.name = Agent.freeName(position.name, in: config, except: id)
             if let s = item.shortcut {
-                if let other = config.positions.first(where: { $0.id != id && $0.shortcut.flatMap { try? Shortcut($0) } == (try? Shortcut(s)) }) {
-                    notes.append("\(s) already opens \"\(other.name)\" in Paneler, so this position has no shortcut.")
-                } else if let a = Action.allCases.first(where: { config.shortcuts[$0.rawValue].flatMap { try? Shortcut($0) } == (try? Shortcut(s)) }) {
-                    notes.append("\(s) is already \(a.name) in Paneler, so this position has no shortcut.")
-                } else if let taken = result.imported.first(where: { $0.position.shortcut == s }) {
-                    notes.append("\(s) is also on \"\(taken.position.name)\" in BetterTouchTool; Paneler kept it there.")
+                if let shortcut = try? Shortcut(s), let other = Agent.shortcutOwner(shortcut, in: config, except: id) {
+                    notes.append("\(s) is already the shortcut for \"\(other.name)\" in Paneler, so this position has no shortcut.")
                 } else {
                     position.shortcut = s
                 }
