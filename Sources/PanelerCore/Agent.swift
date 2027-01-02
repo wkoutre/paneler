@@ -525,7 +525,7 @@ public final class Agent: @unchecked Sendable {
         guard config.position(id) == nil else {
             throw PanelerError(.positionExists, "There's already a position \"\(id)\".", hint: "Pick another --id.")
         }
-        try Agent.requireFreeName(name, in: config)
+        try Agent.requireFreeName(name, id: id, in: config)
         var position = Position(id: id, name: name)
         if let text = try input.string("shortcut") {
             let s = try Shortcut(text)
@@ -692,7 +692,7 @@ public final class Agent: @unchecked Sendable {
                 let name = try input.string("name") ?? ref
                 let id = Validation.isSlug(ref) ? ref : Validation.slug(from: ref)
                 guard config.position(id) == nil else { throw PanelerError(.positionExists, "There's already a position \"\(id)\".") }
-                try Agent.requireFreeName(name, in: config)
+                try Agent.requireFreeName(name, id: id, in: config)
                 config.positions.append(Position(id: id, name: name))
                 i = config.positions.count - 1
                 created = true

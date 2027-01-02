@@ -119,9 +119,10 @@ extension Agent {
             // An id from the name, unique in the file and in this import.
             var id = Validation.slug(from: position.name)
             if id.isEmpty || !Validation.isSlug(id) { id = "btt-\(n + 1)" }
-            if usedIds.contains(id) {
+            let isAName = config.position(id) == nil && Agent.position(called: id, in: config) != nil
+            if usedIds.contains(id) || isAName {
                 var k = 2
-                while usedIds.contains("\(id)-\(k)") || (config.position("\(id)-\(k)") != nil) { k += 1 }
+                while usedIds.contains("\(id)-\(k)") || Agent.position(called: "\(id)-\(k)", in: config) != nil { k += 1 }
                 id = "\(id)-\(k)"
             }
             usedIds.insert(id)

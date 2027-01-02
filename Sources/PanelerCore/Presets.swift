@@ -89,6 +89,10 @@ extension Agent {
                     result.skipped.append(.init(id: p.id, reason: "There's already a position \"\(p.id)\"."))
                     continue
                 }
+                if let other = Agent.position(called: p.id, in: config) {
+                    result.skipped.append(.init(id: p.id, reason: "The position \(other.id) is already named \"\(other.name)\"."))
+                    continue
+                }
                 p.name = Agent.freeName(p.name, in: config)
                 if let text = p.shortcut, let s = try? Shortcut(text), let other = Agent.shortcutOwner(s, in: config) {
                     result.notes.append("\(p.name) has no shortcut: \(s) is already the shortcut for \(other.name).")

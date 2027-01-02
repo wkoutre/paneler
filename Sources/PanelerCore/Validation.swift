@@ -18,22 +18,24 @@ public struct ValidationIssue: Codable, Equatable, Sendable, CustomStringConvert
 
 /// The numbers of a frame, checked the same way in a command and in paneler.json.
 enum FrameCheck {
-    /// Far past any arrangement of displays, in points.
+    /// Far past any arrangement of displays, in points. Commands refuse more;
+    /// a file that already has it keeps working, with a warning.
     static let limit = 100_000.0
 
-    static func problems(x: Double, y: Double, w: Double, h: Double, unit: FrameUnit? = nil) -> [(field: String, message: String)] {
-        var out: [(field: String, message: String)] = []
+    static func problems(x: Double, y: Double, w: Double, h: Double, unit: FrameUnit? = nil) -> [(field: String, message: String, severity: ValidationIssue.Severity)] {
+        var out: [(field: String, message: String, severity: ValidationIssue.Severity)] = []
         for (name, v) in [("x", x), ("y", y), ("w", w), ("h", h)] {
             if !v.isFinite {
-                out.append((name, "Must be a number."))
-            } else if unit == .percent, !(0...100).contains(v) {
-                out.append((name, "A percent is from 0 to 100."))
+                out.append((name, "Must be a number.", .error))
+            } else if unit == .percent, !((name == "x" || name == "y" ? -100 : 0)...100).contains(v) {
+                // An offset can go left or up, from the middle with the center anchor.
+                out.append((name, name == "x" || name == "y" ? "A percent here is from -100 to 100." : "A percent is from 0 to 100.", .error))
             } else if abs(v) > limit {
-                out.append((name, "\(fmt(v)) is farther than any display reaches."))
+                out.append((name, "\(fmt(v)) is farther than any display reaches.", .warning))
             }
         }
-        if !(w > 0) { out.append(("w", "Width must be more than 0.")) }
-        if !(h > 0) { out.append(("h", "Height must be more than 0.")) }
+        if !(w > 0) { out.append(("w", "Width must be more than 0.", .error)) }
+        if !(h > 0) { out.append(("h", "Height must be more than 0.", .error)) }
         return out
     }
 }
@@ -123,7 +125,7 @@ public enum Validation {
                     error("\(fp).display", "No display is named \"\(f.display)\".")
                 }
                 if let s = f.size, DisplaySize(s) == nil { error("\(fp).size", "\"\(s)\" isn't a size like 2560x1440.") }
-                for bad in FrameCheck.problems(x: f.x, y: f.y, w: f.w, h: f.h, unit: f.unit) { error("\(fp).\(bad.field)", bad.message) }
+                for bad in FrameCheck.problems(x: f.x, y: f.y, w: f.w, h: f.h, unit: f.unit) { issues.append(.init(bad.severity, "\(fp).\(bad.field)", bad.message)) }
             }
         }
 
@@ -133,6 +135,9 @@ public enum Validation {
             if !isSlug(layout.id) { error("\(p).id", "Layout ids use lowercase letters, digits and dashes.") }
             if !layoutIDs.insert(layout.id).inserted { error("\(p).id", "Two layouts have the id \"\(layout.id)\".") }
             if layout.name.trimmingCharacters(in: .whitespaces).isEmpty { error("\(p).name", "A layout needs a name.") }
+            if let other = Agent.layout(called: layout.name, in: config, except: layout.id) {
+                warn("\(p).name", "\"\(other.name)\" (\(other.id)) has the same name, so commands need their ids.")
+            }
             if let text = layout.shortcut {
                 do {
                     let s = try Shortcut(text)
@@ -157,7 +162,7 @@ public enum Validation {
                 if w.app.isEmpty { error("\(wp).app", "Needs the app's bundle id.") }
                 if config.displays[w.display] == nil { error("\(wp).display", "No display is named \"\(w.display)\".") }
                 if let s = w.size, DisplaySize(s) == nil { error("\(wp).size", "\"\(s)\" isn't a size like 2560x1440.") }
-                for bad in FrameCheck.problems(x: w.x, y: w.y, w: w.w, h: w.h) { error("\(wp).\(bad.field)", bad.message) }
+                for bad in FrameCheck.problems(x: w.x, y: w.y, w: w.w, h: w.h) { issues.append(.init(bad.severity, "\(wp).\(bad.field)", bad.message)) }
                 if let d = w.desktop, d < 1 { error("\(wp).desktop", "Desktops count from 1.") }
             }
         }

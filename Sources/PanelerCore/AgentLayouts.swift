@@ -78,18 +78,27 @@ extension Agent {
     }
 
     static func position(called name: String, in config: PanelerConfig, except: String? = nil) -> Position? {
-        config.positions.first { $0.id != except && (sameName($0.name, name) || $0.id == name) }
+        config.positions.first { $0.id != except && (sameName($0.name, name) || sameName($0.id, name)) }
     }
 
-    static func requireFreeName(_ name: String, in config: PanelerConfig, except: String? = nil) throws {
-        if let other = position(called: name, in: config, except: except) {
-            throw PanelerError(.positionExists, "There's already a position \"\(other.name)\".", hint: "Pick another name.")
+    static func layout(called name: String, in config: PanelerConfig, except: String? = nil) -> Layout? {
+        config.layouts.first { $0.id != except && (sameName($0.name, name) || sameName($0.id, name)) }
+    }
+
+    /// POSITION_EXISTS when another position answers to `name`, or to a new position's `id`.
+    static func requireFreeName(_ name: String, id: String? = nil, in config: PanelerConfig, except: String? = nil) throws {
+        for taken in [name, id].compactMap({ $0 }) {
+            guard let other = position(called: taken, in: config, except: except) else { continue }
+            throw PanelerError(.positionExists, "\"\(taken)\" is already the name or id of the position \"\(other.name)\" (\(other.id)).",
+                             hint: "Pick another name.")
         }
     }
 
-    static func requireFreeLayoutName(_ name: String, in config: PanelerConfig, except: String? = nil) throws {
-        if let other = config.layouts.first(where: { $0.id != except && (sameName($0.name, name) || $0.id == name) }) {
-            throw PanelerError(.layoutExists, "There's already a layout \"\(other.name)\".", hint: "Pick another name.")
+    static func requireFreeLayoutName(_ name: String, id: String? = nil, in config: PanelerConfig, except: String? = nil) throws {
+        for taken in [name, id].compactMap({ $0 }) {
+            guard let other = layout(called: taken, in: config, except: except) else { continue }
+            throw PanelerError(.layoutExists, "\"\(taken)\" is already the name or id of the layout \"\(other.name)\" (\(other.id)).",
+                             hint: "Pick another name.")
         }
     }
 
@@ -274,7 +283,7 @@ extension Agent {
                 let id = Validation.isSlug(ref) ? ref : Validation.slug(from: ref)
                 guard config.layout(id) == nil else { throw PanelerError(.layoutExists, "There's already a layout \"\(id)\".") }
                 let name = try input.string("name") ?? ref
-                try Agent.requireFreeLayoutName(name, in: config)
+                try Agent.requireFreeLayoutName(name, id: id, in: config)
                 config.layouts.append(Layout(id: id, name: name, screens: screens, windows: windows))
                 i = config.layouts.count - 1
             }

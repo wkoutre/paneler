@@ -84,7 +84,23 @@ import Testing
     @Test func configCheckNamesAFrameNoDisplayReaches() {
         var c = Fixture.config()
         c.positions[0].frames[0].x = 1e300
-        #expect(Validation.check(c).contains { $0.severity == .error && $0.path == "positions[code].frames[0].x" })
+        #expect(Validation.check(c).contains { $0.severity == .warning && $0.path == "positions[code].frames[0].x" })
+    }
+
+    @Test func aFileWithAnOversizedFrameStillTakesChanges() {
+        var c = Fixture.config()
+        c.positions[0].frames[0].w = 1_000_000
+        let (a, _) = agent(config: c)
+        #expect(call(a, "positions.rename", ["position": .string("chat"), "name": .string("Talk")])["ok"] as? Bool == true)
+    }
+
+    @Test func aPercentOffsetGoesLeftOfCenter() {
+        let sys = FakeSystem()
+        let (a, _) = agent(sys)
+        let r = call(a, "move", ["x": .number(-10), "y": .number(0), "w": .number(50), "h": .number(80),
+                                 "unit": .string("percent"), "anchor": .string("center")])
+        #expect(r["ok"] as? Bool == true)
+        #expect(sys.moves.count == 1)
     }
 
     // MARK: - macOS's shortcuts
@@ -131,6 +147,28 @@ import Testing
         let names = positions(a).compactMap { $0["name"] as? String }
         #expect(names.contains("Left Half 2") && names.contains("Mine") && names.contains("Mine 2"))
         #expect(Set(names).count == names.count)
+    }
+
+    @Test func aNewIdCantHideAName() {
+        let (a, _) = agent()
+        _ = call(a, "positions.rename", ["position": .string("code"), "name": .string("Maximize")])
+        #expect(code(call(a, "positions.add", ["name": .string("Big"), "id": .string("maximize")])) == "POSITION_EXISTS")
+        #expect(code(call(a, "positions.rename", ["position": .string("chat"), "name": .string("CODE")])) == "POSITION_EXISTS")
+        let sets = Presets.all.filter { $0.positions.contains { $0.id == "maximize" } }.map(\.id)
+        let added = call(a, "positions.presets.add", ["sets": .string(sets[0])])
+        #expect((data(added)["skipped"] as? [[String: Any]])?.contains { $0["id"] as? String == "maximize" } == true)
+        let json = BTT.preset([BTT.key(20, name: "Maximize", actions: [BTT.custom(BTT.leftHalf)])])
+        _ = call(a, "import.btt", ["json": .string(json)])
+        #expect(positions(a).contains { $0["id"] as? String == "maximize-2" && $0["name"] as? String == "Maximize 2" })
+        _ = call(a, "layouts.save", ["layout": .string("desk")])
+        _ = call(a, "layouts.rename", ["layout": .string("desk"), "name": .string("Work")])
+        #expect(code(call(a, "layouts.save", ["layout": .string("work!"), "name": .string("Other")])) == "LAYOUT_EXISTS")
+    }
+
+    @Test func aFileWithTwoLayoutsOfOneNameWarns() {
+        var c = Fixture.config()
+        c.layouts = ["desk", "desk-2"].map { Layout(id: $0, name: "Work", screens: [], windows: []) }
+        #expect(Validation.check(c).contains { $0.severity == .warning && $0.path == "layouts[desk-2].name" })
     }
 
     @Test func aFileWithTwoOfOneNameWarns() {
