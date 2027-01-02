@@ -58,12 +58,16 @@ struct LayoutCard: View {
         Card {
             HStack(spacing: DS.Space.space2) {
                 InlineName(prompt: "Name", text: $name) {
-                    if name != layout.name { model.run("layouts.rename", ["layout": .string(layout.id), "name": .string(name)]) }
+                    if name != layout.name {
+                        model.run("layouts.rename", ["layout": .string(layout.id), "name": .string(name)]) { result in
+                            if case .failure = result { name = layout.name }
+                        }
+                    }
                 }
                 .onAppear { name = layout.name }
                 .onChange(of: layout.name) { _, new in name = new }
                 Spacer()
-                let problem = model.shortcutProblems[Model.layoutPrefix + layout.id]
+                let problem = model.problem(Model.layoutPrefix + layout.id, shortcut: layout.shortcut)
                 if problem != nil { StatusBadge(.warn, "Taken") }
                 KeyRecorder(shortcut: layout.shortcut, recording: $recording) { result in
                     switch result {

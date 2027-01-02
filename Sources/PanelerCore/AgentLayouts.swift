@@ -17,7 +17,10 @@ extension Agent {
         public var windows: [LayoutWindow]
         /// Apps in the layout, in order, once each.
         public var apps: [String]
+        /// Its shortcut is one of macOS's own.
+        public var warning: String?
         public init(_ l: Layout) {
+            warning = Shortcut.systemUse(l.shortcut)
             id = l.id
             name = l.name
             shortcut = l.shortcut
@@ -56,6 +59,48 @@ extension Agent {
             return (a.name, "paneler shortcuts clear \(a.rawValue)")
         }
         return nil
+    }
+
+    /// SHORTCUT_TAKEN when a position, layout or action other than `except` has it.
+    static func requireFree(_ s: Shortcut, in config: PanelerConfig, except: String? = nil) throws {
+        if let other = shortcutOwner(s, in: config, except: except) {
+            throw PanelerError(.shortcutTaken, "\(s) is already the shortcut for \(other.name).",
+                             hint: "Clear it there first with `\(other.clear)`.")
+        }
+    }
+
+    // MARK: - Names
+
+    /// Commands find a position or layout by id, then by name whatever its
+    /// case, so a name that is another one's name or id would hide one of them.
+    static func sameName(_ a: String, _ b: String) -> Bool {
+        a.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(b.trimmingCharacters(in: .whitespaces)) == .orderedSame
+    }
+
+    static func position(called name: String, in config: PanelerConfig, except: String? = nil) -> Position? {
+        config.positions.first { $0.id != except && (sameName($0.name, name) || $0.id == name) }
+    }
+
+    static func requireFreeName(_ name: String, in config: PanelerConfig, except: String? = nil) throws {
+        if let other = position(called: name, in: config, except: except) {
+            throw PanelerError(.positionExists, "There's already a position \"\(other.name)\".", hint: "Pick another name.")
+        }
+    }
+
+    static func requireFreeLayoutName(_ name: String, in config: PanelerConfig, except: String? = nil) throws {
+        if let other = config.layouts.first(where: { $0.id != except && (sameName($0.name, name) || $0.id == name) }) {
+            throw PanelerError(.layoutExists, "There's already a layout \"\(other.name)\".", hint: "Pick another name.")
+        }
+    }
+
+    /// `name`, or "name 2", "name 3"... when a position other than `except` has it.
+    static func freeName(_ name: String, in config: PanelerConfig, except: String? = nil) -> String {
+        var free = name, n = 1
+        while position(called: free, in: config, except: except) != nil {
+            n += 1
+            free = "\(name) \(n)"
+        }
+        return free
     }
 
     // MARK: - Save
@@ -228,14 +273,14 @@ extension Agent {
             } else {
                 let id = Validation.isSlug(ref) ? ref : Validation.slug(from: ref)
                 guard config.layout(id) == nil else { throw PanelerError(.layoutExists, "There's already a layout \"\(id)\".") }
-                config.layouts.append(Layout(id: id, name: try input.string("name") ?? ref, screens: screens, windows: windows))
+                let name = try input.string("name") ?? ref
+                try Agent.requireFreeLayoutName(name, in: config)
+                config.layouts.append(Layout(id: id, name: name, screens: screens, windows: windows))
                 i = config.layouts.count - 1
             }
             if let s = try input.string("shortcut") {
                 let shortcut = try Shortcut(s)
-                if let other = Agent.shortcutOwner(shortcut, in: config, except: "layout:\(config.layouts[i].id)") {
-                    throw PanelerError(.shortcutTaken, "\(shortcut) is already the shortcut for \(other.name).", hint: "Clear it there first with `\(other.clear)`.")
-                }
+                try Agent.requireFree(shortcut, in: config, except: "layout:\(config.layouts[i].id)")
                 config.layouts[i].shortcut = shortcut.description
             }
             if let auto = try input.bool("auto") { config.layouts[i].auto = auto ? true : nil }
@@ -389,7 +434,9 @@ extension Agent {
 
     func layoutsRename(_ input: Input, _ config: inout PanelerConfig) throws -> LayoutView {
         let i = try layoutIndex(try input.requireString("layout"), in: config)
-        config.layouts[i].name = try input.requireString("name")
+        let name = try input.requireString("name")
+        try Agent.requireFreeLayoutName(name, in: config, except: config.layouts[i].id)
+        config.layouts[i].name = name
         return LayoutView(config.layouts[i])
     }
 
@@ -401,9 +448,7 @@ extension Agent {
     func layoutsShortcutSet(_ input: Input, _ config: inout PanelerConfig) throws -> LayoutView {
         let i = try layoutIndex(try input.requireString("layout"), in: config)
         let s = try Shortcut(try input.requireString("shortcut"))
-        if let other = Agent.shortcutOwner(s, in: config, except: "layout:\(config.layouts[i].id)") {
-            throw PanelerError(.shortcutTaken, "\(s) is already the shortcut for \(other.name).", hint: "Clear it there first with `\(other.clear)`.")
-        }
+        try Agent.requireFree(s, in: config, except: "layout:\(config.layouts[i].id)")
         config.layouts[i].shortcut = s.description
         return LayoutView(config.layouts[i])
     }

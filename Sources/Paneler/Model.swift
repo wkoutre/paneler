@@ -125,6 +125,9 @@ final class Model: ObservableObject {
     /// (TextScale), so a new one shows at once in every window.
     @Published private(set) var textSize = TextSize.standard
     @Published var shortcutProblems: [String: String] = [:]
+    /// Why a shortcut is taken: macOS refused to register it, or it is one of
+    /// macOS's own. `id` as in `shortcutProblems`.
+    func problem(_ id: String, shortcut: String?) -> String? { shortcutProblems[id] ?? Shortcut.systemUse(shortcut) }
     @Published var lastError: String?
     /// macOS's Reduce Motion: snapped windows don't animate while it's on.
     var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

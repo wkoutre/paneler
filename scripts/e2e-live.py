@@ -628,6 +628,29 @@ try:
             time.sleep(0.1)
         return got
 
+    # The focused window, whatever its kind: a tool panel, one with no title
+    # bar, and a sheet (its window moves). Only while the test window's app is in front.
+    for kind, frame in (("panel", (300, 200, 400, 300)), ("borderless", (340, 240, 420, 320)), ("sheet", (200, 150, 800, 560))):
+        subprocess.run([str(KEY_BIN), "--front", "--pid", str(wpid)], check=True)
+        tell(kind)
+        time.sleep(1.2)
+        now = paneler("windows", "focused")
+        if now["pid"] != wpid:
+            check(f"a focused {kind} moves", False, "the test window's app isn't in front")
+        else:
+            x, y, w, h = frame
+            code, out = paneler("move", "--x", str(x), "--y", str(y), "--w", str(w), "--h", str(h), "--display", "e2e", ok=False)
+            after = paneler("windows", "focused")
+            want = {"x": origin["x"] + x, "y": origin["y"] + y, "w": w, "h": h}
+            check(f"a focused {kind} moves", code == 0 and after["pid"] == wpid and close(after["frame"], want)
+                  and (after["id"] == wid) == (kind == "sheet"), json.dumps([now, out, after]))
+            code, out = paneler("move", "--window", str(after["id"]), "--x", str(x + 30), "--y", str(y + 30), "--w", str(w), "--h", str(h),
+                                "--display", "e2e", ok=False)
+            check(f"and the {kind}'s window moves by its id", code == 0 and close(paneler("windows", "focused")["frame"],
+                  {**want, "x": want["x"] + 30, "y": want["y"] + 30}), out)
+        tell("cancel" if kind == "sheet" else "hide")
+        time.sleep(0.6)
+
     folders = Path(tempfile.mkdtemp(prefix="paneler-folders-")).resolve()
     targets = [folders / n for n in ("Plain", "With space and é", "Finder one")]
     for t in targets:

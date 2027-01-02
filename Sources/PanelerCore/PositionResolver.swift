@@ -37,10 +37,8 @@ public enum PositionResolver {
             }
             display = d
         }
-        // An unnamed display only has the position's every-display ("*") frames.
         let key = names[display.id]
-        let candidates = key.map { frames(of: position, for: $0, size: display.size) }
-            ?? position.frames.enumerated().filter { $0.element.display == FrameSpec.anyDisplay }.map { ($0.offset, $0.element) }
+        let candidates = frames(of: position, for: key, size: display.size)
         if !candidates.isEmpty {
             let index = nextIndex(candidates.map { $0.1.absolute(in: area($0.1, display)) }, current: window.frame)
             let (frameIndex, spec) = candidates[index]
@@ -68,8 +66,6 @@ public enum PositionResolver {
         )
     }
 
-    /// The position's frames for display `key` at `size`, most specific first:
-    /// frames for exactly this resolution if there are any, else frames for any resolution.
     /// Every place the position puts a window on `display`, in press order,
     /// in global points: its frames there, else a scaled one, else none.
     /// What the Settings window draws, so it matches what snapping does.
@@ -78,27 +74,26 @@ public enum PositionResolver {
     ) -> (places: [Rect], scaled: Bool) {
         let names = DisplayMatcher.assign(config.displays, to: displays)
         if let pin = position.display, names[display.id] != pin { return ([], false) }
-        if let key = names[display.id] {
-            let mine = frames(of: position, for: key, size: display.size)
-            if !mine.isEmpty { return (mine.map { $0.1.absolute(in: area($0.1, display)) }, false) }
-        } else {
-            let any = position.frames.filter { $0.display == FrameSpec.anyDisplay }
-            if !any.isEmpty { return (any.map { $0.absolute(in: area($0, display)) }, false) }
-        }
+        let mine = frames(of: position, for: names[display.id], size: display.size)
+        if !mine.isEmpty { return (mine.map { $0.1.absolute(in: area($0.1, display)) }, false) }
         if position.fallback == .scale, let (_, r) = scaled(position, config: config, onto: display, displays: displays, names: names) {
             return ([r], true)
         }
         return ([], false)
     }
 
-    /// A position with no frame of its own for the display uses its "*" frames.
-    public static func frames(of position: Position, for key: String, size: String) -> [(Int, FrameSpec)] {
-        var mine = position.frames.enumerated().filter { $0.element.display == key }.map { ($0.offset, $0.element) }
-        if mine.isEmpty {
-            mine = position.frames.enumerated().filter { $0.element.display == FrameSpec.anyDisplay }.map { ($0.offset, $0.element) }
+    /// The position's frames for display `key` at `size`, most specific first:
+    /// the display's own frames for exactly this resolution, then its frames for
+    /// any resolution, then the "*" frames the same way. A display with no name
+    /// (nil) only has the "*" ones.
+    public static func frames(of position: Position, for key: String?, size: String) -> [(Int, FrameSpec)] {
+        for display in [key, FrameSpec.anyDisplay].compactMap({ $0 }) {
+            let all = position.frames.enumerated().filter { $0.element.display == display }.map { ($0.offset, $0.element) }
+            let exact = all.filter { $0.1.size != nil && $0.1.size.flatMap(DisplaySize.init) == DisplaySize(size) }
+            let usable = exact.isEmpty ? all.filter { $0.1.size == nil } : exact
+            if !usable.isEmpty { return usable }
         }
-        let exact = mine.filter { $0.1.size.flatMap(DisplaySize.init) == DisplaySize(size) }
-        return exact.isEmpty ? mine.filter { $0.1.size == nil } : exact
+        return []
     }
 
     /// Pressing a shortcut again cycles: the frame after the one the window is in.

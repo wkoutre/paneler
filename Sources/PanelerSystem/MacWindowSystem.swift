@@ -102,7 +102,7 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
         guard let (el, app) = try focusedElement() else {
             throw PanelerError(.noWindow, "There's no focused window.", hint: "Click the window you want first, or pass --app or --window.")
         }
-        guard let info = info(el, app: app) else {
+        guard let info = info(windowHolding(el), app: app) else {
             throw PanelerError(.noWindow, "\(app.localizedName ?? "The front app") has no window Paneler can move.")
         }
         return info
@@ -287,6 +287,24 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
         }
     }
 
+    /// Every window of the app, panels and borderless ones too. `elements(of:)`
+    /// is for choosing among an app's windows; a window already named, by its
+    /// id or by being the focused one, is found here whatever its kind.
+    func anyWindows(of app: AXUIElement) -> [AXUIElement] {
+        copy(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+    }
+
+    func focusedWindows(of app: AXUIElement) -> [AXUIElement] {
+        [kAXFocusedWindowAttribute, kAXMainWindowAttribute].compactMap { copy(app, $0).map { windowHolding($0 as! AXUIElement) } }
+    }
+
+    /// A sheet moves with the window it is attached to: that window. Anything else: itself.
+    func windowHolding(_ el: AXUIElement) -> AXUIElement {
+        guard (copy(el, kAXRoleAttribute) as? String) == kAXSheetRole, let parent = copy(el, kAXParentAttribute),
+              CFGetTypeID(parent) == AXUIElementGetTypeID() else { return el }
+        return parent as! AXUIElement
+    }
+
     func info(_ el: AXUIElement, app: NSRunningApplication) -> WindowInfo? {
         guard let frame = readFrame(el) else { return nil }
         return WindowInfo(
@@ -326,9 +344,12 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
         if pid == getpid() { return nil } // Never Paneler: see FrontWindow.
         let apps = pid.flatMap { NSRunningApplication(processIdentifier: $0) }.map { [$0] } ?? Self.apps(matching: nil)
         for app in apps {
-            for w in elements(of: element(app: app.processIdentifier)) where Self.number(of: w) == id {
-                return (w, app)
-            }
+            let el = element(app: app.processIdentifier)
+            if let w = anyWindows(of: el).first(where: { Self.number(of: $0) == id }) { return (w, app) }
+            // Some apps leave a panel out of their window list. Asked only of
+            // the app in front, the one whose focused window a command names.
+            if pid != nil || app == apps.first,
+               let w = focusedWindows(of: el).first(where: { Self.number(of: $0) == id }) { return (w, app) }
         }
         return nil
     }
@@ -338,7 +359,8 @@ public final class MacWindowSystem: WindowSystem, @unchecked Sendable {
     func element(for window: WindowInfo) -> AXUIElement? {
         if window.pid == getpid() { return nil } // Never Paneler: see FrontWindow.
         if window.id != 0, let (el, _) = find(id: window.id, pid: window.pid) { return el }
-        let candidates = elements(of: element(app: window.pid))
+        let app = element(app: window.pid)
+        let candidates = anyWindows(of: app) + focusedWindows(of: app)
         return candidates.first { (copy($0, kAXTitleAttribute) as? String ?? "") == window.title && readFrame($0) == window.frame }
             ?? candidates.first { readFrame($0) == window.frame }
     }

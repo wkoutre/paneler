@@ -241,7 +241,7 @@ const presets = Cli.create('presets', {
 })
   .command('list', { description: 'The ready-made sets, their positions and shortcuts, and how many are already added', run: () => core('positions.presets.list') })
   .command('add', {
-    description: 'Add ready-made sets (e.g. halves,thirds). Positions you already have are left alone; a shortcut another position uses is left off, with a note',
+    description: 'Add ready-made sets (e.g. halves,thirds). Positions you already have are left alone; a shortcut that is already in use is left off, with a note',
     args: z.object({ sets: z.string().describe('Set ids, comma separated, from `paneler positions presets list`: halves, maximize, thirds, quarters') }),
     run: (c) => core('positions.presets.add', { sets: c.args.sets }),
   })

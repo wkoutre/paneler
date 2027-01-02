@@ -337,7 +337,9 @@ struct PositionCard: View {
             HStack(spacing: DS.Space.space2) {
                 InlineName(prompt: "Name", text: $name) {
                     if name != position.name {
-                        model.run("positions.rename", ["position": .string(position.id), "name": .string(name)])
+                        model.run("positions.rename", ["position": .string(position.id), "name": .string(name)]) { result in
+                            if case .failure = result { name = position.name }
+                        }
                     }
                 }
                 .onAppear { name = position.name }
@@ -528,7 +530,7 @@ struct ShortcutRecorder: View {
     @State private var recording = false
 
     var body: some View {
-        let problem = model.shortcutProblems[position.id]
+        let problem = model.problem(position.id, shortcut: position.shortcut)
         HStack(spacing: DS.Space.space2) {
             if problem != nil { StatusBadge(.warn, "Taken") }
             KeyRecorder(shortcut: position.shortcut, recording: $recording) { result in

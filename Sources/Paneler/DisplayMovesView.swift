@@ -30,7 +30,7 @@ struct ActionShortcutRow: View {
     @State private var recording = false
 
     var body: some View {
-        let problem = model.shortcutProblems[action.hotKeyID]
+        let problem = model.problem(action.hotKeyID, shortcut: model.config.shortcuts[action.rawValue])
         SettingRow(title: action.name) {
             HStack(spacing: DS.Space.space2) {
                 if problem != nil { StatusBadge(.warn, "Taken") }
